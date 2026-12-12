@@ -7,9 +7,14 @@ if [[ $# != 2 || ( $1 != save && $1 != restore ) ]]; then
   exit 2
 fi
 target=$2
-running=$(docker compose ps --status running --quiet vault)
+compose=(docker compose)
+if [[ -n "${NOTIVE_HOSTED_ENV:-}" ]]; then
+  [[ "$NOTIVE_HOSTED_ENV" == /* && -f "$NOTIVE_HOSTED_ENV" ]] || { echo 'Supply a private absolute server.env path.' >&2; exit 2; }
+  compose+=(--env-file "$NOTIVE_HOSTED_ENV" -f compose.yaml -f deploy/hosted.yaml)
+fi
+running=$("${compose[@]}" ps --status running --quiet vault)
 if [[ -n $running ]]; then echo 'Stop vault cleanly before copying its volumes.' >&2; exit 1; fi
-run=(docker compose run --no-deps --rm -T vault)
+run=("${compose[@]}" run --no-deps --rm -T vault)
 if [[ $1 == save ]]; then
   set -o noclobber
   [[ ! -e $target && ! -e $target.sha256 ]] || { echo 'Choose a new archive path.' >&2; exit 1; }
