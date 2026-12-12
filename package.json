@@ -29,7 +29,8 @@
     "check:cloud": "node scripts/live-cloud.ts",
     "openapi": "node scripts/openapi.ts",
     "benchmark": "node scripts/benchmark.ts",
-    "preview": "node scripts/serve.mjs"
+    "preview": "node scripts/serve.mjs",
+    "check:workers": "npm --prefix cloudflare run verify"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

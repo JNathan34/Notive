@@ -38,3 +38,11 @@ mobile/**/public/
 .local/
 
 !docs/screenshots/Field-atlas.zip
+
+# Local Workers runtime, generated binding types and private deployment settings
+.wrangler/
+.dev.vars*
+worker-configuration.d.ts
+cloudflare/.local/
+cloudflare/.secrets*
+.private-build/

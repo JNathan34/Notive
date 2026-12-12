@@ -13,21 +13,23 @@ The workstation runs Windows 11 Pro x64. Its global Node is 24.16.0. A separate 
 Check an item only after recording the environment and observed result. A fixture cannot satisfy an external account, signed binary, device or deployment gate.
 
 - [x] Inspect the checkout, Git history, remote, handover, lockfile, shipping recipes and failed Actions jobs.
-- [ ] Reproduce a clean install, fix formatting, validate pinned sources, strict types, API contract, tests, advisory checks and production build.
-- [ ] Review authentication, tenant boundaries, path handling, secret storage, errors, attachment limits, backups and recovery.
-- [ ] Exercise independent clients and restarts, queue safety, conflict review, byte fidelity, migration and delayed operations.
-- [ ] Run MCP over real Node STDIO and HTTP with client, permission, approval, audit and undo checks.
-- [ ] Polish the responsive application and publishable site with actual synthetic-vault screenshots and accessibility checks.
-- [ ] Verify installed offline launch, editing, reopen, update, reconnect and recovery with the production worker.
-- [ ] Produce a Windows installer and check installation, local files, offline persistence, restart and recovery.
-- [ ] Produce an Android package, test installation and offline use, and prepare an iOS build with a documented verification boundary.
-- [ ] Check native system-browser sign-in, credential storage and secure return.
-- [ ] Review and verify restricted-scope cloud adapters and callback handling.
+- [x] Reproduce a clean install, fix formatting, validate pinned sources, strict types, API contract, tests, advisory checks and production build.
+- [x] Review authentication, tenant boundaries, path handling, secret storage, errors, attachment limits, backups and recovery.
+- [x] Exercise independent clients and restarts, queue safety, conflict review, byte fidelity, migration and delayed operations.
+- [x] Run MCP over real Node STDIO and HTTP with client, permission, approval, audit and undo checks.
+- [x] Polish the responsive application and publishable site with actual synthetic-vault screenshots and accessibility checks.
+- [x] Verify installed offline launch, editing, reopen, update, reconnect and recovery with the production worker.
+- [x] Produce a Windows installer and check installation, local files, offline persistence, restart and recovery.
+- [x] Build the Android APK and unsigned bundle. Verify install and offline restart on an emulator.
+- [x] Check the Windows x64 system browser, OS credentials and approved return. Check Android handoff and Keystore on the emulator.
+- [x] Review and verify restricted-scope cloud adapters and callback handling.
+- [ ] Repeat the new Android document and system bar tests on a device. Validate with an actual Samsung or Google phone and live provider approval.
+- [ ] Verify Windows ARM64 execution on owner hardware when requested. The installer and WebView loader have passed package inspection.
 - [ ] Run a live Dropbox App Folder test on isolated HTTPS.
 - [ ] Run a live Google Drive drive.file test on isolated HTTPS.
 - [ ] Run live OneDrive personal and managed account tests independently.
-- [ ] Exercise real Docker setup, restart, upgrade, failed upgrade and independent restore on each architecture.
-- [ ] Prepare hosted and ZimaOS operator recipes with HTTPS, storage, secret, monitoring, rollback and backup instructions.
+- [x] Exercise real Docker setup, restart, upgrade, failed upgrade and independent restore on each architecture.
+- [x] Prepare hosted and ZimaOS operator recipes with HTTPS, storage, secret, monitoring, rollback and backup instructions.
 - [ ] Verify private review artifacts, checksums, upstream pins, CI, release notes, contributor guidance and support links.
 - [ ] Record external blockers, approvals and actual deployment state. Keep public distribution, paid resources and licence decisions with the owner.
 

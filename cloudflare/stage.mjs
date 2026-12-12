@@ -1,0 +1,99 @@
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  stat,
+  readFile,
+  rm,
+  writeFile,
+  realpath,
+  lstat,
+} from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
+const root = fileURLToPath(new URL('../', import.meta.url))
+const working = resolve(root, 'cloudflare/.wrangler')
+await mkdir(working, { recursive: true })
+if ((await realpath(working)) !== working) throw Error('Refusing a linked Workers directory.')
+const directory = resolve(working, 'public')
+const release = resolve(working, 'release')
+async function clean(folder) {
+  if (folder !== directory && folder !== release) throw Error('Unexpected staging directory')
+  const old = await lstat(folder).catch((e) => {
+    if (e.code !== 'ENOENT') throw e
+  })
+  if (!old) return
+  if (!old.isDirectory() || old.isSymbolicLink() || (await realpath(folder)) !== folder)
+    throw Error('Refusing a linked staging directory.')
+  await rm(folder, { recursive: true })
+}
+const web = join(root, 'apps/web/dist')
+const site = join(root, 'apps/site/dist')
+const required = [
+  join(web, 'index.html'),
+  join(web, 'sw.js'),
+  join(site, 'index.html'),
+  join(web, 'notices.txt'),
+]
+for (const path of required)
+  if (!(await stat(path)).isFile()) throw Error('Run npm run build in the repository first.')
+if ((await readFile(join(web, 'sw.js'), 'utf-8')).includes('__VERSION__'))
+  throw Error('Missing precache version.')
+// Only publish browser assets. Never copy the repository, bound secrets or native packages.
+const safe = /\.(html|mjs|js|css|txt|webmanifest|json|png|ico|jpg|svg|webp|zip|woff2)$/
+const entries = []
+async function collect(src, dest) {
+  for (const item of await readdir(src, { withFileTypes: true })) {
+    if (item.name.startsWith('.') || !/^[-.\w]+$/.test(item.name)) throw Error('Unexpected asset name')
+    const file = join(src, item.name),
+      target = join(dest, item.name)
+    if (item.isDirectory()) await collect(file, target)
+    else if (item.isFile() && safe.test(item.name) && (await stat(file)).size <= 25 * 1024 * 1024)
+      entries.push([file, target])
+    else throw Error('Unexpected or oversized static asset: ' + item.name)
+  }
+}
+await collect(web, directory)
+await collect(site, join(directory, 'welcome'))
+await clean(directory)
+await clean(release)
+for (const [from, to] of entries) {
+  await mkdir(resolve(to, '..'), { recursive: true })
+  await copyFile(from, to)
+  const asset =
+    to === join(directory, 'index.html')
+      ? join(release, 'app/index.html')
+      : join(release, to.slice(directory.length + 1))
+  await mkdir(resolve(asset, '..'), { recursive: true })
+  await copyFile(from, asset)
+}
+console.log('Staged ' + entries.length + ' Notive assets for Cloudflare.')
+
+// The live homepage is the website. The hosted PWA always starts at /app/.
+await copyFile(join(site, 'index.html'), join(release, 'index.html'))
+await mkdir(join(release, 'pair'), { recursive: true })
+await copyFile(join(web, 'index.html'), join(release, 'pair/index.html'))
+const { precache } = await import('../scripts/precache.mjs')
+await precache(join(directory, 'sw.js'), { protectedReview: true })
+await precache(join(release, 'sw.js'), { homepage: true })
+await copyFile(join(root, 'cloudflare/_headers'), join(release, '_headers'))
+const cfg = JSON.parse(await readFile(join(root, 'cloudflare/wrangler.jsonc'), 'utf8'))
+const url = new URL(cfg.vars.PUBLIC_ORIGIN)
+if (url.origin !== cfg.vars.PUBLIC_ORIGIN || url.protocol !== 'https:')
+  throw Error('Use a canonical HTTPS origin.')
+const build = {
+  ...cfg,
+  $schema: '../node_modules/wrangler/config-schema.json',
+  name: 'notive',
+  main: '../src/index.ts',
+  minify: true,
+  assets: {
+    ...cfg.assets,
+    directory: './release',
+    html_handling: 'auto-trailing-slash',
+    run_worker_first: false,
+  },
+  vars: { ...cfg.vars, ACCESS_MODE: 'public' },
+  routes: [{ pattern: url.hostname, custom_domain: true }],
+}
+await writeFile(join(working, 'notive.json'), JSON.stringify(build, null, 2) + '\n')

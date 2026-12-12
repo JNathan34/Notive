@@ -1,0 +1,39 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "notive-local-review",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "upload_source_maps": false,
+  "keep_vars": true,
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false, "head_sampling_rate": 1 },
+    "traces": { "enabled": false }
+  },
+  "assets": {
+    "directory": "./.wrangler/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": true
+  },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://notive.plexpoint.uk",
+    "ACCESS_MODE": "review"
+  },
+  "secrets": { "required": ["TOKEN_KEY"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "AUTHORITY", "class_name": "Authority" },
+      { "name": "WORKSPACE", "class_name": "Workspace" }
+    ]
+  },
+  "migrations": [{ "tag": "notive-v1", "new_sqlite_classes": ["Authority", "Workspace"] }],
+  "ratelimits": [
+    { "name": "AUTH_RATE", "namespace_id": "7943101", "simple": { "limit": 12, "period": 60 } },
+    { "name": "API_RATE", "namespace_id": "7943102", "simple": { "limit": 600, "period": 60 } }
+  ]
+}

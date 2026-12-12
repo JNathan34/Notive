@@ -2,5 +2,13 @@
   "singleQuote": true,
   "semi": false,
   "printWidth": 104,
-  "trailingComma": "all"
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "options": {
+        "trailingComma": "none"
+      },
+      "files": "cloudflare/wrangler.jsonc"
+    }
+  ]
 }

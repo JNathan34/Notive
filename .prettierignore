@@ -20,3 +20,9 @@ mobile/**/DerivedData
 mobile/android/app/src/main/assets/capacitor*.json
 mobile/ios/App/App/capacitor.config.json
 mobile/ios/App/CapApp-SPM/symlinks
+
+cloudflare/.wrangler
+cloudflare/worker-configuration.d.ts
+cloudflare/package-lock.json
+cloudflare/.local
+.private-build

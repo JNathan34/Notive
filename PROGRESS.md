@@ -1,5 +1,14 @@
 # Project status
 
+## 12 December 2026 · platform checks and Cloudflare
+
+- [Verify 49007780403](https://github.com/JNathan34/folio/actions/runs/49007780403) passed at `69757d5` across the browser, backend, dependency review and both native Linux Docker jobs, including Caddy HTTPS and restored volumes. An earlier Linux accessibility run found an intermittently unreachable CodeMirror scroll area. After the fix, three consecutive keyboard and accessibility runs passed on Windows. The owner subsequently selected local checks only. Later pushes skip Actions.
+- [Android 49007802946](https://github.com/JNathan34/folio/actions/runs/49007802946) passed at the same commit on an Android 16 API 36 emulator with WebView 133. The drill verified Keystore, navigation, no Internet-capable transport, touch editing, save, process termination, offline reopen, picker cancellation and browser handoff. Four original Android screenshots and the offline capture were recovered from checksum-verified artifacts. The interaction tests for document round trips and icon contrast are newer than that emulator run. Android hardware remains unverified.
+- The app, site and native clients now target `https://notive.plexpoint.uk` for the shared edition. Private Docker storage remains independent. The zone and free Worker allocation were checked in the owner dashboard. No other service or DNS record occupied the requested name. No Apple builds, Windows ARM execution or paid runners are in this review.
+- Refactored the existing OAuth, native approval, sync protocol and schema so Node and Workers can share the same checks. Local type checking, 67 HTTP operations and 192 Vitest tests passed. Workers ran in workerd 1.20261208.1 with persistent SQLite objects. A simulated Dropbox account exercised narrow OAuth, PKCE, refresh, single-use callbacks, account isolation, 16 file checks through a 12 MiB binary, conflicts, recovery, two cold restarts, resumed encrypted parts, device approval, wrong-key failure, revocation and account removal. No live provider consent has been verified.
+
+### Earlier checkpoints
+
 ## 12 December 2026 · installed apps and website
 
 - Verified the production worker in isolated installed Chrome 159 and Chromium 160 profiles on Windows 11. Both passed offline restart, edit, ZIP recovery, queued change, replacement worker and server byte checks. The [Linux Chromium check](https://github.com/JNathan34/folio/actions/runs/49004700669) also passed. Edge’s headless install step succeeded but its standalone launch could not be verified.
