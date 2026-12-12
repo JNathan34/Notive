@@ -1,6 +1,8 @@
 // Exercise the exact staged web build in a touch browser with a fake native transport.
 // This covers the bridge contract only. DeviceChecks runs the real Android plugins.
 import './stage.mjs'
+import { parseArgs } from 'node:util'
+import { openPackage } from './checked-package.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -9,6 +11,8 @@ import { chromium, expect } from '@playwright/test'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
 
 const root = resolve(import.meta.dirname, '../dist')
+const { values } = parseArgs({ options: { apk: { type: 'string' } } })
+let checked
 const bundled = 'https://notive.localhost'
 const server = 'https://synthetic.example'
 const ticket = 't'.repeat(43),
@@ -48,7 +52,10 @@ async function device(offline) {
       !url.hash &&
       !url.pathname.endsWith('sw.js')
     ) {
-      const path = resolve(root, url.pathname === '/' ? 'index.html' : url.pathname.slice(1))
+      const path = resolve(
+        checked?.root ?? root,
+        url.pathname === '/' ? 'index.html' : url.pathname.slice(1),
+      )
       return route.fulfill({ path, status: 200 })
     }
     if (!offline && url.origin === server) {
@@ -98,16 +105,18 @@ async function device(offline) {
     switch (method) {
       case 'exportStart':
         assert(!transfer)
-        transfer = { name: options.name, expected: options.size, bytes: Buffer.alloc(0) }
+        transfer = { name: options.name, expected: options.size, bytes: Buffer.alloc(0), chunks: [] }
         return { id: 'test' }
       case 'exportChunk':
         assert.equal(options.id, 'test')
         assert.equal(options.offset, transfer.bytes.length)
+        if (checked) transfer.chunks.push(options.offset + ' ' + options.data)
         transfer.bytes = Buffer.concat([transfer.bytes, Buffer.from(options.data, 'base64')])
         return {}
       case 'exportFinish':
         assert.equal(options.id, 'test')
         assert.equal(transfer.bytes.length, transfer.expected)
+        if (checked) transfer.bytes = await checked.publish(transfer)
         exported = transfer
         transfer = undefined
         await picker.promise
@@ -165,6 +174,7 @@ async function verifyExport() {
 }
 
 try {
+  if (values.apk !== undefined) checked = await openPackage(values.apk, root)
   const first = await device(true)
   assert.equal(await first.page.evaluate(() => navigator.onLine), false)
   await expect.poll(first.bars).toBe('LIGHT')
@@ -315,5 +325,9 @@ try {
   if (errors.length) console.error(errors)
   throw error
 } finally {
-  await browser.close()
+  try {
+    await browser.close()
+  } finally {
+    await checked?.close()
+  }
 }

@@ -93,6 +93,16 @@ The script refuses an existing review installation and retains the synthetic tes
 
 On Android 10 and later, the emulator also runs `documentRoundTrip`. This test supplies two temporary app-owned MediaStore documents at the Android picker boundary. It attaches a 432 KiB binary file, exports the vault, independently checks the ZIP’s Markdown, manifest and exact attachment bytes, and reopens the imported copy after activity recreation. It removes only the two test documents. The system file manager’s interface and third-party storage providers still need hands-on testing. A retry of an older APK that lacks this test reports the omission.
 
+### Check a specific APK on the build machine
+
+With Chromium installed, JDK 25 available and a matching production web build, run this from the repository root. Point it at a trusted review APK.
+
+```sh
+node mobile/scripts/web-integration.mjs --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The [package reader](../mobile/scripts/checked-package.mjs) checks each required file against the local mobile build before running its APK copy in a touch browser. A [JVM test](../mobile/scripts/ExportProbe.java) receives the editor's actual offsets and chunks and uses the production `ShellRules` and `StagedExport` classes. It interrupts a write, repeats the copy to a separate file, verifies its digest, refuses a changed readback and checks temporary file cleanup. The test then imports the separately written ZIP into two offline browser profiles. The picker, Capacitor transport, system bars and browser sign-in use fixtures. This check complements the instrumented Android run.
+
 ## Evidence for the private review
 
 The [Android emulator run](https://github.com/JNathan34/folio/actions/runs/49007802946) tested commit `69757d568053510f068f15b9fd9fb8e029f9fa4c` on Android API 36 with WebView 133. It verified the absence of an active route, an offline keyboard edit, a forced process stop and a successful reopen. Activity recreation, navigation restrictions, Android Keystore session separation, export cancellation and the browser intent also passed. The test intercepted external activities. No provider account was used. The four original store captures and offline screenshot in the handoff come from this run.
@@ -100,6 +110,8 @@ The [Android emulator run](https://github.com/JNathan34/folio/actions/runs/49007
 The local review package uses [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52). Its [checksum](review-0.1.0.sha256) is in the private handoff. Android Build Tools 36.0.0 verified that the review APK, its instrumentation companion and the preceding private APK share the same test signing certificate. A clean offline Gradle build produced both APKs and the unsigned bundle. Five JVM tests and 14 mobile project tests passed. Verification matched all 38 editor and runtime assets in the review APK and bundle. Android lint reported no errors and one warning about the generated `config.xml` resource. Local browser checks covered editing, backup, restore, attachment bytes and simulated account flows.
 
 Bundletool 1.18.3 validated the unsigned bundle and chose the expected APK variants for API 26, 29, 33, 35, 36 and 37, covering 32-bit Arm, ARM64 and x86-64, seven locales and densities from 240 to 480 dpi. The 38 runtime assets and two Capacitor configuration files matched byte for byte in each selected base. Unsupported API 25 was refused. These checks cover package selection only.
+
+The [packaged editor check](#check-a-specific-apk-on-the-build-machine) passed with all 34 web files from the current review APK. It verified three export chunks, a Unicode note and an independent 432 KiB attachment. Both the interrupted save and modified readback were rejected by the Java implementation. The restored copy reopened with the original bytes.
 
 The newer Android theme and document round-trip checks still need an emulator run. Physical Galaxy and Pixel testing, live account access, release signing and store review remain pending.
 
