@@ -18,7 +18,7 @@
     "stage": "node stage.mjs",
     "types": "wrangler types worker-configuration.d.ts && tsc -p tsconfig.json",
     "build": "npm run stage && npm run types && node compile.mjs",
-    "test": "node check.mjs && node check-trees.mjs && node browser.mjs && node browser.mjs --site-only",
+    "test": "node check.mjs && node check-trees.mjs && node check-review.mjs && node browser.mjs && node browser.mjs --site-only",
     "verify": "npm run build && npm test"
   }
 }

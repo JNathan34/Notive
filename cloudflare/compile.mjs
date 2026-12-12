@@ -13,6 +13,7 @@ const env = {
 for (const [config, output] of [
   ['wrangler.jsonc', 'dry'],
   ['.wrangler/notive.json', 'compiled'],
+  ['.wrangler/isolated.json', 'isolated-compiled'],
   ['.wrangler/site-only.json', 'static-check'],
 ]) {
   const build = spawnSync(

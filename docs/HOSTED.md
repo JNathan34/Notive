@@ -1,4 +1,6 @@
-# Hosted Notive
+# Private Notive server with dedicated HTTPS
+
+The shared website uses [Cloudflare](CLOUDFLARE.md). This optional Docker profile is for a separately approved private Linux host. It is not connected to the public website.
 
 **Private deployment recipe.** This is the operator path. A person using the hosted edition opens the site or installs a configured app. They can work locally or choose a storage account on the provider’s own screen. No developer credentials belong in the client.
 

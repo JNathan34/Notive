@@ -1,6 +1,6 @@
 # Cloud storage
 
-**Release status** — The server adapters run against synthetic services in local tests. Each provider still needs an isolated account and an approved HTTPS test deployment. No public Notive service or live provider pass is claimed here.
+**Hosted sign-in is off.** The [live web app](https://notive.plexpoint.uk/app/) works locally. All three adapters have passed synthetic provider checks on Node and the local Workers runtime. Each provider still needs isolated credentials, consent and independent byte comparisons on HTTPS. See the [exact Cloudflare callbacks and operator steps](CLOUDFLARE.md#isolated-sign-in-review).
 
 | Storage            | What the app can see                                         | Live verification still needed                                                                   |
 | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -16,9 +16,11 @@ Local vaults work without an account. On a configured hosted site, choose the st
 
 On a private installation, sign in to your server first. Its operator must have set up the provider. A missing connection option, a consent error or a restricted organisation account may need the operator's help. Keep your local copy while resolving access.
 
-Markdown and attachments are readable by the storage provider. The server handling sign-in also processes file bytes during transfer and verification. It keeps account associations and encrypted provider tokens in SQLite. Uploads of 4 MiB or more can use [encrypted temporary storage](HOSTING.md#transfer-staging) with a one-hour expiry. Browser copies, exported ZIPs and provider files have no app-level end-to-end encryption. Provider tokens stay out of vaults, exports and MCP clients. A separate cloud backup destination holds readable ZIPs in a reserved folder.
+Markdown and attachments are readable by the storage provider. The server handling sign-in also processes file bytes during transfer and verification. It keeps account associations and encrypted provider tokens in SQLite. Uploads of 4 MiB or more can use [encrypted temporary storage](HOSTING.md#transfer-staging) with a one-hour expiry. Browser copies, exported ZIPs and provider files have no app-level end-to-end encryption. Provider tokens stay out of vaults, exports and MCP clients. The private Node server can also write readable backup ZIPs to a reserved provider folder. The Workers adapter supports live storage only.
 
 ## Operator configuration
+
+The following setup is for a private server. For Cloudflare use the [isolated configuration](CLOUDFLARE.md#isolated-sign-in-review), skip private-server owner setup and use the exact test addresses there. The provider console fields below apply to both editions.
 
 1. Use a dedicated test account and a separate registration for each provider. Set up the [server, persistent volumes and HTTPS proxy](HOSTING.md). Complete initial setup. Set `PUBLIC_ORIGIN` to the exact browser origin including any nonstandard port, without a path or trailing slash. Serve the app and `/api/v1` there. A static website alone cannot process these callbacks.
 2. Replace `https://vault.example.com` with your approved test origin. From a checkout with dependencies installed, print **only** the redirect addresses. This command makes no provider calls.
@@ -74,7 +76,7 @@ Signed transfers receive no bearer token. The adapter checks [QuickXorHash](http
 
 ## Failure handling and migration
 
-- Keep the app open during transfer. Background sync depends on the device. A file can be up to 96 MiB. Keep a separate backup, including remote-only attachments.
+- Keep the app open during transfer. Background sync depends on the device. A file can be up to 96 MiB with the private server or 16 MiB with the proposed Workers broker. Keep a separate backup, including remote-only attachments.
 - For expired access, reconnect the original account and vault. Check the exact origin, redirect, cookies, test-user list, organisation policy, grant and secret expiry. A different account needs a separate connection. If a listing appears empty or incomplete, pause changes and inspect the original files before retrying.
 - Allow the provider's retry delay after throttling. Free storage after a quota error. Review conflicts before replacing anything. A lost final upload response can mean the file already arrived. Refresh and compare before retrying.
 - For migration, finish sync, resolve conflicts and download a verified backup. Use **Add vault** for a new empty connected destination. Return to the original, choose **Copy to another storage location**, then **Copy and verify files**. Keep the source unchanged. Review the result and choose **Activate new vault** explicitly. Current files and folders transfer. Trash, history, credentials and AI permissions stay behind. Retain the original for recovery and switch other devices to the new destination.
@@ -82,7 +84,7 @@ Signed transfers receive no bearer token. The adapter checks [QuickXorHash](http
 
 ## What the local fixture verifies
 
-[Provider guardrails](../tests/cloud-guardrails.test.ts) and [transfer tests](../tests/cloud-transfers.test.ts) model permission loss, incomplete pages, quota, throttling, checksum mismatches and interrupted upstream transfers. The [Dropbox](../tests/cloud-http.test.ts) and [Drive and OneDrive](../tests/tree-http.test.ts) checks run through the Fastify broker with synthetic OAuth and file services. The [operator check tests](../tests/provider-check.test.ts) exercise independent sessions, SQLite and a local storage restart. These test paths cannot establish real consent, app-folder boundaries, tenant support or provider recovery. See [validation history](VALIDATION.md).
+[Provider guardrails](../tests/cloud-guardrails.test.ts) and [transfer tests](../tests/cloud-transfers.test.ts) model permission loss, incomplete pages, quota, throttling, checksum mismatches and interrupted upstream transfers. The [Dropbox](../tests/cloud-http.test.ts) and [Drive and OneDrive](../tests/tree-http.test.ts) checks run through the Fastify broker with synthetic OAuth and file services. The [Worker tests](../cloudflare/check.mjs) also run through local SQLite Durable Objects, including [signed transfers](../cloudflare/check-trees.mjs) and [review-gated callbacks](../cloudflare/check-review.mjs). The [operator check tests](../tests/provider-check.test.ts) exercise independent sessions, SQLite and a local storage restart. These test paths cannot establish real consent, app-folder boundaries, tenant support or provider recovery. See [validation history](VALIDATION.md).
 
 ## Required live checks
 

@@ -45,14 +45,25 @@ if ((await readFile(join(web, 'sw.js'), 'utf-8')).includes('__VERSION__'))
 const safe = /\.(html|mjs|js|css|txt|webmanifest|json|png|ico|jpg|svg|webp|zip|woff2)$/
 const entries = []
 async function collect(src, dest) {
+  if ((await realpath(src)) !== src) throw Error('Refusing a linked asset directory.')
   for (const item of await readdir(src, { withFileTypes: true })) {
     if (item.name.startsWith('.') || !/^[-.\w]+$/.test(item.name)) throw Error('Unexpected asset name')
     const file = join(src, item.name),
       target = join(dest, item.name)
     if (item.isDirectory()) await collect(file, target)
-    else if (item.isFile() && safe.test(item.name) && (await stat(file)).size <= 25 * 1024 * 1024)
+    else if (item.isFile() && safe.test(item.name)) {
+      const meta = await lstat(file)
+      if (
+        !meta.isFile() ||
+        meta.nlink !== 1 ||
+        meta.size > 25 * 1024 * 1024 ||
+        (await realpath(file)) !== file
+      )
+        throw Error('Linked or oversized asset: ' + item.name)
+      if (item.name.endsWith('.zip') && file !== join(site, 'media', 'Field-atlas.zip'))
+        throw Error('Unexpected archive in static assets.')
       entries.push([file, target])
-    else throw Error('Unexpected or oversized static asset: ' + item.name)
+    } else throw Error('Unexpected static asset: ' + item.name)
   }
 }
 await collect(web, directory)
@@ -100,6 +111,22 @@ const build = {
   routes: [{ pattern: url.hostname, custom_domain: true }],
 }
 await writeFile(join(working, 'notive.json'), JSON.stringify(build, null, 2) + '\n')
+// Separate destination for future isolated account tests. Staging does not reserve this hostname.
+const reviewOrigin = new URL('https://notive-test.plexpoint.uk')
+if (reviewOrigin.hostname === url.hostname) throw Error('A test origin cannot replace the shared site.')
+const isolated = {
+  ...cfg,
+  $schema: build.$schema,
+  name: 'notive-test',
+  main: build.main,
+  minify: true,
+  assets: { ...cfg.assets, directory: './public' },
+  vars: { PUBLIC_ORIGIN: reviewOrigin.origin, ACCESS_MODE: 'review' },
+  secrets: { required: ['TOKEN_KEY', 'REVIEW_KEY'] },
+  ratelimits: cfg.ratelimits.map((rule, index) => ({ ...rule, namespace_id: String(7943111 + index) })),
+  routes: [{ pattern: reviewOrigin.hostname, custom_domain: true }],
+}
+await writeFile(join(working, 'isolated.json'), JSON.stringify(isolated, null, 2) + '\n')
 // Zero-compute preview. No script, token key, user records or provider bindings.
 const { cp } = await import('node:fs/promises')
 await cp(release, siteOnly, { recursive: true, filter: (src) => src !== join(release, 'pair') })

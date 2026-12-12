@@ -16,6 +16,14 @@ export const origin = config.vars.PUBLIC_ORIGIN
 export const dir = resolve(root, config.assets.directory)
 
 export async function runtime(persist, vars = {}, transport, testing = {}) {
+  const config = JSON.parse(
+    await readFile(
+      resolve(root, testing.isolated ? '.wrangler/isolated.json' : 'wrangler.jsonc'),
+      'utf8',
+    ),
+  )
+  if (testing.isolated && ((vars.ACCESS_MODE && vars.ACCESS_MODE !== 'review') || testing.assetsOnly))
+    throw Error('Invalid test configuration')
   const ratelimits = Object.fromEntries(config.ratelimits.map(({ name, ...value }) => [name, value]))
   const durableObjects = Object.fromEntries(
     config.durable_objects.bindings.map(({ name, class_name }) => [
@@ -33,7 +41,14 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
       compatibilityDate: config.compatibility_date,
       compatibilityFlags: config.compatibility_flags,
       modules: true,
-      scriptPath: resolve(root, live ? '.wrangler/compiled/index.js' : '.wrangler/dry/index.js'),
+      scriptPath: resolve(
+        root,
+        testing.isolated
+          ? '.wrangler/isolated-compiled/index.js'
+          : live
+            ? '.wrangler/compiled/index.js'
+            : '.wrangler/dry/index.js',
+      ),
       cf: false,
       host: '127.0.0.1',
       port: 0,
