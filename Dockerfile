@@ -8,6 +8,7 @@ COPY packages ./packages
 COPY scripts ./scripts
 
 FROM source AS build
+COPY docs/screenshots ./docs/screenshots
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
 RUN npm run build
 
@@ -23,6 +24,7 @@ COPY --from=source /opt/folio/apps/server ./apps/server
 COPY --from=source /opt/folio/apps/mcp ./apps/mcp
 COPY --from=source /opt/folio/packages ./packages
 COPY --from=build /opt/folio/apps/web/dist ./apps/web/dist
+COPY --from=build /opt/folio/apps/site/dist ./apps/site/dist
 RUN mkdir -p /data/vaults /data/state /data/config /data/backups && chown -R node:node /data && chmod 0700 /data /data/*
 USER node
 EXPOSE 4180

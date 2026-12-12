@@ -27,6 +27,10 @@ boot() {
   test "$(docker compose exec -T vault id -u)" != 0
   curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:4180/readyz
   curl --fail --silent --show-error http://127.0.0.1:4180/ | grep 'id="root"' > /dev/null
+  curl --fail --silent --show-error http://127.0.0.1:4180/app/ | grep 'id="root"' > /dev/null
+  curl --fail --silent --show-error http://127.0.0.1:4180/welcome/ | grep 'Your notes,' > /dev/null
+  curl --fail --silent --show-error http://127.0.0.1:4180/welcome/download/ | grep 'ARM64' > /dev/null
+  curl --fail --silent --show-error http://127.0.0.1:4180/welcome/media/Field-atlas.zip | cmp - docs/screenshots/Field-atlas.zip
 }
 exercise() {
   docker compose exec -T vault node --input-type=module - "$1" < scripts/container-check.mjs

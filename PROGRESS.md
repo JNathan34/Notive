@@ -1,5 +1,14 @@
 # Project status
 
+## 12 December 2026 · installed apps and website
+
+- Verified the production worker in isolated installed Chrome 159 and Chromium 160 profiles on Windows 11. Both passed offline restart, edit, ZIP recovery, queued change, replacement worker and server byte checks. The [Linux Chromium check](https://github.com/JNathan34/folio/actions/runs/49004700669) also passed. Edge’s headless install step succeeded but its standalone launch could not be verified.
+- The repository now builds the eight-page [Notive site](apps/site/) under `/welcome/` alongside `/app/`. Verified real reader, editor, graph, canvas and touch captures from a [synthetic sample](docs/screenshots/Field-atlas.zip), site links, small screens, keyboard zoom, light and dark axe checks, and the exported ZIP against its source bytes. The app now reveals selected tabs after opening multiple notes and resizing, with Chromium and WebKit coverage.
+- Verified Windows x64 install and in-place update with disposable data, browser pairing, protected credentials and folder reads. Cross-built ARM64, extracted and checked both PE architectures and loaders. The owner deferred ARM hardware checks and removed Apple platforms from this review.
+- [Android run 49005119873](https://github.com/JNathan34/folio/actions/runs/49005119873) built and installed the review and instrumentation APKs on Android API 36 with WebView 133. Navigation and Keystore passed. WebView still reported online in airplane mode. An offline result needs a new test after the connectivity fix.
+- Codex CLI 0.156.1 and 0.177.1 exercised the actual Node MCP transports with synthetic identities. Both found 20 STDIO and 32 HTTPS tools, enforced path and vault boundaries, rejected forged approval, and exercised preview, owner approval, audit and undo. A local HTTPS issuer and no model calls were used.
+- The [native integration push](https://github.com/JNathan34/folio/actions/runs/49005101459) passed application checks and the advisory review. Both Linux images failed because a Windows-only test helper was included without its Playwright fixtures. The Docker context now excludes desktop tooling. The container check also requires the public site and compares the served sample ZIP.
+
 ## 12 December 2026 · private 0.1.0 review
 
 The supplied Notive artwork is now used across the interface. The Git repository, vault format, database names and API headers retain their Folio identifiers. No public deployment, licence, store release or production credential is included.

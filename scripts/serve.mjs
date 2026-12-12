@@ -1,5 +1,6 @@
 // Loopback-only server for an already built PWA. No API, proxy or upload routes.
 import { readFile, readdir, realpath, lstat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, extname, resolve } from 'node:path'
 import { serve, contentTypes } from './local-http.mjs'
@@ -17,6 +18,8 @@ async function inventory(dir, prefix) {
   }
 }
 await inventory(root, '/')
+const site = resolve(fileURLToPath(new URL('../apps/site/dist/', import.meta.url)))
+if (existsSync(site)) await inventory(site, '/welcome/')
 if (!paths.has('/index.html')) throw Error('Build the PWA first.')
 
 serve(async (path) => {

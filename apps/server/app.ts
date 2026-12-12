@@ -225,6 +225,22 @@ export async function createServer(
     syncRoutes(app, sessions, vaults, broker)
     rest(app, sessions, vaults, backups)
     aiRoutes(app, sessions, vaults)
+    const siteRoot = fileURLToPath(new URL('../site/dist/', import.meta.url))
+    if (existsSync(join(siteRoot, 'index.html'))) {
+      await app.register(staticFiles, {
+        root: siteRoot,
+        prefix: '/welcome/',
+        index: 'index.html',
+        dotfiles: 'deny',
+        decorateReply: false,
+        setHeaders: (res, file) => {
+          res.header('Cache-Control', 'no-cache')
+          if (file.endsWith('Field-atlas.zip'))
+            res.header('Content-Disposition', 'attachment; filename="Field-atlas.zip"')
+        },
+      })
+      app.get('/welcome', async (_req, reply) => reply.redirect('/welcome/'))
+    }
     const root = fileURLToPath(new URL('../web/dist/', import.meta.url))
     if (existsSync(join(root, 'index.html'))) {
       await app.register(staticFiles, {

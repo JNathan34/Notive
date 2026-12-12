@@ -8,3 +8,5 @@
 *.icns binary
 *.jar binary
 *.woff2 binary
+
+*.zip binary

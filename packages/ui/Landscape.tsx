@@ -1,5 +1,5 @@
 // Seeded vector artwork keeps the welcome screen identical across reloads.
-export function Landscape() {
+export function Landscape({ wide = false }: { wide?: boolean } = {}) {
   let seed = 38291
   const rand = () => {
     seed = (seed * 16807) % 2147483647
@@ -68,14 +68,24 @@ export function Landscape() {
           <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" stitchTiles="stitch" />
         </filter>
       </defs>
-      <circle cx="478" cy="142" r="72" fill="#ff996e" />
+      <circle cx={wide ? 566 : 478} cy={wide ? 136 : 142} r={wide ? 50 : 72} fill="#ff996e" />
       <path
-        d="M10 153h137l47-5h64l36 4h94M401 110h75l14-3h71l55 2h30"
+        d={
+          wide
+            ? 'M10 145h90l35-5h48M527 125h66l20-5h64'
+            : 'M10 153h137l47-5h64l36 4h94M401 110h75l14-3h71l55 2h30'
+        }
         fill="none"
         stroke="#faf9ff"
         strokeWidth="3"
       />
-      <g fill="none" stroke="#392969" strokeLinecap="round" strokeWidth="2">
+      <g
+        transform={wide ? 'translate(-43 31) scale(.62)' : undefined}
+        fill="none"
+        stroke="#392969"
+        strokeLinecap="round"
+        strokeWidth="2"
+      >
         {[
           [-3, 1, 1],
           [34, -18, 0.72],

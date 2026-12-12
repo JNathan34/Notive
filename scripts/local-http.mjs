@@ -47,7 +47,12 @@ export function serve(read) {
       const url = new URL(req.url, origin)
 
       if (url.origin !== origin) return stop(404, 'No server API in this build.')
-      const path = url.pathname === '/' || url.pathname === '/app/' ? '/index.html' : url.pathname
+      const path =
+        url.pathname === '/' || url.pathname === '/app/'
+          ? '/index.html'
+          : url.pathname.startsWith('/welcome/') && url.pathname.endsWith('/')
+            ? url.pathname + 'index.html'
+            : url.pathname
       const file = await read(path)
       if (!file) return stop(404, 'No such app asset.')
       const type = contentTypes[extname(path)]
@@ -55,7 +60,12 @@ export function serve(read) {
       if (type === 'application/zip') {
         if (['cross-site', 'same-site'].includes(req.headers['sec-fetch-site']))
           return stop(403, 'Open the loopback link directly.')
-        res.setHeader('Content-Disposition', 'attachment; filename="folio-local.zip"')
+        res.setHeader(
+          'Content-Disposition',
+          path === '/welcome/media/Field-atlas.zip'
+            ? 'attachment; filename="Field-atlas.zip"'
+            : 'attachment; filename="Notive-local.zip"',
+        )
       }
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
       res.writeHead(200, { 'Content-Type': type, 'Content-Length': file.byteLength })
@@ -65,7 +75,7 @@ export function serve(read) {
     }
   })
   server.on('error', () => {
-    console.error('Cannot bind the loopback port. Close any existing Folio preview using that port.')
+    console.error('Cannot bind the loopback port. Close any existing Notive preview using that port.')
     process.exitCode = 1
   })
   server.listen(port, host, () =>

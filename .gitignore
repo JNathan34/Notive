@@ -36,3 +36,5 @@ mobile/**/public/
 *.tar.gz
 *.zip
 .local/
+
+!docs/screenshots/Field-atlas.zip

@@ -9,6 +9,7 @@
 !packages/**
 !scripts
 !scripts/**
+scripts/desktop-*
 apps/desktop
 apps/mobile
 **/node_modules
@@ -28,3 +29,10 @@ apps/mobile
 **/target
 **/*.key
 **/*.pem
+
+!docs
+docs/*
+!docs/screenshots
+docs/screenshots/*
+!docs/screenshots/*.jpg
+!docs/screenshots/Field-atlas.zip
