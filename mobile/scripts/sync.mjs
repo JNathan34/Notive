@@ -1,5 +1,6 @@
 import './stage.mjs'
 import { spawnSync } from 'node:child_process'
+import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 const platform = process.argv[2]
@@ -20,4 +21,10 @@ const child = spawnSync(
   },
 )
 if (child.error) throw child.error
+if (child.status === 0 && platform === 'android') {
+  // Capacitor adds an empty final line to this source-controlled include.
+  const settings = resolve(root, 'android/capacitor.settings.gradle')
+  const text = await readFile(settings, 'utf8')
+  await writeFile(settings, text.trimEnd() + '\n')
+}
 process.exitCode = child.status ?? 1

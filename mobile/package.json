@@ -8,6 +8,7 @@
   "scripts": {
     "sync:android": "node scripts/sync.mjs android",
     "sync:ios": "node scripts/sync.mjs ios",
+    "test:web": "node scripts/web-integration.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

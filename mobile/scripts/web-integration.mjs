@@ -1,0 +1,229 @@
+// Exercise the exact staged web build in a touch browser with a fake native transport.
+// This covers the bridge contract only. DeviceChecks runs the real Android plugins.
+import './stage.mjs'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { randomBytes } from 'node:crypto'
+import { chromium, expect } from '@playwright/test'
+import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
+
+const root = resolve(import.meta.dirname, '../dist')
+const bundled = 'https://notive.localhost'
+const server = 'https://synthetic.example'
+const ticket = 't'.repeat(43),
+  proof = 'p'.repeat(43),
+  token = 's'.repeat(43)
+const browser = await chromium.launch()
+const errors = []
+const marker = 'Offline notebook 早'
+const edit = 'Saved without a network 456'
+const sample = randomBytes(442368)
+let paired = false
+let launched = false
+let authenticated = false
+let exported
+let transfer
+
+async function device(offline) {
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 760 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  ctx.setDefaultTimeout(12000)
+  const page = await ctx.newPage()
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (entry) => {
+    if (entry.type() === 'error') errors.push(entry.text().slice(0, 240))
+  })
+  await page.route('**/*', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (
+      url.origin === bundled &&
+      (/^\/(?:assets\/|brand\/)?[a-zA-Z0-9_][\w.-]*$/.test(url.pathname) || url.pathname === '/') &&
+      !url.search &&
+      !url.hash &&
+      !url.pathname.endsWith('sw.js')
+    ) {
+      const path = resolve(root, url.pathname === '/' ? 'index.html' : url.pathname.slice(1))
+      return route.fulfill({ path, status: 200 })
+    }
+    if (!offline && url.origin === server) {
+      const headers = {
+        'access-control-allow-origin': bundled,
+        'access-control-allow-methods': 'GET, POST',
+        'access-control-allow-headers': 'authorization, content-type, x-folio-client',
+      }
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+      const auth = request.headers().authorization
+      const respond = (json) => route.fulfill({ status: 200, headers, json })
+      if (url.pathname === '/api/v1/setup') {
+        if (auth) {
+          assert.equal(auth, 'Bearer ' + token)
+          authenticated = true
+        }
+        return respond({
+          needsSetup: false,
+          hosted: false,
+          available: ['server'],
+          ...(auth ? { user: 'Review', linked: ['server'] } : {}),
+        })
+      }
+      if (url.pathname === '/api/v1/auth/device/start') {
+        assert.deepEqual(request.postDataJSON(), { provider: 'server' })
+        assert.equal(auth, undefined)
+        return respond({ ticket, proof, code: '24538076', expires: Date.now() + 600000 })
+      }
+      if (url.pathname === '/api/v1/auth/device/poll') {
+        assert.deepEqual(request.postDataJSON(), { ticket, proof })
+        assert.equal(auth, undefined)
+        return respond({ state: 'approved', token, expires: Date.now() + 43200000 })
+      }
+      if (url.pathname === '/api/v1/vaults' && auth === 'Bearer ' + token)
+        return respond({ vaults: [{ id: 'synthetic', name: 'Test vault' }] })
+    }
+    errors.push('Unexpected request to ' + url.origin + url.pathname)
+    return route.abort()
+  })
+  await page.exposeFunction('syntheticTransport', async (name, method, options) => {
+    if (name === 'SystemBars' && method === 'setStyle') return {}
+    assert.equal(name, 'VaultDevice')
+    switch (method) {
+      case 'exportStart':
+        assert(!transfer)
+        transfer = { name: options.name, expected: options.size, bytes: Buffer.alloc(0) }
+        return { id: 'test' }
+      case 'exportChunk':
+        assert.equal(options.id, 'test')
+        assert.equal(options.offset, transfer.bytes.length)
+        transfer.bytes = Buffer.concat([transfer.bytes, Buffer.from(options.data, 'base64')])
+        return {}
+      case 'exportFinish':
+        assert.equal(options.id, 'test')
+        assert.equal(transfer.bytes.length, transfer.expected)
+        exported = transfer
+        transfer = undefined
+        return {}
+      case 'getSession':
+        assert.equal(options.origin, server)
+        return paired ? { token } : {}
+      case 'setSession':
+        assert.equal(options.origin, server)
+        assert.equal(options.token, token)
+        paired = true
+        return {}
+      case 'openExternal':
+        assert.deepEqual(options, { url: server + '/pair/#' + ticket })
+        launched = true
+        return {}
+      default:
+        throw Error('Unexpected native call')
+    }
+  })
+  await page.addInitScript(() => {
+    window.Capacitor = {
+      getPlatform: () => 'android',
+      nativePromise: (...args) => window.syntheticTransport(...args),
+    }
+  })
+  await ctx.setOffline(offline)
+  await page.goto(bundled)
+  await expect(page.locator('html')).toHaveAttribute('data-mobile', 'android')
+  return { page, ctx, button: (name) => page.getByRole('button', { name, exact: true }) }
+}
+
+async function verifyExport() {
+  await expect.poll(() => !!exported, { timeout: 20000 }).toBe(true)
+  assert(exported.name.endsWith('.zip') && exported.name.includes(marker))
+  const archive = new ZipReader(new Uint8ArrayReader(exported.bytes))
+  try {
+    const entries = await archive.getEntries()
+    const entry = (suffix) => entries.find((item) => item.filename.endsWith(suffix))
+    assert(entry('.vault/manifest.json'))
+    const markdown = Buffer.from(
+      await entry('Getting started.md').getData(new Uint8ArrayWriter()),
+    ).toString()
+    assert(markdown.includes(edit) && markdown.includes(marker))
+    assert(!markdown.includes('synthetic.example'))
+    assert.deepEqual(Buffer.from(await entry('Field 早.bin').getData(new Uint8ArrayWriter())), sample)
+  } finally {
+    await archive.close()
+  }
+}
+
+try {
+  const first = await device(true)
+  assert.equal(await first.page.evaluate(() => navigator.onLine), false)
+  await first.button('Create a local vault').tap()
+  await first.page.getByLabel('Vault name').fill(marker)
+  await first.button('Create vault').tap()
+  await expect(first.page.locator('.prose')).toContainText(marker)
+  await first.button('Edit').tap()
+  const editor = first.page.locator('.cm-content')
+  await editor.focus()
+  await first.page.evaluate((edit) => {
+    const content = document.querySelector('.cm-content')
+    const selection = window.getSelection()
+    selection.selectAllChildren(content)
+    selection.collapseToEnd()
+    document.execCommand('insertText', false, ' ' + edit)
+  }, edit)
+  await expect(editor).toContainText(edit)
+  await first.button('Read').tap()
+  await expect(first.page.locator('.prose')).toContainText(edit)
+  await first.page.reload()
+  await expect(first.page.locator('.prose')).toContainText(edit)
+  await first.button('Edit').tap()
+  const picked = first.page.waitForEvent('filechooser')
+  await first.button('Attach files').tap()
+  await (
+    await picked
+  ).setFiles({ name: 'Field 早.bin', mimeType: 'application/octet-stream', buffer: sample })
+  await expect(editor).toContainText('Field 早.bin')
+  await first.button('Read').tap()
+  await first.button('More').tap()
+  await first.button('Export vault').tap()
+  await verifyExport()
+  await first.ctx.close()
+  console.log(
+    'Staged app saved offline, reopened and exported a verified ZIP with a binary attachment.',
+  )
+
+  const restored = await device(true)
+  await restored.button('Import an existing vault').tap()
+  const selected = restored.page.waitForEvent('filechooser')
+  await restored.button('Choose ZIP').tap()
+  await (
+    await selected
+  ).setFiles({ name: exported.name, mimeType: 'application/zip', buffer: exported.bytes })
+  await expect(restored.page.getByText('Backup verified')).toBeVisible()
+  await restored.button('Import as new vault').tap()
+  await expect(restored.page.locator('.prose')).toContainText(edit)
+  await restored.page.reload()
+  await expect(restored.page.locator('.prose')).toContainText(edit)
+  assert(await restored.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await restored.ctx.close()
+  console.log('Fresh simulated profile imported and reopened the same ZIP while offline.')
+
+  const connected = await device(false)
+  await connected.button('Self-hosted server').tap()
+  await connected.page.getByLabel('Server address').fill(server)
+  await connected.button('Connect').tap()
+  await expect(connected.page.getByLabel('Sign-in code')).toHaveText('2453 8076')
+  await expect.poll(() => launched).toBe(true)
+  await connected.page.evaluate(() => window.dispatchEvent(new Event('notive-resume')))
+  await expect(connected.page.getByText('Test vault')).toBeVisible({ timeout: 10000 })
+  assert(paired && authenticated)
+  await connected.ctx.close()
+  assert.deepEqual(errors, [])
+  console.log(
+    'Synthetic pairing sent only a ticket to the browser, stored an app session and resumed with it.',
+  )
+} catch (error) {
+  if (errors.length) console.error(errors)
+  throw error
+} finally {
+  await browser.close()
+}

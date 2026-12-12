@@ -3,16 +3,23 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
-test -c /dev/kvm
+test -c /dev/kvm || { echo "KVM is unavailable on this runner." >&2; exit 1; }
 if [[ ! -w /dev/kvm ]]; then
-  sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+  if command -v setfacl >/dev/null; then
+    sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+  else
+    sudo chgrp "$(id -gn)" /dev/kvm
+    sudo chmod g+rw /dev/kvm
+  fi
 fi
 test -w /dev/kvm
 export ANDROID_AVD_HOME="$RUNNER_TEMP/notive-avd"
 mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-37.0;default;x86_64'
-sdkmanager "$image" emulator
-echo no | avdmanager create avd --name NotiveReview --package "$image" --device pixel_6
+"$NOTIVE_ANDROID_TOOLS/sdkmanager" --sdk_root="$ANDROID_HOME" "$image" emulator
+test -f "$ANDROID_HOME/system-images/android-37.0/default/x86_64/system.img"
+"$ANDROID_HOME/emulator/emulator" -accel-check
+echo no | "$NOTIVE_ANDROID_TOOLS/avdmanager" create avd --name NotiveReview --package "$image" --device pixel_6
 serial=emulator-5574
 device() { adb -s "$serial" "$@"; }
 adb start-server

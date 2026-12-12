@@ -36,6 +36,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Select Android command-line tools 24.0 and verify SDK packages
+        run: bash mobile/scripts/ci-android-tools.sh
       - name: Verify wrapper and install pinned web dependencies
         run: |
           echo '3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98  mobile/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
@@ -45,10 +47,10 @@ jobs:
           npm --prefix mobile test
           npm run build
           npm --prefix mobile run sync:android
+          git diff --exit-code -- mobile/android/capacitor.settings.gradle
       - name: Build and verify the Android review package
         working-directory: mobile/android
         run: |
-          sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
           bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
           mkdir -p "$RUNNER_TEMP/mobile"
