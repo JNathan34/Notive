@@ -24,8 +24,9 @@ const trusted = new Map(
     .trim()
     .split(/\r?\n/)
     .map((line) => {
-      const [digest, path] = line.split('  ')
-      if (!/^[a-f0-9]{64}$/.test(digest)) throw Error('Bad release checksum')
+      const [digest, path, extra] = line.split('  ')
+      if (!/^[a-f0-9]{64}$/.test(digest) || !path || extra !== undefined)
+        throw Error('Bad release checksum')
       return [path, digest]
     }),
 )
@@ -37,9 +38,14 @@ const files = {
   amd64: ['Docker/amd64/Notive-' + version + '-linux-amd64.tar.gz', 'Linux x64'],
   linuxArm: ['Docker/arm64/Notive-' + version + '-linux-arm64.tar.gz', 'Linux ARM64'],
 }
-const links = {}
-const sums = []
-for (const [slot, [path, title]] of Object.entries(files)) {
+const supporting = [
+  'Mobile/Notive-' + version + '-unsigned.aab',
+  'Mobile/Testing/Notive-' + version + '-androidTest.apk',
+  'Portable/Notive-' + version + '.mjs',
+]
+if (trusted.size !== Object.keys(files).length + supporting.length)
+  throw Error('Incomplete review checksum list')
+async function verify(path) {
   const file = join(kit, path)
   if ((await realpath(file)) !== file) throw Error('Unexpected link for ' + path)
   const stat = await lstat(file)
@@ -48,7 +54,19 @@ for (const [slot, [path, title]] of Object.entries(files)) {
   for await (const bytes of createReadStream(file)) hash.update(bytes)
   const digest = hash.digest('hex')
   if (trusted.get(path) !== digest) throw Error('Use the exact reviewed package for ' + path)
-  const size = (stat.size / 1048576).toFixed(1) + ' MiB'
+  return { digest, size: (stat.size / 1048576).toFixed(1) + ' MiB' }
+}
+for (const path of supporting) await verify(path)
+const sample = join(kit, 'Evidence/Field-atlas.zip')
+if (
+  (await realpath(sample)) !== sample ||
+  !(await readFile(sample)).equals(await read('docs/screenshots/Field-atlas.zip'))
+)
+  throw Error('The Field atlas ZIP must match the reviewed sample.')
+const links = {}
+const sums = []
+for (const [slot, [path, title]] of Object.entries(files)) {
+  const { digest, size } = await verify(path)
   links[slot] =
     '<a class="download" download href="' +
     path +
@@ -89,4 +107,6 @@ for (const [, href] of html.matchAll(/href="([^"]+)"/g)) {
   if (!(await lstat(join(kit, href))).isFile()) throw Error('Missing guide or file ' + href)
 }
 await writeFile(join(kit, 'START-HERE.html'), html, { flag: 'wx' })
-console.log('Wrote the private package index after checking all links and six digests.')
+console.log(
+  'Wrote the private package index after checking all links, nine package digests and the sample.',
+)

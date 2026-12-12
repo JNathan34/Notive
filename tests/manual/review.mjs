@@ -59,6 +59,15 @@ for (const engine of [chromium, webkit]) {
         const rel = relative(root, target)
         assert(!isAbsolute(rel) && !rel.startsWith('..') && (await stat(target)).isFile())
       }
+      const handbook = page.locator('a[href="Guide/index.html"]')
+      assert.equal(await handbook.count(), 2)
+      assert(await handbook.first().isVisible())
+      await handbook.first().focus()
+      await page.keyboard.press('Enter')
+      await page.waitForURL(pathToFileURL(join(root, 'Guide/index.html')).href)
+      assert.equal(await page.locator('main h1').count(), 1)
+      await page.locator('a[href="../START-HERE.html"]').first().click()
+      await page.waitForURL(pageUrl)
       const summary = page.locator('summary')
       await summary.focus()
       await page.keyboard.press('Enter')
@@ -70,6 +79,7 @@ for (const engine of [chromium, webkit]) {
       )
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 880 })
+        assert(await handbook.last().isVisible())
         assert(
           await page.evaluate(
             () =>

@@ -68,20 +68,22 @@ _Android 16 emulator captures from [69757d5](https://github.com/JNathan34/folio/
 
 **0.1.0 review · 12 December 2026.** The website is public. Native review packages and source stay private. There is no public binary release or store listing.
 
-| Edition               | Get started                                                                                         | Evidence                                                                                                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | [Live HTTPS](docs/CLOUDFLARE.md). Local installation, offline restart, recovery and update passed in Chrome, Edge and Chromium on Windows.                          |
-| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and exercised on Windows 11. Unsigned.                                                                                                                    |
-| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built and checked inside the installer. Runtime testing deferred. Unsigned.                                                                                   |
-| Android               | [Install the review APK](docs/MOBILE.md)                                                            | Earlier API 36 emulator pass. Later package built locally. New document and theme checks and physical Galaxy and Pixel runs remain open.                            |
-| Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Linux AMD64 and ARM64 setup, restart, migration, restore, rollback and HTTPS checks at [69757d5](https://github.com/JNathan34/folio/actions/runs/49007780403). |
-| Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                                                     |
+| Edition               | Get started                                                                                         | Evidence                                                                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | [Live HTTPS](docs/CLOUDFLARE.md). Local installation, offline restart, recovery and update passed in Chrome, Edge and Chromium on Windows.    |
+| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and exercised on Windows 11. Unsigned.                                                                                              |
+| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built and checked inside the installer. Runtime testing deferred. Unsigned.                                                             |
+| Android               | [Install the review APK](docs/MOBILE.md)                                                            | Earlier API 36 emulator pass. Later package built locally. New document and theme checks and physical Galaxy and Pixel runs remain open.      |
+| Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Docker on Linux AMD64 and ARM64. Setup, restart, migration, restore, rollback and HTTPS passed. [Test environments](docs/VALIDATION.md). |
+| Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                               |
 
 The badges link to the latest completed workflow runs. Subsequent checks use local tools. Check the [evidence log](PROGRESS.md) for exact revisions and remaining tests. Before installing a private build, verify the supplied checksum, export existing vaults and read its platform guide.
 
 ## Run your own server
 
-Use a fresh checkout on a Docker host with Compose and an unused loopback port 4180. Check for an existing `folio` project or data volumes before starting. For an existing deployment use the [backup and upgrade instructions](docs/HOSTING.md#backup-and-restore-drill).
+With the review folder, follow [the supplied image instructions](docs/HOSTING.md#start-a-supplied-private-image). Both Linux architectures include a compressed image, locked Compose configuration and backup helper.
+
+To build from source, use a fresh checkout on a Docker host with Compose and an unused loopback port 4180. Check for an existing `folio` project or data volumes before starting. For an existing deployment use the [backup and upgrade instructions](docs/HOSTING.md#backup-and-restore-drill).
 
 ```sh
 docker compose config --quiet

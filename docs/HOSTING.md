@@ -1,6 +1,6 @@
 # Self-hosting Notive
 
-This build targets a single private server and one local administrator. The server runs separately from the devices that edit a vault. It uses ordinary files under one directory per vault and SQLite for identities, metadata, version history, permissions and recovery. Browser users can work offline, then reconnect. Keep this personal server separate from the [shared Cloudflare website](CLOUDFLARE.md). Use synthetic data for the first restore and upgrade drill. The [Linux AMD64 and ARM64 runs](https://github.com/JNathan34/folio/actions/runs/49007780403) used real Docker. A particular NAS still needs its own filesystem and restore checks.
+This build targets a single private server and one local administrator. The server runs separately from the devices that edit a vault. It uses ordinary files under one directory per vault and SQLite for identities, metadata, version history, permissions and recovery. Browser users can work offline, then reconnect. Keep this personal server separate from the [shared Cloudflare website](CLOUDFLARE.md). Use synthetic data for the first restore and upgrade drill. The [local checks](VALIDATION.md) and earlier [native Linux AMD64 and ARM64 runs](https://github.com/JNathan34/folio/actions/runs/49007780403) used real Docker. A particular NAS still needs its own filesystem and restore checks.
 
 ## Start a supplied private image
 

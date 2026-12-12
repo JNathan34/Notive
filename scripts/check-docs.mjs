@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { posix, resolve } from 'node:path'
 import { marked } from 'marked'
+import { anchorFor } from './doc-anchor.mjs'
 import { brand } from '../packages/ui/brand.ts'
 const root = resolve(import.meta.dirname, '..')
 const read = (p) => readFile(resolve(root, p), 'utf8')
@@ -20,16 +21,7 @@ for (const doc of docs) {
   const anchors = new Set()
   const tokens = marked.lexer(await read(doc))
   marked.walkTokens(tokens, (t) => {
-    if (t.type === 'heading') {
-      const key = t.text
-        .toLowerCase()
-        .replace(/<[^>]*>/g, '')
-        .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-        .replace(/ /g, '-')
-      let tag = key
-      for (let i = 1; anchors.has(tag); i++) tag = key + '-' + i
-      anchors.add(tag)
-    }
+    if (t.type === 'heading') anchorFor(t.text, anchors)
     if (t.type === 'link' || t.type === 'image') links.push([doc, t.href])
     if (t.type === 'html')
       for (const m of t.text.matchAll(/\b(?:srcset|src|href)="([^"]+)"/gi)) links.push([doc, m[1]])
