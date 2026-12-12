@@ -68,7 +68,24 @@ export interface VaultSnapshot {
 interface Binary {
   id: string
   vault: string
-  data: Blob
+  data: Blob | ArrayBuffer
+  type?: string
+}
+// Some WebKit configurations cannot persist Blob/File objects in IndexedDB. Materialise
+// each immutable payload once, before opening a write transaction where possible.
+const buffers = new WeakMap<Blob, ArrayBuffer>()
+async function attachmentBytes(data: Blob) {
+  const cached = buffers.get(data)
+  if (cached) return cached
+  const read = data.arrayBuffer()
+  // Remote commits can already hold a revision-guarded transaction. Only read local bytes here.
+  const buffer = Dexie.currentTransaction ? await Dexie.waitFor(read) : await read
+  if (buffer.byteLength !== data.size) throw Error('Attachment read was interrupted. Please retry.')
+  buffers.set(data, buffer)
+  return buffer
+}
+async function prepareAttachments(writes: RevisionWrite[]) {
+  for (const write of writes) if (write.data) await attachmentBytes(write.data)
 }
 interface Event {
   id: string
@@ -137,6 +154,8 @@ export class Library extends Dexie {
     })
     this.version(2).stores({ directories: 'id,vault', directoryFiles: 'id,root' })
     this.version(3).stores({ updates: 'vault' })
+    // No destructive migration. Newer clients understand both binary record encodings.
+    this.version(4).stores({})
   }
   private tablesForWrite() {
     return [
@@ -204,7 +223,10 @@ export class Library extends Dexie {
     const binary = await this.blobs.get(key)
     if (!binary || binary.vault !== vault)
       throw Error('Attachment bytes are unavailable on this device.')
-    return binary.data
+    return binary.data instanceof Blob ? binary.data : new Blob([binary.data], { type: binary.type })
+  }
+  async saveBinary(vault: string, key: string, blob: Blob) {
+    await this.blobs.add({ id: key, vault, data: await attachmentBytes(blob), type: blob.type })
   }
   versions(vault: string, file: string) {
     return this.history
@@ -230,6 +252,7 @@ export class Library extends Dexie {
     const writes = bundle.map(({ file, data }) =>
       created(v.id, { ...file, id: id(), blob: undefined }, data),
     )
+    await prepareAttachments(writes)
     await this.transaction('rw', this.tablesForWrite(), async () => {
       await this.vaults.add(v)
       const entries = await this.commit(v.id, writes, 'Import')
@@ -274,6 +297,7 @@ export class Library extends Dexie {
     reason: string,
     source: 'local' | 'remote' = 'local',
   ) {
+    await prepareAttachments(writes)
     return this.transaction('rw', this.tablesForWrite(), async () => {
       const v = await this.vault(vault)
       if (v.migration)
@@ -315,7 +339,7 @@ export class Library extends Dexie {
             file.deferred = undefined
             file.blob = id()
             file.size = data.size
-            binary.push({ id: file.blob, vault, data })
+            binary.push({ id: file.blob, vault, data: buffers.get(data)!, type: data.type })
           } else if (file.deferred) {
             if (
               !v.connection ||

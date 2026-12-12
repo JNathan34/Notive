@@ -1,17 +1,19 @@
 import { LanguageDescription } from '@codemirror/language'
+import { javascript } from '@codemirror/lang-javascript'
+import { css } from '@codemirror/lang-css'
+import { html } from '@codemirror/lang-html'
 import { classHighlighter, highlightCode } from '@lezer/highlight'
 
 export const languages = [
   LanguageDescription.of({
     name: 'JavaScript',
     alias: ['js', 'jsx'],
-    load: async () => (await import('@codemirror/lang-javascript')).javascript({ jsx: true }),
+    load: async () => javascript({ jsx: true }),
   }),
   LanguageDescription.of({
     name: 'TypeScript',
     alias: ['ts', 'tsx'],
-    load: async () =>
-      (await import('@codemirror/lang-javascript')).javascript({ typescript: true, jsx: true }),
+    load: async () => javascript({ typescript: true, jsx: true }),
   }),
   LanguageDescription.of({
     name: 'Python',
@@ -21,11 +23,11 @@ export const languages = [
   LanguageDescription.of({
     name: 'HTML',
     alias: ['htm'],
-    load: async () => (await import('@codemirror/lang-html')).html(),
+    load: async () => html(),
   }),
   LanguageDescription.of({
     name: 'CSS',
-    load: async () => (await import('@codemirror/lang-css')).css(),
+    load: async () => css(),
   }),
   LanguageDescription.of({
     name: 'JSON',

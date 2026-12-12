@@ -66,6 +66,8 @@ test('automated accessibility checks on the primary workspace surfaces', async (
       if (name === 'Read') await expect(page.locator('.prose')).toBeVisible()
       if (name === 'Edit') await expect(page.locator('.cm-content')).toBeVisible()
       if (name === 'Graph') await expect(page.locator('.legend')).toContainText('1 node')
+      if (name === 'Canvas' || name === 'AI Connections')
+        await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
       await inspect(theme + ' ' + name)
     }
   }

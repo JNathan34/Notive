@@ -12,7 +12,8 @@ import {
   Columns2,
 } from 'lucide-react'
 import { IconButton, Loading } from '../../packages/ui/controls.tsx'
-import type { EditorHandle } from '../../packages/editor/Editor.tsx'
+import { Editor, type EditorHandle } from '../../packages/editor/Editor.tsx'
+import { Reader } from '../../packages/editor/Reader.tsx'
 import { analyse } from '../../packages/core/markdown.ts'
 import { title, leaf, folderOf } from '../../packages/security/paths.ts'
 import type { Entry, Reference } from '../../packages/types/index.ts'
@@ -24,12 +25,6 @@ import { Attachment } from './Views.tsx'
 import type { Drafts } from './hooks.ts'
 import type { Action } from './FileActions.tsx'
 const CanvasView = lazy(() => import('./Canvas.tsx').then((m) => ({ default: m.CanvasView })))
-const Editor = lazy(() =>
-  import('../../packages/editor/Editor.tsx').then((m) => ({ default: m.Editor })),
-)
-const Reader = lazy(() =>
-  import('../../packages/editor/Reader.tsx').then((m) => ({ default: m.Reader })),
-)
 export type Mode = 'source' | 'live' | 'read'
 interface Props {
   file: Entry

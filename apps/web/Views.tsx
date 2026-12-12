@@ -721,10 +721,11 @@ export function SettingsView({
             <button
               className={p.theme === theme ? 'selected' : ''}
               key={theme}
+              aria-pressed={p.theme === theme}
               onClick={() => change({ theme })}
             >
               <Icon />
-              {theme}
+              {theme === 'auto' ? 'System' : theme === 'light' ? 'Light' : 'Dark'}
             </button>
           ))}
         </div>

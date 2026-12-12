@@ -338,7 +338,7 @@ export class SyncEngine {
           'Binary conflict copy',
         )
         const duplicate = id()
-        await db.blobs.add({ id: duplicate, vault, data: received.blob })
+        await db.saveBinary(vault, duplicate, received.blob)
         c.blob = duplicate
         c.message += ' A separate copy is saved as ' + copy + '.'
       }
@@ -438,7 +438,7 @@ export class SyncEngine {
       if ((await db.files.get(f.id))?.rev !== f.rev) throw new StaleWrite()
       if (await db.history.get(key)) return
       const blob = incoming.text === undefined ? id() : undefined
-      if (blob) await db.blobs.add({ id: blob, vault, data: incoming.blob })
+      if (blob) await db.saveBinary(vault, blob, incoming.blob)
       const entry = makeEntry(vault, {
         id: f.id,
         kind: f.kind,

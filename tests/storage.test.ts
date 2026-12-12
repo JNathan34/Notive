@@ -16,6 +16,32 @@ async function database(run: (db: Library) => Promise<void>) {
     await db.delete()
   }
 }
+it('reopens legacy Blob and buffer attachments and keeps both byte-exact in a verified export', async () => {
+  await database(async (db) => {
+    const content = new Uint8Array([0, 255, 3, 0, 42])
+    const input = new Blob([content], { type: 'application/octet-stream' })
+    const vault = await db.createVault('Mixed attachments', [
+      { file: { path: 'Legacy.bin', kind: 'asset' }, data: input },
+      { file: { path: 'Empty.bin', kind: 'asset' }, data: new Blob([]) },
+      { file: { path: 'Buffer.bin', kind: 'asset' }, data: input },
+    ])
+    const old = (await db.find(vault.id, 'Legacy.bin'))!.blob!
+    await db.blobs.put({ id: old, vault: vault.id, data: input })
+    const current = (await db.find(vault.id, 'Buffer.bin'))!.blob!
+    expect((await db.blobs.get(current))!.data).toBeInstanceOf(ArrayBuffer)
+    db.close()
+    await db.open()
+    expect((await db.blob(vault.id, current)).type).toBe(input.type)
+    await expect(db.blob('other', current)).rejects.toThrow()
+    const backup = await readZip(await exportZip(db, vault.id))
+    expect(backup.verified).toBe(true)
+    expect(backup.items).toHaveLength(3)
+    for (const item of backup.items)
+      expect(new Uint8Array(await item.data!.arrayBuffer())).toEqual(
+        item.file.path === 'Empty.bin' ? new Uint8Array() : content,
+      )
+  })
+})
 it('reopens Markdown, protects vault boundaries and recovers trash', () =>
   database(async (db) => {
     const a = await db.createVault('A'),

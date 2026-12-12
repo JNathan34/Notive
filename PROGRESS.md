@@ -1,5 +1,13 @@
 # Project status
 
+## 12 December 2026 · host verification
+
+The [release checklist](docs/RELEASE.md) tracks the private follow-up to R5. Node 26.15.0 and npm 11.21.3 were installed side by side on Windows 11 x64. Clean `npm ci --ignore-scripts --no-audit --no-fund`, `npm audit` (zero findings), strict types, OpenAPI (63 routes), 123 baseline Vitest tests, the Vite production build and Node benchmark through 50,000 synthetic notes passed. Compared all 254 locked external integrity records and URLs to the npm registry and the three workflow SHAs to upstream tags.
+
+The first native Playwright run passed 19 cases, skipped one Chromium-only case in WebKit and failed five. Reproduced missing first-load chunks when a folder was opened offline, the WebKit IndexedDB Blob failure and a theme label mismatch. The fixes passed targeted desktop and WebKit tests including ZIP bytes, PDF handling and offline folder edits. The accessibility test now waits for the actual lazy view heading and passed in Chromium. A new mixed-format attachment test and 41 related storage and sync tests passed. Browser schema 4 reads previous Blob records and stores new bytes as ArrayBuffers with MIME information. Export before changing builds.
+
+The HTTP portion of the new container drill passed with a disposable Windows Node server. Container verification requires the native runner jobs. Prior browser-only evidence below is historical.
+
 ## 12 December 2026 · private development snapshot R5
 
 **Folio has not met the full MVP or production acceptance criteria.** The local-first application is functional in Chromium. Provider, Node, native, real-device and deployment verification gates remain open. No paid services, public infrastructure, licence selection, production credentials, package publication or repository publication.

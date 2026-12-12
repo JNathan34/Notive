@@ -1,10 +1,11 @@
 import { planSync, type Plan } from '../../packages/sync/plan.ts'
+import SyncWorker from './sync.worker.ts?worker&inline'
 
 // The synchroniser only sends file identities and revisions to this worker.
 // Blob and Markdown contents stay with their original records.
 export const planOffThread: typeof planSync = async (files, bases, dirty, listing, folders) => {
   if (files.length + listing.files.length < 1200) return planSync(files, bases, dirty, listing, folders)
-  const worker = new Worker(new URL('./sync.worker.ts', import.meta.url), { type: 'module' })
+  const worker = new SyncWorker()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const plan = await new Promise<Plan>((resolve, reject) => {

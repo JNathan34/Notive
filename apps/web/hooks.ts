@@ -5,6 +5,7 @@ import { errorText } from '../../packages/core/bytes.ts'
 import { projectionChanges } from '../../packages/search/feed.ts'
 import type { Projection, Request } from '../../packages/search/project.ts'
 import type { Entry, GraphOptions } from '../../packages/types/index.ts'
+import ProjectionWorker from './projection.worker.ts?worker&inline'
 
 export function useData<T>(query: () => Promise<T>, deps: unknown[], report: (s: string) => void) {
   const [result, setResult] = useState<{ key: string; value: T }>()
@@ -153,9 +154,7 @@ export function useProjection(
     version = useRef(0)
   const [result, set] = useState<Projection>()
   useEffect(() => {
-    const w = (worker.current = new Worker(new URL('./projection.worker.ts', import.meta.url), {
-      type: 'module',
-    }))
+    const w = (worker.current = new ProjectionWorker())
     sent.current = undefined
     w.onmessage = (e) => {
       if (e.data.error) sent.current = undefined

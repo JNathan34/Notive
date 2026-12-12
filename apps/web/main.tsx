@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { X } from 'lucide-react'
 import { onDesktop } from '../../packages/providers/native.ts'
@@ -11,8 +11,10 @@ import type { Vault, Preferences, Remote } from '../../packages/types/index.ts'
 import './base.css'
 import './desk.css'
 
-const Workspace = lazy(() => import('./Workspace.tsx').then((m) => ({ default: m.Workspace })))
-const Connect = lazy(() => import('./Connect.tsx').then((m) => ({ default: m.Connect })))
+// A device can lose the network as soon as the first page opens, before SW installation.
+// Keep the core workspace and editor in the initial module graph.
+import { Workspace } from './Workspace.tsx'
+import { Connect } from './Connect.tsx'
 interface InstallEvent extends Event {
   prompt: () => Promise<void>
 }
