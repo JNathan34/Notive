@@ -67,7 +67,7 @@ it('carries SDK requests through the HTTP API, scoped grants, approval, audit, u
       subject: 'test-user',
       client: 'test-client',
       folders: ['Work'],
-      permissions: ['read', 'search', 'edit'],
+      permissions: ['read', 'search', 'edit', 'archive', 'organise'],
     })
     const access = await fixture.token()
     const challenge = async (token: string) =>
@@ -147,6 +147,36 @@ it('carries SDK requests through the HTTP API, scoped grants, approval, audit, u
     await owner(ai + '/undo/' + after.log[0].id, { confirm: true })
     expect((await owner(ai)).log[0].canUndo).toBe(false)
     expect((await owner(notes + '/' + allowed.id)).text).toBe('Owner draft')
+
+    const live = (await call('get_note', { id: allowed.id })).structuredContent as { revision: string }
+    const removal = await call('trash_note', { id: allowed.id, expectedRevision: live.revision })
+    const removalTicket = removal.structuredContent as { approvalId: string }
+    const request = ai + '/requests/' + removalTicket.approvalId
+    const comparison = await owner(request, { action: 'preview' })
+    await owner(request, { action: 'approve', digest: comparison.digest })
+    const removed = (await owner(ai)).log.find((r: { action: string }) => r.action === 'trash')
+    expect(removed.canUndo).toBe(true)
+    const undo = ai + '/undo/' + removed.id
+    const recovered = await owner(undo, { confirm: true })
+    expect(recovered.id).not.toBe(allowed.id)
+    expect(
+      (
+        await call('move_note', {
+          id: recovered.id,
+          expectedRevision: recovered.rev,
+          path: 'Work/Recovered.md',
+        })
+      ).isError,
+    ).not.toBe(true)
+    expect((await owner(ai)).log.find((r: { id: string }) => r.id === removed.id).canUndo).toBe(false)
+    expect(
+      (await app.inject({ method: 'POST', url: undo, headers: auth, payload: { confirm: true } }))
+        .statusCode,
+    ).toBe(409)
+    expect((await call('list_deleted_notes')).structuredContent).toMatchObject({ items: [] })
+    expect((await call('list_notes')).structuredContent).toMatchObject({
+      items: [{ path: 'Work/Recovered.md' }],
+    })
     await owner(ai + '/connections/' + grant.id, { action: 'revoke' })
     expect((await challenge(access)).statusCode).toBe(403)
     expect(fixture.calls).toEqual([issuer + '/.well-known/oauth-authorization-server', keys])

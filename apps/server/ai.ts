@@ -5,7 +5,15 @@ import { z } from 'zod'
 import { verifier, mcpScope, protectedResource } from '../../packages/security/access-token.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { pending } from '../mcp/access.ts'
-import { approve, reject, undo, previewProposal, proposalSummary, type Audit } from '../mcp/review.ts'
+import {
+  approve,
+  reject,
+  undo,
+  previewProposal,
+  proposalSummary,
+  canRecover,
+  type Audit,
+} from '../mcp/review.ts'
 import { GrantBook } from '../mcp/grants.ts'
 import { mcpServer } from '../mcp/tools.ts'
 import { api, type Sessions, invalid } from './auth.ts'
@@ -26,11 +34,6 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
   }
   app.get(base, async (req) => {
     const { key, user } = await owner(req)
-    db.run(
-      "UPDATE approvals SET status='expired',payload='{}' WHERE vault=? AND time<? AND status='pending'",
-      key,
-      Date.now() - 86400000,
-    )
     const requests = pending(db, key).map((r) => proposalSummary(db, r))
     const log = db.all<Audit>(
       "SELECT * FROM audits WHERE vault=? AND actor LIKE 'ai:%' ORDER BY time DESC LIMIT 50",
@@ -46,6 +49,8 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
         canUndo:
           row.action !== 'folder' &&
           !!row.file &&
+          (row.action !== 'trash' ||
+            (!!row.prior && canRecover(db, key, row.file, row.rev, row.path))) &&
           !!db.one(
             'SELECT id FROM files WHERE vault=? AND id=? AND rev=? AND path=? AND (COALESCE(deleted,0)>0)=?',
             key,

@@ -51,6 +51,7 @@ export function paged<T>(items: T[], page: RequestPage) {
 }
 export const denied = () => new RequestError(403, 'Access denied or resource unavailable.')
 export function active(b: Binding, permission?: Access) {
+  b.service.ownerCheck?.()
   const g = b.current()
   if (
     !g ||
@@ -143,6 +144,7 @@ export class Context {
   }
   async write(path: string, text: string, expected?: RemoteFile, operation = id()) {
     this.check(path)
+    if (!text.isWellFormed()) throw new RequestError(400, 'Use valid Unicode text.')
     if (kindOf(path) !== 'note' || text.length > 4000000)
       throw new RequestError(413, 'Use a Markdown path and a smaller note.')
     const result = await this.service.write(path, new Blob([text]), expected, operation)
@@ -153,15 +155,24 @@ export async function scoped(session: Session, access: Access, vaultId?: string)
   const source = requireOne(session.bindings, vaultId)
   const g = active(source, access)
   const { vault, owner, db, disk } = source.service
-  const binding = { ...source, service: new FileVault(vault, owner, db, disk, 'ai:' + g.id) }
+  // Capture by value before the first await. Recheck both the permissions
+  // and the actual paths before committing a write or returning a result.
+  const identity = (grant: Grant) => JSON.stringify([grant.id, grant.folders, grant.permissions])
+  const expected = identity(g)
+  const binding: Binding = {
+    ...source,
+    service: new FileVault(vault, owner, db, disk, 'ai:' + g.id),
+    current: () => {
+      const current = source.current()
+      if (current && identity(current) === expected) return current
+    },
+  }
+  // The actor-specific service must retain the host's ownership and write
+  // checks, including when a queued operation finally acquires the vault.
+  binding.service.ownerCheck = () => source.service.ownerCheck?.()
   binding.service.guard = () => {
-    const current = active(binding, access)
-    if (
-      current.id !== g.id ||
-      JSON.stringify([current.folders, current.permissions]) !==
-        JSON.stringify([g.folders, g.permissions])
-    )
-      throw denied()
+    source.service.guard?.()
+    active(binding, access)
   }
   const { files } = await binding.service.list()
   return new Context(binding, access, files, session.indices)
@@ -176,11 +187,20 @@ export interface Proposal {
   time: number
   status: string
 }
+export const reviewLifetime = 24 * 60 * 60 * 1000
+function expirePending(db: Registry, vault: string) {
+  db.run(
+    "UPDATE approvals SET status='expired',payload='{}' WHERE vault=? AND status='pending' AND time<?",
+    vault,
+    Date.now() - reviewLifetime,
+  )
+}
 export function propose(ctx: Context, tool: string, payload: unknown) {
   const db = ctx.service.db,
     g = active(ctx.binding, ctx.access),
     text = JSON.stringify(payload)
   if (text.length > 250000) throw new RequestError(413, 'Split this proposal into smaller requests.')
+  expirePending(db, g.vault)
   const count = db.one<{ n: number }>(
     "SELECT COUNT(*) AS n FROM approvals WHERE grant_id=? AND status='pending'",
     g.id,
@@ -203,9 +223,12 @@ export function propose(ctx: Context, tool: string, payload: unknown) {
     message: 'A vault owner must review this proposal in Notive. No files were changed.',
   }
 }
-export function pending(db: Registry, vault: string) {
+export function pending(db: Registry, vault: string, grantId?: string) {
+  expirePending(db, vault)
   return db.all<Proposal>(
-    "SELECT * FROM approvals WHERE vault=? AND status IN ('pending','executing','interrupted') ORDER BY time DESC LIMIT 100",
+    "SELECT * FROM approvals WHERE vault=? AND (? IS NULL OR grant_id=?) AND status IN ('pending','executing','interrupted') ORDER BY time DESC LIMIT 100",
     vault,
+    grantId ?? null,
+    grantId ?? null,
   )
 }

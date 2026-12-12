@@ -10,7 +10,7 @@ import {
   proposalSummary,
   type Audit,
 } from '../apps/mcp/review.ts'
-import { type Session, pending } from '../apps/mcp/access.ts'
+import { type Session, pending, scoped } from '../apps/mcp/access.ts'
 import { openRegistry } from '../packages/storage/node-sql.ts'
 import { FileVault } from '../packages/storage/files.ts'
 import { TestDisk } from '../packages/testing/disk.ts'
@@ -157,11 +157,13 @@ it('queues replacements, checks fresh permission at approval and supports truste
     const request = await call('update_note', next)
     expect(request.status).toBe('pending')
     expect((await call('get_note', { id: a.id })).text).toContain('Cedar')
+    const token = String(request.approvalId)
+    const { digest } = await previewProposal(session, db, vault, token)
     grant.paused = true
-    await expect(approve(session, db, vault, String(request.approvalId))).rejects.toThrow()
+    await expect(approve(session, db, vault, token, digest)).rejects.toThrow()
     grant.paused = false
-    await approve(session, db, vault, String(request.approvalId))
-    await expect(approve(session, db, vault, String(request.approvalId))).rejects.toThrow()
+    await approve(session, db, vault, token, digest)
+    await expect(approve(session, db, vault, token, digest)).rejects.toThrow()
     const latest = await call('get_note', { id: a.id })
     expect(latest.text).toBe('Replacement')
     const trash = await call('trash_note', { id: a.id, expectedRevision: latest.revision })
@@ -252,6 +254,74 @@ it('shows the owner both versions and refuses mismatched comparisons and stale r
     await close()
   }
 })
+
+it('expires old queued requests before checking the pending limit and clears their draft bodies', async () => {
+  const { a, call, session, db, vault, close } = await example()
+  try {
+    const proposal = { id: a.id, expectedRevision: a.rev, text: 'Disposable proposed change' }
+    const first = await call('update_note', proposal)
+    const token = String(first.approvalId)
+    const { digest } = await previewProposal(session, db, vault, token)
+    for (let n = 1; n < 25; n++) await call('update_note', proposal)
+    await expect(call('update_note', proposal)).rejects.toThrow(/review pending/)
+    db.run('UPDATE approvals SET time=? WHERE vault=?', Date.now() - 86400001, vault)
+    await expect(approve(session, db, vault, token, digest)).rejects.toThrow(/expired/)
+    expect((await call('update_note', proposal)).status).toBe('pending')
+    expect(pending(db, vault)).toHaveLength(1)
+    expect(db.one('SELECT status,payload FROM approvals WHERE id=?', token)).toMatchObject({
+      status: 'expired',
+      payload: '{}',
+    })
+  } finally {
+    await close()
+  }
+})
+
+it('refuses text that cannot be written exactly as previewed', async () => {
+  const { a, call, db, vault, close } = await example()
+  try {
+    await expect(
+      call('update_note', { id: a.id, expectedRevision: a.rev, text: 'bad\uD800' }),
+    ).rejects.toThrow()
+    expect(pending(db, vault)).toHaveLength(0)
+  } finally {
+    await close()
+  }
+})
+
+it('invalidates an in-flight context when its grant changes before a write', async () => {
+  const { a, grant, session, service, vault, close } = await example()
+  try {
+    const ctx = await scoped(session, 'edit', vault)
+    grant.folders.push('Workday')
+    await expect(ctx.write(a.path, 'stale permission snapshot', a)).rejects.toThrow(/denied/)
+    expect(await (await service.read(a)).text()).toContain('Cedar')
+  } finally {
+    await close()
+  }
+})
+it('retains the host ownership and write checks after creating a scoped AI service', async () => {
+  const { a, call, session, service, vault, close } = await example()
+  try {
+    let ownsVault = true
+    service.ownerCheck = () => {
+      if (!ownsVault) throw Error('Owner changed')
+    }
+    const ctx = await scoped(session, 'edit', vault)
+    ownsVault = false
+    expect((await call('list_vaults')).items).toEqual([])
+    await expect(ctx.service.read(a)).rejects.toThrow(/Owner changed/)
+    await expect(ctx.write(a.path, 'No longer allowed', a)).rejects.toThrow(/Owner changed/)
+    ownsVault = true
+    service.guard = () => {
+      throw Error('Host write guard')
+    }
+    await expect(ctx.write(a.path, 'Blocked', a)).rejects.toThrow(/Host write guard/)
+    expect(await (await service.read(a)).text()).toContain('Cedar')
+  } finally {
+    await close()
+  }
+})
 it('previews both move destinations and binds approval to one request only', async () => {
   const { a, b, call, session, db, vault, close } = await example()
   try {
@@ -275,7 +345,7 @@ it('previews both move destinations and binds approval to one request only', asy
   }
 })
 it('previews trash and recovery content without changing the live note on preview', async () => {
-  const { a, call, session, db, vault, close } = await example()
+  const { a, call, session, db, vault, service, close } = await example()
   try {
     const token = String((await call('trash_note', { id: a.id, expectedRevision: a.rev })).approvalId)
     const report = await previewProposal(session, db, vault, token)
@@ -288,15 +358,25 @@ it('previews trash and recovery content without changing the live note on previe
       vault,
       a.id,
     )!
-    const recovery = String(
-      (await call('restore_deleted_note', { id: a.id, expectedRevision: trash.rev })).approvalId,
-    )
+    const deleted = { id: a.id, expectedRevision: trash.rev }
+    const recovery = String((await call('restore_deleted_note', deleted)).approvalId)
+    const alternate = String((await call('restore_deleted_note', deleted)).approvalId)
+    const comparison = await previewProposal(session, db, vault, alternate)
     const preview = await previewProposal(session, db, vault, recovery)
     expect(preview.changes).toEqual([
       { action: 'recover', path: a.path, after: report.changes[0].before },
     ])
     await approve(session, db, vault, recovery, preview.digest)
     expect((await call('list_notes')).items).toHaveLength(2)
+    const restored = (await service.list()).files.find((f) => f.path === a.path)!
+    expect(restored.id).not.toBe(a.id)
+    await service.move(restored, 'Work/Recovered.md', id())
+    const audit = db.one<Audit>("SELECT * FROM audits WHERE file=? AND action='trash'", a.id)!
+    await expect(undo(service, audit.id)).rejects.toThrow(/changed/)
+    await expect(approve(session, db, vault, alternate, comparison.digest)).rejects.toThrow(/denied/)
+    await expect(call('restore_deleted_note', deleted)).rejects.toThrow(/denied/)
+    expect((await call('list_deleted_notes')).items).toEqual([])
+    expect((await service.list()).files.some((f) => f.path === a.path)).toBe(false)
   } finally {
     await close()
   }

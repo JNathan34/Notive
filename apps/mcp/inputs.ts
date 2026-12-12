@@ -20,7 +20,12 @@ export const range = {
   offset: z.number().int().min(0).max(4000000).default(0),
   length: z.number().int().min(1).max(48000).default(16000),
 }
-export const text = z.string().max(64000)
+// Blob encoding replaces unpaired UTF-16 surrogates. Refuse text that could
+// be written differently from the exact comparison shown to the owner.
+export const text = z
+  .string()
+  .max(64000)
+  .refine((v) => v.isWellFormed())
 export const tags = z
   .array(
     z

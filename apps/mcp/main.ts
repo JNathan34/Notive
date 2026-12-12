@@ -15,7 +15,7 @@ import { approve, reject, undo, proposalSummary, previewProposal, type Audit } f
 import { grants, folders, pending, type Session } from './access.ts'
 
 const help =
-  'Usage: node apps/mcp/main.ts --root /absolute/vault --folder Projects [--folder Another] [--permissions read,search] [--client name]. Use --all-folders to select the whole vault. Stop the client before using --review, --preview ID, --history, --approve ID, --reject ID or --undo ID with the same scope.'
+  'Usage: node apps/mcp/main.ts --root /absolute/vault --folder Projects [--folder Another] [--permissions read,search] [--client name]. Use --all-folders to select the whole vault. Stop the client before using --review, --preview ID, --history, --approve ID --digest SHA256_FROM_PREVIEW, --reject ID or --undo ID with the same scope.'
 function contains(parent: string, child: string) {
   const r = relative(parent, child)
   return !isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)
@@ -34,6 +34,7 @@ async function start() {
       preview: { type: 'string' },
       history: { type: 'boolean' },
       approve: { type: 'string' },
+      digest: { type: 'string' },
       reject: { type: 'string' },
       undo: { type: 'string' },
     },
@@ -42,8 +43,21 @@ async function start() {
     console.error(help)
     return
   }
-  if (!args.root || !isAbsolute(args.root) || !!args.folder === !!args['all-folders'])
+  if (
+    !args.root ||
+    !isAbsolute(args.root) ||
+    !!args.folder === !!args['all-folders'] ||
+    args.folder?.includes('')
+  )
     throw Error('Choose a root and explicit folders.')
+  if ((args.approve !== undefined) !== (args.digest !== undefined))
+    throw Error('Owner approval needs the digest returned by the preview.')
+  if (args.approve !== undefined) {
+    z.uuid().parse(args.approve)
+    z.string()
+      .regex(/^[a-f0-9]{64}$/)
+      .parse(args.digest)
+  }
   const root = resolve(args.root)
   if (root === resolve(root, '..') || root === resolve(homedir()))
     throw Error('Choose a dedicated vault.')
@@ -105,12 +119,7 @@ async function start() {
     ].filter(Boolean)
     if (actions.length > 1) throw Error('Choose one review action.')
     const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
-    if (args.review)
-      return print(
-        pending(db, vault)
-          .filter((p) => p.grant_id === grantId)
-          .map((p) => proposalSummary(db, p)),
-      )
+    if (args.review) return print(pending(db, vault, grantId).map((p) => proposalSummary(db, p)))
     if (args.preview)
       return print(await previewProposal(session, db, vault, z.uuid().parse(args.preview)))
     if (args.history)
@@ -121,9 +130,10 @@ async function start() {
           vault,
         ),
       )
-    if (args.approve) return print(await approve(session, db, vault, z.uuid().parse(args.approve)))
+    if (args.approve && args.digest)
+      return print(await approve(session, db, vault, args.approve, args.digest))
     if (args.reject) {
-      if (!pending(db, vault).some((p) => p.grant_id === grantId && p.id === args.reject))
+      if (!pending(db, vault, grantId).some((p) => p.id === args.reject))
         throw Error('No matching request.')
       return print(reject(db, vault, z.uuid().parse(args.reject)))
     }
