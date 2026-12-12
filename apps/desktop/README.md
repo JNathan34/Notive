@@ -11,6 +11,8 @@ Notive embeds the same Markdown workspace as the browser edition. Local vaults w
 
 The Windows 11 x64 installer was exercised locally. The ARM64 package was built on x64 and inspected after extraction. A native ARM64 run is a separate acceptance check. Both use Tauri’s [32-bit NSIS setup launcher](https://v2.tauri.app/distribute/windows-installer/). The installed app is native to the chosen architecture.
 
+Find web dependency notices under **Settings → About → Third-party notices**. These private installers also include Windows licence texts and the Rust dependency inventory in `%LOCALAPPDATA%\Notive\Notices`.
+
 ## Work with a folder
 
 Choose **Create a local vault → Use a folder on this device**, then select a dedicated local directory. An ordinary NTFS folder is a good choice. Check the proposed changes before approving them. A local save may still be waiting for a folder write. Open **Sync activity** to review that queue.
@@ -27,7 +29,9 @@ The app opens folders through the [Windows picker](https://docs.rs/tauri-plugin-
 
 ## Connect an account
 
-Select **Self-hosted server** and enter its trusted HTTPS address. Complete first-owner setup in a browser before pairing. Provider sign-in also needs a configured [cloud broker](../../docs/CLOUD.md). A distributor can set the public `VITE_HOSTED_ORIGIN` at build time. The app contains no confidential provider credentials.
+The review build checks [Notive’s hosted service](https://notive.plexpoint.uk) when you choose Google Drive, OneDrive or Dropbox. Hosted provider sign-in is disabled for this preview. Local vaults, ZIP imports and local folders work offline.
+
+To use a provider through your own [configured server](../../docs/CLOUD.md), select the provider, choose **Use my own server** and enter its trusted HTTPS address. Choose **Use Notive’s hosted service** to return to the default. To store vaults directly on your own server, select **Self-hosted server** instead. Complete first-owner setup in a browser before pairing. The Windows app contains no confidential provider credentials.
 
 Complete sign-in in the browser opened by Windows. Check the domain and account, then enter the eight digits shown in your own app. Never approve a code supplied by somebody else. The request expires after ten minutes. Return to Notive and select or create the vault.
 

@@ -16,11 +16,15 @@ The APK is for private testing with synthetic files. Android Back dismisses the 
 
 Install only the review APK. The unsigned Android App Bundle is for future signing. The instrumentation APK is a test utility. See [store preparation](../mobile/store/README.md) for signing and approval steps.
 
-## Connect a deployment
+## Storage and sign-in
 
-A local vault works without the hosted service. For sync, use an approved HTTPS Notive server. The hosted build embeds its public base address via `VITE_HOSTED_ORIGIN` at web build time. Only a public origin belongs in that setting. A private build without that preset prompts for the trusted address. Enable providers and register their HTTPS callbacks [on the server](CLOUD.md). Finish server setup in the browser first. The user needs no developer keys.
+Local vaults work without an account or network. The default service is [Notive](https://notive.plexpoint.uk). Its [availability manifest](https://notive.plexpoint.uk/availability.json) reports local storage at the time of this review. Hosted Google Drive, OneDrive and Dropbox sign-in remains disabled pending provider registration and live verification. Notes in the Android app and in a browser have separate local storage. Transfer a ZIP to move a copy between them.
 
-1. Choose storage and check the server hostname shown in the app and the system browser. Authenticate with that server and the selected provider in the browser.
+To connect your own deployment, choose **Self-hosted server** under **Connect storage**. To use a provider configured by your own administrator, choose that provider and then **Use my own server**. Enter the trusted HTTPS server address. The deployment administrator must finish setup in the browser and [configure the provider callbacks](CLOUD.md) before enabling these connections. The app needs no developer keys.
+
+For a configured server, follow these steps.
+
+1. Check the server hostname shown in the app and the system browser. Authenticate with that server and the selected provider in the browser.
 2. Enter the eight digits shown by the app only on that trusted site, then approve the intended account. Return to the app within ten minutes. If the app was terminated or the code expired, start again. Decline any request you did not start.
 3. Choose the intended vault and check the sync view. Download any online-only attachments needed for offline work. Let queued edits finish after reconnecting, resolve conflicts explicitly and confirm the account before resuming. Mobile operating systems can suspend the app. Sync runs while the app is active and retries on return or reconnection. It has no continuous background guarantee.
 
@@ -40,6 +44,8 @@ The system browser receives an HTTPS pairing page with a short-lived ticket in i
 ## Rebuild and test
 
 The following steps are for maintainers. Use Node 26 and the checked-in lockfiles from the repository root. Run `npm run build` again after changing the website application, backend origin or brand. Android sync rebuilds the private mobile staging area from `apps/web/dist`.
+
+Leave `VITE_HOSTED_ORIGIN` unset to use the public address in [the shared brand configuration](../packages/ui/brand.ts). A private build can override it with an approved public HTTPS origin at web build time. Never put credentials in this value.
 
 ```sh
 npm ci --ignore-scripts
@@ -83,6 +89,14 @@ NOTIVE_DISPOSABLE_DEVICE=yes bash mobile/scripts/android-check.sh "$TEST_PHONE_S
 The script refuses an existing review installation and retains the synthetic test vault. It checks origin handling, encrypted session separation, an offline edit in the real WebView, process termination, restart and activity recreation. It also checks native export cancellation and intercepts the system browser intent without contacting an account. Separately use the hardware checklist below. Disable debugging again when finished.
 
 On Android 10 and later, the emulator also runs `documentRoundTrip`. This test supplies two temporary app-owned MediaStore documents at the Android picker boundary. It attaches a 432 KiB binary file, exports the vault, independently checks the ZIP’s Markdown, manifest and exact attachment bytes, and reopens the imported copy after activity recreation. It removes only the two test documents. The system file manager’s interface and third-party storage providers still need hands-on testing. A retry of an older APK that lacks this test reports the omission.
+
+## Evidence for the private review
+
+The [Android emulator run](https://github.com/JNathan34/folio/actions/runs/49007802946) tested commit `69757d568053510f068f15b9fd9fb8e029f9fa4c` on Android API 36 with WebView 133. It verified the absence of an active route, an offline keyboard edit, a forced process stop and a successful reopen. Activity recreation, navigation restrictions, Android Keystore session separation, export cancellation and the browser intent also passed. The test intercepted external activities. No provider account was used. The four original store captures and offline screenshot in the handoff come from this run.
+
+The local review package uses the later source at `b14c98e03d03cc3f3064c7838efb6da118380857`. Its checksum is in the handoff. A clean offline Gradle build produced both APKs and the unsigned bundle. Five JVM tests and 14 mobile project tests passed. Verification matched all 38 editor and runtime assets in the review APK and bundle. Android lint reported no errors and one warning about the generated `config.xml` resource. Local browser checks covered editing, backup, restore, attachment bytes and simulated account flows.
+
+The newer Android theme and document round-trip checks still need an emulator run. Physical Galaxy and Pixel testing, live account access, release signing and store review remain pending.
 
 ## Hardware and recovery checklist
 
