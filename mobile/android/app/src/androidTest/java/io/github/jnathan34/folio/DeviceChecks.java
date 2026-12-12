@@ -21,8 +21,11 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.PixelCopy;
 import android.view.View;
+import android.view.Window;
 import android.webkit.WebView;
 
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -194,6 +197,31 @@ public class DeviceChecks {
         waitFor(activity, "!document.querySelector('[data-native-pending=true]')");
     }
 
+    private void checkBarThemes(ActivityScenario<MainActivity> activity) throws Exception {
+        waitFor(activity, "['light','dark'].includes(document.documentElement.dataset.theme)");
+        boolean dark = "\"dark\"".equals(evaluate(activity, "document.documentElement.dataset.theme"));
+        for (boolean target : new boolean[]{!dark, dark}) {
+            click(activity, target ? "Use dark mode" : "Use light mode");
+            waitFor(activity, "document.documentElement.dataset.theme === '" + (target ? "dark" : "light") + "'");
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            boolean[] ready = new boolean[1];
+            do {
+                activity.onActivity(instance -> {
+                    Window window = instance.getWindow();
+                    WindowInsetsControllerCompat icons = WindowCompat.getInsetsController(window, window.getDecorView());
+                    MainActivity.EditorBars bars = (MainActivity.EditorBars) instance.getBridge()
+                            .getPlugin("SystemBars").getInstance();
+                    int expected = instance.getColor(target ? R.color.editor_dark : R.color.editor_light);
+                    ready[0] = icons.isAppearanceLightStatusBars() == !target
+                            && icons.isAppearanceLightNavigationBars() == !target
+                            && bars.getThemeColor(instance, android.R.attr.windowBackground) == expected;
+                });
+                if (!ready[0]) Thread.sleep(100);
+            } while (!ready[0] && System.nanoTime() < until);
+            assertTrue("Android bar theme mismatch dark=" + target, ready[0]);
+        }
+    }
+
     @SuppressWarnings("deprecation") // Inspect non-default transports too, only in this isolated test.
     private void requireOffline(ActivityScenario<MainActivity> activity) throws Exception {
         ConnectivityManager manager = InstrumentationRegistry.getInstrumentation().getTargetContext()
@@ -237,6 +265,7 @@ public class DeviceChecks {
                     + "const missing=await m.getSession(host);"
                     + "window.sessionCheck=read===value && missing===null;})().catch(()=>{window.sessionCheck=false})");
             waitFor(activity, "window.sessionCheck === true");
+            checkBarThemes(activity);
             click(activity, "Create a local vault");
             waitFor(activity, "document.querySelector('dialog input[data-focus]')");
             activity.onActivity(instance -> instance.getOnBackPressedDispatcher().onBackPressed());

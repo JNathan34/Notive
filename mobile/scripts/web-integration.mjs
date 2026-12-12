@@ -88,8 +88,12 @@ async function device(offline) {
     errors.push('Unexpected request to ' + url.origin + url.pathname)
     return route.abort()
   })
+  let bars
   await page.exposeFunction('syntheticTransport', async (name, method, options) => {
-    if (name === 'SystemBars' && method === 'setStyle') return {}
+    if (name === 'SystemBars' && method === 'setStyle') {
+      bars = options.style
+      return {}
+    }
     assert.equal(name, 'VaultDevice')
     switch (method) {
       case 'exportStart':
@@ -133,7 +137,12 @@ async function device(offline) {
   await ctx.setOffline(offline)
   await page.goto(bundled)
   await expect(page.locator('html')).toHaveAttribute('data-mobile', 'android')
-  return { page, ctx, button: (name) => page.getByRole('button', { name, exact: true }) }
+  return {
+    page,
+    ctx,
+    bars: () => bars,
+    button: (name) => page.getByRole('button', { name, exact: true }),
+  }
 }
 
 async function verifyExport() {
@@ -158,6 +167,11 @@ async function verifyExport() {
 try {
   const first = await device(true)
   assert.equal(await first.page.evaluate(() => navigator.onLine), false)
+  await expect.poll(first.bars).toBe('LIGHT')
+  await first.button('Use dark mode').tap()
+  await expect.poll(first.bars).toBe('DARK')
+  await first.button('Use light mode').tap()
+  await expect.poll(first.bars).toBe('LIGHT')
   const back = () =>
     first.page.evaluate(() => window.dispatchEvent(new Event('notive-back', { cancelable: true })))
   assert.equal(await back(), true)

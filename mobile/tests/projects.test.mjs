@@ -54,6 +54,20 @@ test('native projects use a single pinned SDK and only the packaged editor host'
     assert.equal(conf.plugins[plugin].disabled, true)
 })
 
+test('Android system bar backgrounds follow the light and dark editor canvases', () => {
+  const colors = Array.from(xml(android + 'res/values/styles.xml').getElementsByTagName('color'))
+  const css = source('../apps/web/base.css')
+  for (const mode of ['light', 'dark']) {
+    const selector = mode === 'light' ? ':root {' : ":root[data-theme='dark'] {"
+    const rule = css.split(selector)[1].split('}')[0]
+    const native = colors.find((element) => element.getAttribute('name') === 'editor_' + mode)
+    assert.equal(
+      native.textContent.toLowerCase(),
+      rule.match(/--bg:\s*(#[a-f0-9]{6})/i)[1].toLowerCase(),
+    )
+  }
+})
+
 test('Android source grants only network use and observation, with no backup or URL receivers', () => {
   const manifest = xml(android + 'AndroidManifest.xml')
   const names = (selector) =>

@@ -1,5 +1,6 @@
 package io.github.jnathan34.folio;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -9,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -23,11 +25,13 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.view.WindowCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.plugin.SystemBars;
 
 import java.io.ByteArrayInputStream;
 import java.util.Collections;
@@ -37,6 +41,21 @@ public final class MainActivity extends BridgeActivity {
     // the optional Capacitor API for changing the website's root at runtime.
     @CapacitorPlugin(name = "WebView")
     public static final class BundledAssets extends Plugin {}
+
+    // When WebView handles insets through native padding, the window background
+    // shows through behind system icons. Capacitor sets their appearance before
+    // resolving this colour. Follow that selection even if the app theme differs
+    // from the device theme. Capacitor keeps its keyboard and inset handling.
+    @CapacitorPlugin(name = "SystemBars")
+    public static final class EditorBars extends SystemBars {
+        @Override public int getThemeColor(Context context, int attribute) {
+            if (attribute != android.R.attr.windowBackground) return super.getThemeColor(context, attribute);
+            Window window = getActivity().getWindow();
+            boolean light = WindowCompat.getInsetsController(window, window.getDecorView())
+                    .isAppearanceLightStatusBars();
+            return context.getColor(light ? R.color.editor_light : R.color.editor_dark);
+        }
+    }
 
     private ValueCallback<Uri[]> selection;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -50,6 +69,7 @@ public final class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(BundledAssets.class);
+        registerPlugin(EditorBars.class);
         registerPlugin(VaultDevice.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;

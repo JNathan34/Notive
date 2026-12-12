@@ -1,12 +1,12 @@
 // This script is packaged in the instrumentation APK only. It uses the same
-// buttons, forms and editor as a person and creates a second, local-only vault.
+// buttons, forms and editor as a person and creates a separate, local-only vault.
 ;(() => {
   const notes = [
     [
       'First crossing',
       `# First crossing
 
-The morning ferry leaves the town behind in a wash of silver. I want to sit outside with a notebook and watch for the first flash of the lighthouse.
+The lights of the town stretch out across the water. The ferry leaves a white line in the bay. From the deck I can see the first flash of the lighthouse.
 
 - [x] Book the ferry
 - [ ] Print the walking map
@@ -17,7 +17,7 @@ Next stop, [[Harbour walk]].`,
       'Harbour walk',
       `# Harbour walk
 
-Follow the sea wall past the ferry pier. At the last blue door, take the stone steps down to the beach.
+Follow the sea wall past the pier. At the last blue door, take the stone steps down to the beach.
 
 Look for [[Sea glass]] at low tide. Follow the path back through the [[Old town]].
 
@@ -48,9 +48,9 @@ A pocket notebook for the colours of [[Old town]]. Ultramarine for the doors, bu
       'Old town',
       `# Old town
 
-A bakery with a yellow awning opens onto the square. The hill above it has a clear view of the ferry and the whole [[Harbour walk]].
+A bakery with a yellow awning opens onto the square. From the hill above it you can watch the ferry slip past the lighthouse and disappear behind the island.
 
-Take the [[Sketchbook]] up there before sunset.`,
+Take the [[Sketchbook]] up there before sunset for a view of the whole [[Harbour walk]].`,
     ],
     [
       'Tide pools',
@@ -66,20 +66,18 @@ Follow [[Harbour walk]] back to the pier.`,
       'Island journal',
       `# Island journal
 
-A weekend by the water, with a pencil, a pocket notebook and no fixed plans.
+A pocket notebook, a pencil and two days on the island. The ferry leaves at six, just as the sun reaches the cliffs.
 
 ## Saturday
 
-Take the early ferry and follow the [[Harbour walk]] into the [[Old town]]. Stop for coffee in the square.
+Follow the [[Harbour walk]] to [[Old town]] for coffee.
 
 ## Sunday
 
 Look for [[Sea glass]] near the [[Tide pools]]. Save a page in the [[Sketchbook]] for the crossing home.
 
 - [x] Pack the field notebook
-- [ ] Check the return ferry
-
-#travel  #weekend`,
+- [ ] Check the return ferry`,
     ],
   ]
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))

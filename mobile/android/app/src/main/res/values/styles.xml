@@ -2,6 +2,8 @@
 <resources>
     <color name="brand_canvas">#F8F8FF</color>
     <color name="brand_accent">#6A3FF3</color>
+    <color name="editor_light">#FFFFFF</color>
+    <color name="editor_dark">#1D1A31</color>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand_accent</item>
         <item name="colorAccent">@color/brand_accent</item>
