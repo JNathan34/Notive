@@ -1,0 +1,54 @@
+# Performance observations
+
+On 12 December 2026 an isolated Chromium 156 session on Linux x86-64 ran the shared benchmark code against real IndexedDB. The browser reported 12 logical processors. A synthetic fixture creates 31 folders, a distinct heading per note, one of 37 tags, two links, a task and a short paragraph. It contains no large binaries. Each test verifies the note count, expected edge count, search hit and one planned local update. Databases were deleted after measurement.
+
+## Storage, search, graph and planning
+
+All times are milliseconds for a single run at each size. Search columns report the median and 95th percentile of 15 distinct indexed term queries. The first series includes warm-up. Use these observations for profiling, not a latency guarantee.
+
+|  Notes | IndexedDB import | Reopen and read | Build index | Search p50 | Search p95 | Graph layout | First frame | 1,000 pointer queries | Sync plan |
+| -----: | ---------------: | --------------: | ----------: | ---------: | ---------: | -----------: | ----------: | --------------------: | --------: |
+|  1,000 |            142.9 |            10.8 |       180.0 |        0.1 |       17.3 |        208.4 |         9.0 |                   2.0 |      22.3 |
+| 10,000 |          1,445.0 |           115.9 |       561.6 |        0.4 |        1.7 |         29.6 |        85.4 |                  12.1 |     157.2 |
+| 50,000 |          8,381.6 |           684.1 |     2,970.3 |        2.0 |        6.7 |         87.3 |       298.3 |                  18.9 |   1,474.6 |
+
+The first frame runs the same `paint` function as the application on a 1200 × 720 OffscreenCanvas at scale 1 and reads a pixel to flush pending work. WebGL was unavailable. Graphs under 3,000 nodes use a bounded force layout. Larger graphs group nodes into areas by category, which explains why the 10,000-node layout can be faster than 1,000 nodes. The sync column measures planning over a complete listing of unchanged revisions plus one dirty identity. It excludes account login, cloud response times, content transfer and hash verification. Planning for large manifests is now dispatched to a worker. The table measures the algorithm itself.
+
+The Chromium process reported approximately 600 → 495, 505 → 588 and 578 → 712 MiB of used JavaScript heap across these three runs. The figures include a large in-memory compiler and harness. Garbage collection, separate workers, caching and browser accounting make these unsuitable as standalone application memory requirements. Per-app resident memory and physical mobile power usage still need measurement.
+
+## Opening an existing vault
+
+A separate test mounted a minified React application bundle, with each synthetic database already seeded and closed. It measured from executing the compiled bundle through the first CodeMirror content element and two animation frames. It excluded network fetch and script compilation. Search continued indexing in its worker. This used esbuild-wasm, not Vite output.
+
+|  Notes | Editor visible (ms) | DOM elements when sampled | JS heap including test harness (MiB) |
+| -----: | ------------------: | ------------------------: | -----------------------------------: |
+|  1,000 |                 566 |                       976 |                                  533 |
+| 10,000 |                 663 |                       980 |                                  572 |
+| 50,000 |               1,383 |                       981 |                                  698 |
+
+The virtualised file tree kept the element counts similar. Opening a vault still reads Markdown entries into memory. Very large vaults merit a persistent derived index and incremental initial loading.
+
+## Refreshing after an edit
+
+The browser database records up to 16 recent changes per vault alongside the writes. A short gap in notifications can be filled by fetching changed IDs. Structural changes and larger gaps reload that vault. The following separate runs compared a single-note refresh with a full read. Each used a new dedicated worker, real IndexedDB, one warm-up and five measured edits. The read order alternated. Both methods checked the saved revision. Each worker and database was removed afterward.
+
+|  Notes | Median commit (ms) | Median full read (ms) | Median incremental refresh (ms) | Slowest incremental refresh (ms) |
+| -----: | -----------------: | --------------------: | ------------------------------: | -------------------------------: |
+|  1,000 |                2.5 |                   8.9 |                             0.4 |                              1.7 |
+| 10,000 |                2.7 |                  86.0 |                             0.6 |                              6.3 |
+| 50,000 |                9.5 |                 477.2 |                             6.0 |                             10.4 |
+
+These observations measure IndexedDB work and an array copy. They exclude React rendering, keypress latency, search projection and network activity. An initial attempt to run all three sizes in the compiler's own test page ended with a browser restart during repeated 50,000-note full reads. That incomplete run is excluded. The restart cause is unknown. The result motivates separate memory profiling in a clean installed app, especially on phones. Repeat with `refreshBenchmark(count, 5)` in `packages/testing/benchmark.ts`.
+
+## Repeating the measurement
+
+Run `npm run benchmark` with Node 26 for generation, index, search, layout, pointer lookup, planning and Node heap samples. Use `npm run benchmark -- 10000` for a specific size. The browser entry point is `benchmark(n, true)` from `packages/testing/benchmark.ts`. Run it in an isolated origin. It creates and removes a uniquely named synthetic database. Run this in the Vite development console after substituting the absolute project path.
+
+```js
+const { benchmark } = await import('/@fs/REPLACE_WITH_REPOSITORY_PATH/packages/testing/benchmark.ts')
+for (const size of [1000, 10000, 50000]) {
+  console.table(await benchmark(size, true))
+}
+```
+
+Remaining work includes repeated p95 runs across cold browsers, imported YAML-heavy vaults, large attachments, hardware-accelerated rendering and networked two-device tests on real storage services.

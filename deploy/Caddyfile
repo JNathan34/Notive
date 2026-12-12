@@ -1,0 +1,22 @@
+# Replace the host names and network. Keep the administration site private.
+vault.home.example {
+ @trusted remote_ip 192.168.0.0/16 100.64.0.0/10
+ handle @trusted {
+  reverse_proxy 127.0.0.1:4180
+ }
+ respond 403
+}
+
+# Optional. Publish this host only after enabling and verifying remote OAuth.
+mcp.example.com {
+ @allowed path /mcp /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp
+ handle @allowed {
+  request_body {
+   max_size 512KB
+  }
+  reverse_proxy 127.0.0.1:4180 {
+   flush_interval -1
+  }
+ }
+ respond 404
+}

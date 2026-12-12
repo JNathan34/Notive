@@ -1,0 +1,79 @@
+# Using Folio
+
+## Pick the right start
+
+**Create a local vault** stores a new vault in this browser. Give it a name, choose whether to include the starter note and press **Create vault**. The storage permission asks the browser to retain your vault when space runs low. You still need an independent backup.
+
+**Use a folder on this device**, when available, makes the chosen folder the primary location. New notes go there and changes to existing files require review. Pick a dedicated test folder. A browser can ask for renewed permission after restart. Never choose your home directory or the root of a drive. If you want the original to remain untouched, choose **Import an existing vault**.
+
+**Import an existing vault** reads a ZIP archive or local folder into a fresh vault. A folder synced from another application can be used as a source. Review names, counts, skipped entries and compatibility warnings before accepting. A browser file-input directory can omit empty subfolders. Use a ZIP with explicit directory entries when those matter. Keep the original. A verified Folio export can also be imported to recover a separate copy.
+
+For connected vaults see [cloud setup](CLOUD.md) and [self-hosting](HOSTING.md). Switch vaults using the vault name. Each has separate notes, graph options, saved searches and sync records. A server session can authenticate access to more than one of your vaults. AI access must be granted per vault.
+
+## Write and connect
+
+Use **New note** and choose a name and folder. **Source** shows Markdown punctuation, **Edit** adds live decorations and **Read** shows the rendered document. Select text and use the formatting controls. Drop a file into the editor or paste an image. The note contains a reference to a separate attachment. Loading a note never runs an imported community plugin.
+
+| Action                      | On Windows and Linux | On macOS        |
+| --------------------------- | -------------------- | --------------- |
+| Search and commands         | Ctrl K               | Command K       |
+| New note                    | Ctrl Shift N         | Command Shift N |
+| Search the vault            | Ctrl Shift F         | Command Shift F |
+| Flush local edits           | Ctrl S               | Command S       |
+| Toggle reading and editing  | Ctrl Enter           | Command Enter   |
+| Leave distraction-free view | Escape               | Escape          |
+
+Browser or OS shortcuts can take precedence. The visible controls work independently. Wait for the local save indicator before closing the window. A local save and a successful upload are separate events.
+
+Try linking notes with `[[Project overview]]`. Type two opening brackets to see suggestions. Use `[[Project overview#Milestones|Next steps]]` for a heading and a display label, or `![[Map.png]]` for an attachment. Use a full vault-relative destination when two files have similar names. Note details shows backlinks, outgoing links, unresolved targets, related notes, aliases, properties, history and an outline. Create a missing note from a link or review a proposed repair. Inspect the source before accepting a repair. A changed file must be reviewed again.
+
+Properties are optional YAML at the beginning of a note. Keep custom values in the text. A property edit can change the serialization of the edited YAML field. Unsupported Markdown or an unfamiliar extension may remain visible as source text. Rendering supports a subset of Mermaid and some syntax highlighters. Raw arbitrary HTML, scripts and arbitrary remote embeds are not enabled.
+
+```markdown
+---
+aliases: [Field trip]
+tags: [research, planning]
+project: alpine
+---
+
+# Sampling plans
+
+See [[Weather log]] and [[Equipment#Batteries]].
+
+- [ ] Confirm transport @due(2027-01-20) @priority(high)
+- [ ] Check batteries @due(2027-01-22) @repeat(weekly)
+```
+
+## Find and explore
+
+| Search                                  | Meaning                                           |
+| --------------------------------------- | ------------------------------------------------- |
+| `"field trip"`                          | Exact phrase                                      |
+| `weather OR rainfall`                   | Either term                                       |
+| `(alpine OR coast) AND NOT draft`       | Boolean expression                                |
+| `folder:Projects #research`             | A folder name match with that tag                 |
+| `file:overview` or `attachment:map.pdf` | Part of a filename                                |
+| `property:project=alpine`               | YAML property value                               |
+| `after:2026-01-01 before:2027-01-01`    | Modified within this range, with an exclusive end |
+| `is:task`, `is:pinned` or `is:orphan`   | Open task, pin or disconnected note               |
+| `calender~`                             | Fuzzy word search                                 |
+
+Save queries you use frequently. The graph uses the active vault's link index. Pan to move, zoom to inspect, hover or select a node and open its note. Try local depth, folders, tags, disconnected notes and missing targets. Adjust label density by zooming. The filter settings can be retained per vault. Large layouts group nodes instead of simulating every force.
+
+**Canvas** opens portable [JSON Canvas](https://jsoncanvas.org/spec/1.0/) files. Place cards, groups and links, drag to rearrange and connect items. Undo and redo operate on your current editing session. File version history is separate. A canvas with unsupported content can require another reader. Do not replace a damaged or unfamiliar canvas with an empty one.
+
+## Tasks and planning
+
+Use quick capture for the Inbox. **Tasks** gathers Markdown checkboxes and can filter by folder, completion, due date and text. Open a task's original note to change its label. Dates use `YYYY-MM-DD` and priorities use `high`, `medium` or `low`. An open task can specify `@repeat(daily)`, `@repeat(weekly)` or `@repeat(monthly)` with a due date. Completing it creates the next occurrence in the original note. Monthly recurrence clamps to the last valid day. This is text you control and can edit.
+
+Calendar and planning notes use `Daily Notes/YYYY-MM-DD.md`, `Weekly Notes/YYYY-Www.md` with an ISO week year, and `Monthly Notes/YYYY-MM.md`. In Settings preview a starter template or save a copy to `Templates`. Edit it like a note. Choose a custom template for each planning period. Variables such as `{{title}}`, `{{date}}`, `{{time}}`, `{{vault}}` and `{{folder}}` insert plain text. Variables are never executable.
+
+## Portability and recovery
+
+- Paths are relative, UTF-8 and Unicode NFC. Collisions after case folding, unsafe separators, Windows device names, trailing dots and other incompatible paths stop the operation. Resolve the conflict on a separate copy. Use ordinary `.md` notes and `.canvas` files. Store other files as attachments.
+- Import limits are 60,000 entries, 96 MiB per file and 512 MiB per ZIP and total unpacked size. Available memory or device quotas can lower practical limits. Symlinks and encrypted ZIP entries are rejected. The import report identifies excluded directories such as `.obsidian`, `.git`, `.vault` and `node_modules`. Reinstall trusted plugins separately in any external editor.
+- **Export vault** captures the active file tree in a ZIP with a version 1 `.vault/manifest.json` of hashes and selected portable preferences. It excludes sessions, provider keys, AI grants, device handles, working state, trash and previous versions. Download pending online-only attachments first. Extract into a new folder for Obsidian or an ordinary text editor. Re-importing the ZIP confirms integrity against the supplied manifest.
+- Use file history to compare and restore a previous revision. Typing history retains up to 80 typing snapshots per file. Recover accidental deletions from Trash. Permanent removal requires explicit confirmation. Recovery copies in device folders are readable under `.vault/recovery`. They are separate from exports.
+- **Sync activity** shows pending changes and the last successful update. Use **Preview changes** to inspect a plan without applying it. Recheck the account and primary folder before accepting a mass change. Pause sync and export the local copy when unsure. An approval is tied to the reviewed plan. A changed plan needs fresh review.
+- For a text conflict, compare each version and accept individual changes or edit the merged draft. Keep both versions when uncertain. Binary differences create another file. Recover prior content from history if needed. Review the resulting note and sync before disconnecting.
+- If local storage is cleared, open the same URL and profile and check the vault switcher first. Recover server and cloud files by reconnecting the original account and vault. Restore a local-only copy from a separate ZIP. No app can recover the only local copy after all site data is erased. Offline edits which never left the device need a recent device backup.

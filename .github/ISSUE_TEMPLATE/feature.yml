@@ -1,0 +1,21 @@
+name: Feature request
+description: Describe a workflow that could be simpler, safer or faster.
+title: '[Idea] '
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: Describe the platform, storage mode and workflow with invented data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What would a good outcome look like?
+    validations:
+      required: true
+  - type: textarea
+    id: integrity
+    attributes:
+      label: What must remain portable, private or recoverable?

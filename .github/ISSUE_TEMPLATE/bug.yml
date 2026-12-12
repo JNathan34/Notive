@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem using disposable sample data.
+title: '[Bug] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never attach a real vault, login, provider URL with parameters, access token, private note, setup key or raw logs.
+        Use the security policy for suspected exposure. For missing notes, keep all devices paused and preserve independent copies before testing.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: OS, browser and storage mode
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps with synthetic data
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behaviour
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+node_modules
+dist
+.coverage
+coverage
+playwright-report
+test-results
+.env*
+!.env.example
+data/
+*.sqlite*
+*.log
+.DS_Store
+*.tsbuildinfo
+
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

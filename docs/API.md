@@ -1,0 +1,108 @@
+# HTTP interface v1
+
+This is the private interface used by the Folio web app. Source of truth for inputs is the Zod schemas in [server modules](../apps/server). Breaking wire changes require a new versioned prefix, migration notes, client tests and an explicit compatibility period. Paths below are relative to `/api/v1`. Use HTTPS off loopback. Never place credentials in query parameters.
+
+## Calling convention
+
+Use a browser session with `credentials: "include"` and `X-Folio-Client: 1`. Every app API request, including GET, requires that header except redirect callbacks and CORS preflights. Requests with an Origin must match the configured allowlist. Every private route checks authentication and then ownership. Send JSON as `application/json` unless exchanging file bytes. Route-specific validation rejects unknown input fields on mutation objects. Do not interpret an inaccessible resource as a deletion.
+
+A minimal example from an authenticated same-origin app follows. The selected server vault must belong to the current user. Keep both IDs and revisions from responses.
+
+```js
+async function request(path, body, method = body ? 'POST' : 'GET') {
+  const response = await fetch('/api/v1' + path, {
+    credentials: 'include',
+    method,
+    headers: {
+      'X-Folio-Client': '1',
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const value = await response.json()
+  if (!response.ok) throw Error(value.message || 'Request failed')
+  return value
+}
+const account = await request('/auth/account')
+const result = await request('/vaults/' + account.vaults[0].id + '/search?q=folder%3AProjects&limit=10')
+```
+
+Default request limit 4 MiB. Sync file writes allow 96 MiB and remote MCP allows 512 KiB. Default rate limit 900 requests per minute per IP with smaller budgets on authentication, vault creation, backups and MCP. Clients must handle 429 and respect Retry-After. Errors use HTTP codes with `{"error":412,"message":"Revision changed. Fetch the note again."}`. 400 indicates invalid input, 401 sign-in, 403 insufficient permission, 404 unavailable, 409 or 412 conflicting state, 410 expired change cursor, 413 size cap, 415 unsupported content, 507 storage full. Retry transient 5xx errors with bounded exponential backoff. Do not automatically retry a stale mutation against a newer revision. OAuth redirects, health and MCP use their respective response conventions.
+
+## Sessions and provider sign-in
+
+| Method and path                         | Request or result                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| GET `/setup`                            | Setup state, signed-in user ID if present, configured provider names and hosted availability.                                         |
+| POST `/setup`                           | Initial `username`, `password` and operator `key`. Establishes a session.                                                             |
+| POST `/auth/login`                      | `username` and `password`.                                                                                                            |
+| POST `/auth/logout`, `/auth/revoke-all` | End one or all sessions.                                                                                                              |
+| GET `/auth/account`                     | Current identity, connected providers, owned vaults and recent-authentication expiry.                                                 |
+| POST `/auth/password`                   | `account`, current `password` and `next` password.                                                                                    |
+| POST `/auth/delete`                     | See [account confirmation schema](../apps/server/accounts.ts). Requires the exact ownership set and local successor where applicable. |
+| POST `/auth/oidc/authorize`             | Mode `login` or `link` with password for linking. Returns authorization URL. GET `/auth/oidc/callback` finishes in the same browser.  |
+| POST `/auth/oidc/unlink`                | Current password.                                                                                                                     |
+| POST `/cloud/:kind/authorize`           | Exact `returnOrigin`, optional `renew` and `purpose` of `vault` or `backup`. Returns account binding or redirect URL.                 |
+| GET `/cloud/:kind/callback`             | Provider redirect with code and one-time browser-bound state.                                                                         |
+| POST `/cloud/:kind/disconnect`          | Removes the current user's stored connection and disables matching cloud backup jobs.                                                 |
+| GET or POST `/cloud/:kind/vaults`       | List accessible provider roots or create one with `name`.                                                                             |
+| GET `/status`                           | Authenticated operational summary.                                                                                                    |
+
+Provider identifiers are `dropbox`, `google` and `onedrive`. Local server vault discovery uses GET `/vaults`. Create a fresh server vault with POST `/vaults` and a `name`. Server-vault creation requires a local account.
+
+## Server vault resources
+
+Prefix all routes in this table with `/vaults/:key`, where `key` is the server vault UUID. Paginated lists take `offset` (default 0) and `limit` (default 50, maximum 100) and return `items` and nullable `nextOffset`. Note descriptions include `vaultId`, `id`, `path`, `revision`, `size`, `modified` and `source`.
+
+| Operation                                  | Result or input                                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| GET `/settings`                            | Name, ID, primary location, format and retention.                                                           |
+| GET `/notes`, `/folders` or `/attachments` | Paginated active entries. Non-Markdown entries include canvas files.                                        |
+| GET `/notes/:target`                       | Note description and text.                                                                                  |
+| POST `/notes`                              | Create-only `path` and `text`.                                                                              |
+| PUT `/notes/:target`                       | `expectedRevision` and `text`. The JSON endpoints allow up to 1,000,000 text code units.                    |
+| GET `/search`                              | Query `q` up to 512 characters plus pagination.                                                             |
+| GET `/graph`                               | Paginated note records with up to 500 outgoing destinations each.                                           |
+| GET `/audit`                               | Paginated change events.                                                                                    |
+| GET or POST `/backups`                     | List backup records and status or create a snapshot with an empty object.                                   |
+| GET `/backups/:target`                     | Verified ZIP bytes.                                                                                         |
+| POST `/backups/:target/restore`            | New vault `name`. Creates a separate vault and returns its identity.                                        |
+| GET or POST `/backups/destinations`        | List targets or configure `provider`, `account` and `enabled`.                                              |
+| POST `/backups/:target/copy`               | `provider` and `account` for a verified one-time copy.                                                      |
+| GET `/ai`                                  | Endpoint, issuer, connections, at most 100 review records and 50 recent AI changes.                         |
+| POST `/ai/connections`                     | `name`, `subject`, `client`, `folders`, `permissions` and `days`. [Grant validation](../apps/mcp/grants.ts) |
+| POST `/ai/connections/:target`             | `action` of `pause`, `resume` or `revoke`.                                                                  |
+| POST `/ai/requests/:target`                | Owner `action` of `approve` or `reject`.                                                                    |
+| POST `/ai/undo/:target`                    | `confirm` set to true, subject to revision checks.                                                          |
+
+## Common storage protocol
+
+Prefix with `/vaults/:key` or `/cloud/:kind/vaults/:key`. Encode each opaque identifier as a path segment. A sync file reference is `{id, path, rev, modified, size, hash?}`. Size is in bytes, timestamps are Unix milliseconds and the optional hash is lowercase SHA-256. The REST field `revision` corresponds to sync `rev`. Operations use a stable unique `operation` key for retry. Filesystem mutations persist receipts. Cloud ambiguity is reconciled by checking identity, revision and content on a fresh listing.
+
+| Method and path    | Semantics                                                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET `/health`      | Account binding, capabilities and quota when available.                                                                                                                                                      |
+| POST `/sync/list`  | Optional opaque `cursor`. Provider pages are gathered before return. Current server aggregate limit 60,000 files. Verify `complete`, `incremental`, `removed`, paths, identities and cursor before applying. |
+| POST `/sync/read`  | `file` reference. Response octet stream plus `X-Content-SHA256`.                                                                                                                                             |
+| PUT `/sync/write`  | Query `path` and `operation` plus both `id` and `rev` for replacement. Octet-stream body and `X-Content-SHA256` required. Omit both revision fields for creation.                                            |
+| POST `/sync/move`  | `file`, new `path` and `operation`.                                                                                                                                                                          |
+| POST `/sync/trash` | `file` and `operation`. Recoverable providers only.                                                                                                                                                          |
+| POST `/folders`    | Relative `path`.                                                                                                                                                                                             |
+| POST `/history`    | `file` reference. 405 when unsupported.                                                                                                                                                                      |
+
+The transport contract is in [sync routes](../apps/server/sync-routes.ts) and [provider interfaces](../packages/providers/index.ts). Each operation checks server-side scope. Client-side preflight, mass-change review, conflict resolution and copy verification remain necessary. Direct API calls bypass those user interface prompts.
+
+## Other routes
+
+Unversioned `/livez`, `/readyz` and `/version` are for monitoring. Remote MCP uses bearer authorization at `/mcp`, with protected-resource discovery at `/.well-known/oauth-protected-resource/mcp` and its root alias. Consult [MCP](MCP.md). No administrative session is accepted as an MCP bearer credential.
+
+## Resumable transfers
+
+The same vault prefixes accept files of 4–96 MiB through these additional routes. Send standard session headers on every request. The current HTTP client chooses this protocol for large files and uses direct write for smaller files.
+
+1. POST `/transfers` with `{path,operation,size,hash,id?,rev?}`. Send both provider fields for replacement. A retry with identical inputs returns the same live transfer UUID and `received` array of zero-based chunk numbers.
+2. PUT `/transfers/:token/:part` with octet-stream bytes, `X-Content-SHA256` and exactly 2 MiB per part except the last. Each acknowledgement includes the part number. The first accepted part is immutable. Skip acknowledged parts on resume.
+3. POST `/transfers/:token/finish` with the original object. The server rechecks identity and permissions, decrypts and verifies the complete file, then calls the guarded provider write. A lost final reply requires reconciliation through the sync engine before retry.
+4. Stopping a transfer retains the browser's queued changes. The same owner, account, vault, operation and revision can resume within one hour. Expired sessions return 409 and a fresh session can be created. Temporary encrypted bytes are removed on success, detected corruption, account removal, matching provider disconnection or expiry cleanup. SQLite free pages and cold snapshots may retain old ciphertext.
+
+See [the client](../packages/providers/upload.ts) and [the staging service](../apps/server/uploads.ts). The server reserves at most 192 MiB per account owner and 1 GiB across owners. It admits at most two concurrent final assemblies. Files are still buffered for publication. Provider-side sessions are separate and may restart after a failure.

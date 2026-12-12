@@ -1,0 +1,362 @@
+import { useState, useEffect } from 'react'
+import { ArrowRight, Lock, Server } from 'lucide-react'
+import type { Remote, Vault } from '../../packages/types/index.ts'
+import { AttachmentPolicy } from './Offline.tsx'
+import { db } from '../../packages/storage/db.ts'
+import { Modal, Danger } from '../../packages/ui/controls.tsx'
+import { safeOrigin } from '../../packages/security/paths.ts'
+import { json } from '../../packages/providers/http.ts'
+import { errorText } from '../../packages/core/bytes.ts'
+
+export const providerNames = {
+  directory: 'Folder on this device',
+  server: 'Self-hosted server',
+  google: 'Google Drive',
+  dropbox: 'Dropbox',
+  onedrive: 'OneDrive',
+}
+interface Setup {
+  needsSetup: boolean
+  oidc?: boolean
+  user?: string
+  available: Remote[]
+  hosted: boolean
+}
+interface Location {
+  id: string
+  name: string
+}
+export function Connect({
+  kind,
+  choose,
+  close,
+  vaults,
+  resume,
+  initial,
+}: {
+  kind: Remote
+  resume?: boolean
+  initial?: string
+  choose: (v: Vault) => void
+  close: () => void
+  vaults: Vault[]
+}) {
+  const [mode, policy] = useState<NonNullable<Vault['attachmentMode']>>(() =>
+    matchMedia('(pointer: coarse)').matches ? 'large' : 'all',
+  )
+  const [origin, setOrigin] = useState(initial ?? location.origin)
+  const [setup, setSetup] = useState<Setup>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState('')
+  const [name, setName] = useState('My vault'),
+    [user, setUser] = useState(''),
+    [password, setPassword] = useState(''),
+    [key, setKey] = useState('')
+  const [locations, setLocations] = useState<Location[]>(),
+    [account, setAccount] = useState(''),
+    [link, setLink] = useState('')
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await fn()
+    } catch (e) {
+      setError(
+        e instanceof TypeError
+          ? 'Could not reach that server. Open its HTTPS address directly, check connectivity and allow this origin.'
+          : errorText(e),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  const discover = async (info: Setup, renew = false) => {
+    if (!Array.isArray(info.available) || typeof info.needsSetup !== 'boolean')
+      throw Error('This address is not a compatible Folio server.')
+    setSetup(info)
+    if (kind === 'server') {
+      if (!info.user) return
+      setAccount(info.user)
+      setLocations((await json<{ vaults: Location[] }>(origin, '/vaults')).vaults)
+      return
+    }
+    if (!info.available.includes(kind))
+      throw Error(
+        'This installation has no ' +
+          providerNames[kind] +
+          ' app registration. Ask its administrator to configure the provider. Local vaults and ZIP import work without credentials.',
+      )
+    if (!info.user && !info.hosted) return
+    const auth = await json<{ url?: string; account?: string; link?: string }>(
+      origin,
+      '/cloud/' + kind + '/authorize',
+      { returnOrigin: location.origin, renew },
+    )
+    if (auth.url) {
+      const u = new URL(auth.url)
+      if (
+        u.protocol !== 'https:' ||
+        !['accounts.google.com', 'www.dropbox.com', 'login.microsoftonline.com'].includes(u.hostname)
+      )
+        throw Error('Unexpected sign-in host.')
+      location.assign(u.href)
+      return
+    }
+    if (!auth.account || !auth.link) throw Error('Storage authorisation incomplete.')
+    setLink(auth.link)
+    setAccount(auth.account)
+    setLocations((await json<{ vaults: Location[] }>(origin, '/cloud/' + kind + '/vaults')).vaults)
+  }
+  const chooseRoot = async (item?: Location) => {
+    const root =
+      item ??
+      (await json<Location>(origin, kind === 'server' ? '/vaults' : '/cloud/' + kind + '/vaults', {
+        name,
+      }))
+    const connection = {
+      provider: kind,
+      origin: safeOrigin(origin),
+      account,
+      root: root.id,
+      linkId: link || undefined,
+    }
+    const existing = vaults.find(
+      (v) =>
+        v.connection?.provider === kind &&
+        v.connection.origin === connection.origin &&
+        v.connection.account === account &&
+        v.connection.root === root.id,
+    )
+    if (existing) {
+      const state = await db.statuses.get(existing.id)
+      if (state?.state === 'auth')
+        await db.statuses.put({
+          ...state,
+          state: 'idle',
+          paused: false,
+          problem: undefined,
+          retry: undefined,
+        })
+    }
+    if (existing) {
+      choose(existing)
+      return
+    }
+    const vault = await db.createVault(root.name, [], connection)
+    choose(await db.configure(vault.id, { attachmentMode: mode }))
+  }
+  useEffect(() => {
+    if (resume)
+      void run(async () => {
+        const info = await json<Setup>(origin, '/setup')
+        if (!info.user)
+          throw Error('The session was lost after sign-in. Allow cookies on this site and try again.')
+        await discover(info)
+      })
+  }, [])
+  const signIn =
+    setup && !setup.user && (kind === 'server' || (!setup.hosted && setup.available.includes(kind)))
+  const sso = () =>
+    run(async () => {
+      if (location.origin !== safeOrigin(origin))
+        throw Error('Open the server’s own HTTPS address to use single sign-on.')
+      const { url } = await json<{ url: string }>(origin, '/auth/oidc/authorize', { mode: 'login' })
+      const login = new URL(url)
+      if (login.protocol !== 'https:' || login.username || login.password)
+        throw Error('Check your configured identity provider.')
+      location.assign(login.href)
+    })
+  const submit = () =>
+    run(async () => {
+      if (locations) return chooseRoot()
+      if (!signIn) {
+        if (location.origin === origin && document.querySelector('meta[name="folio-local"]'))
+          throw Error(
+            'The portable build contains the local app. Open an installation with cloud credentials, or enter your self-hosted HTTPS address. Local vaults work here without sign-in.',
+          )
+        safeOrigin(origin)
+        await discover(await json<Setup>(origin, '/setup'))
+        return
+      }
+      const info = await json<Setup>(origin, setup.needsSetup ? '/setup' : '/auth/login', {
+        username: user,
+        password,
+        ...(setup.needsSetup ? { key } : {}),
+      })
+      setPassword('')
+      setKey('')
+      await discover(info)
+    })
+  return (
+    <Modal title={providerNames[kind]} close={() => !busy && close()}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        {locations ? (
+          <>
+            <p>
+              Connected as {account}. Select a vault or create an empty folder. Existing files stay
+              intact.
+            </p>
+            <AttachmentPolicy value={mode} choose={policy} />
+            <div className="menu">
+              {locations.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  disabled={busy}
+                  onClick={() => run(() => chooseRoot(item))}
+                >
+                  <Server />
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            <label className="field">
+              New vault name
+              <input value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+          </>
+        ) : !signIn ? (
+          <>
+            {kind === 'server' ? (
+              <>
+                <p>
+                  Enter the secure address of your server. Use the app at that address if your browser
+                  blocks cross-site cookies.
+                </p>
+                <label className="field">
+                  Server address
+                  <input
+                    data-focus
+                    type="url"
+                    required
+                    value={origin}
+                    onChange={(e) => setOrigin(e.target.value)}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <p>
+                  {providerNames[kind]} will store your Markdown and attachments in a visible app
+                  folder. This device keeps a working copy.
+                </p>
+                <p>
+                  The configured server handles sign-in, stores encrypted provider tokens and processes
+                  files during sync. Large uploads use encrypted temporary chunks that expire after one
+                  hour. Your files are readable by the storage provider. Disconnecting leaves cloud
+                  notes intact.
+                </p>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <p>
+              {setup.needsSetup
+                ? 'Create the administrator account. Use the key in config/setup.key on the server. Keep the key private. After setup you can sign in on other devices.'
+                : 'Sign in to your personal server.'}
+            </p>
+            {setup.oidc &&
+              kind === 'server' &&
+              !setup.needsSetup &&
+              (origin === location.origin ? (
+                <button type="button" className="secondary" disabled={busy} onClick={() => void sso()}>
+                  <Lock />
+                  Use single sign-on
+                </button>
+              ) : (
+                <p>For single sign-on, open {origin} in your browser.</p>
+              ))}
+            {setup.needsSetup && (
+              <label className="field">
+                Setup key
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+            <label className="field">
+              Username
+              <input
+                autoComplete="username"
+                required
+                value={user}
+                onChange={(e) => setUser(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              Password
+              <input
+                type="password"
+                minLength={setup.needsSetup ? 12 : 1}
+                autoComplete={setup.needsSetup ? 'new-password' : 'current-password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          </>
+        )}
+        {setup?.needsSetup && signIn && (
+          <details>
+            <summary>Optional cloud setup</summary>
+            <p>
+              After setup, register only the services you need. Configure the client ID and secret in
+              the server’s environment. The redirect address for each provider is shown below.
+            </p>
+            {['google', 'onedrive', 'dropbox'].map((k) => (
+              <p key={k}>
+                <code>
+                  {origin}/api/v1/cloud/{k}/callback
+                </code>
+              </p>
+            ))}
+            <p>
+              See docs/CLOUD.md for the required app-folder permissions. Never enter secrets in a vault.
+            </p>
+          </details>
+        )}
+        <Danger message={error} />
+        {error && setup?.user && kind !== 'server' && setup.available.includes(kind) && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => run(() => discover(setup, true))}
+          >
+            Sign in to {providerNames[kind]} again
+          </button>
+        )}
+        <div className="actions">
+          <button type="button" disabled={busy} className="plain" onClick={close}>
+            Cancel
+          </button>
+          <button disabled={busy} className="primary">
+            {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
+            {busy
+              ? 'Connecting…'
+              : locations
+                ? 'Create vault'
+                : signIn
+                  ? setup.needsSetup
+                    ? 'Create administrator'
+                    : 'Sign in'
+                  : kind === 'server'
+                    ? 'Connect'
+                    : 'Continue to ' + providerNames[kind]}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

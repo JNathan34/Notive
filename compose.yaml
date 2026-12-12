@@ -1,0 +1,53 @@
+name: folio
+services:
+  vault:
+    build:
+      context: .
+      target: runtime
+    image: folio-vault:local
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 2m
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${FOLIO_PORT:-4180}:4180'
+    environment:
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:4180}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION: ${BACKUP_RETENTION:-14}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      HOSTED_CLOUD: ${HOSTED_CLOUD:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DROPBOX_CLIENT_ID: ${DROPBOX_CLIENT_ID:-}
+      DROPBOX_CLIENT_SECRET: ${DROPBOX_CLIENT_SECRET:-}
+      ONEDRIVE_CLIENT_ID: ${ONEDRIVE_CLIENT_ID:-}
+      ONEDRIVE_CLIENT_SECRET: ${ONEDRIVE_CLIENT_SECRET:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      MCP_ISSUER: ${MCP_ISSUER:-}
+      MCP_JWKS: ${MCP_JWKS:-}
+      MCP_RESOURCE: ${MCP_RESOURCE:-}
+    volumes:
+      - vaults:/data/vaults
+      - state:/data/state
+      - config:/data/config
+      - backups:/data/backups
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+volumes:
+  vaults:
+  state:
+  config:
+  backups:

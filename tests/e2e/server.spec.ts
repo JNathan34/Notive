@@ -1,0 +1,68 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { button, dialog, note, editor } from './steps.ts'
+
+test('setup, edit on device A, sync on device B, review an AI grant and restore a backup', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const password = randomUUID() + randomUUID()
+  await page.goto('/')
+  await button(page, 'Self-hosted server').click()
+  await button(dialog(page), 'Connect').click()
+  await dialog(page).getByLabel('Setup key').fill(process.env.FOLIO_E2E_KEY!)
+  await dialog(page).getByLabel('Username').fill('owner')
+  await dialog(page).getByLabel('Password').fill(password)
+  await button(dialog(page), 'Create administrator').click()
+  await dialog(page).getByLabel('New vault name').fill('Team book')
+  await button(dialog(page), 'Create vault').click()
+  await note(page, 'Scope', 'Shared text')
+  await button(page, 'Sync activity').click()
+  await expect(page.locator('main')).toContainText('0 pending operations')
+  await expect(page.locator('main')).not.toContainText('not yet completed')
+  const other = await browser.newContext({ baseURL })
+  try {
+    const b = await other.newPage()
+    await b.goto('/')
+    await button(b, 'Self-hosted server').click()
+    await button(dialog(b), 'Connect').click()
+    await dialog(b).getByLabel('Username').fill('owner')
+    await dialog(b).getByLabel('Password').fill(password)
+    await button(dialog(b), 'Sign in').click()
+    await button(dialog(b), 'Team book').click()
+    await button(b.locator('.treeScroll'), 'Scope').click()
+    await expect(editor(b)).toContainText('Shared text')
+    await editor(b).click()
+    await b.keyboard.press('Control+End')
+    await b.keyboard.insertText(' from B')
+    await b.keyboard.press('Control+s')
+    await button(b, 'Sync activity').click()
+    await expect(b.locator('main')).toContainText('0 pending operations')
+    await button(page, 'Sync now').click()
+    await button(page.locator('.treeScroll'), 'Scope').click()
+    await expect(editor(page)).toContainText('Shared text from B')
+  } finally {
+    await other.close()
+  }
+  await button(page, 'AI Connections').click()
+  await button(page, 'Authorise client').click()
+  await dialog(page).getByLabel('Connection name').fill('Test client')
+  await dialog(page).getByLabel('OAuth subject (sub)').fill('sub-123')
+  await dialog(page).getByLabel('OAuth client ID').fill('client-456')
+  await expect(dialog(page).getByLabel('Read note content')).toBeChecked()
+  await expect(dialog(page).getByLabel('Edit content and properties')).not.toBeChecked()
+  await button(dialog(page), 'Grant access').click()
+  await expect(page.locator('article.connection')).toContainText('Test client')
+  await button(page, 'Pause').click()
+  await button(page, 'Resume').click()
+  await button(page, 'Revoke').click()
+  await button(dialog(page), 'Revoke').click()
+  await expect(page.locator('article.connection')).toHaveCount(0)
+  await button(page, 'Sync activity').click()
+  await button(page, 'Back up server files').click()
+  await button(page, 'Restore').click()
+  await dialog(page).getByLabel('Name for the restored vault').fill('Snapshot')
+  await button(dialog(page), 'Restore as new vault').click()
+  await expect(page.locator('main')).toContainText('Created “Snapshot”')
+})

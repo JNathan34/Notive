@@ -1,0 +1,29 @@
+# Release roadmap
+
+This is a working private snapshot. Follow [the original implementation plan](PLAN.md). The release gates below are ordered by user risk. Code for later phases can be exercised in isolation while credentials or build hosts are unavailable.
+
+## P0 · Required before an MVP claim
+
+1. **Reproduce on a real host.** Check the npm lock with a clean install and run the version-pinned compiler, tests, production PWA, Playwright and advisory checks. Fix all defects. Review dependencies, configuration, migrations, authentication, ZIP handling and server storage independently.
+2. **Verify storage with disposable accounts.** Start with Dropbox App Folder. Prove callback, renewal, revision safety, trash, retries and two-device offline conflict recovery on an actual account. Then run independent Google Drive and OneDrive gates. Do not represent all-provider support as complete before all three pass. Record actual permission limits for each target. Add a provider-native Google selection flow for external files if the grant permits it.
+3. **Operate the server.** Build AMD64 and ARM64 images, test non-root startup on fresh and existing volumes, crash and restart, disk-full behaviour, standby and rollback. Restore ZIP and cold backups on independent volumes. Verify TLS, host isolation, session cookies, setup key handling, OIDC and provider accounts in front of real proxies. Review memory pressure from snapshots and whole-file publication.
+4. **Validate MCP in client products.** Run the STDIO child process against a disposable directory. With a compatible external issuer, test discovery, client registration, audience, PKCE, revocation, grant isolation and approval through a real HTTP client. Verify ChatGPT, Codex, Claude clients, Cursor and VS Code separately where available. Exercise denial, review and undo after concurrent edits. Direct access to cloud-only vaults is deferred.
+5. **Validate the installed web experience.** Cold-launch a fully installed app in airplane mode on desktop, phone and tablet. Verify keyboard and screen-reader use, contrast, focus recovery, real touch and stylus, on-screen keyboard, rotation, hand-off between devices, browser data eviction and recovery. Complete [the failure matrix](VALIDATION.md).
+
+## P1 · Reliability and product work
+
+- Continue folder and case-only rename testing on different filesystems. Review atomicity limits for preflight writes, simultaneous browser tabs, external writers and multi-file approvals. Preserve visible recovery paths on every failure. Empty folder deletion remains conservative.
+- Add resource budgets and performance acceptance on real low-memory hardware, large files and WebGL-enabled systems. Reduce initial full-vault reads, move remaining expensive parse and ZIP work off the UI thread where profiling justifies it and add persistent, disposable index segments for large collections.
+- Extend keyboard alternatives and touch editing for graph and canvas. Verify all imported Obsidian embeds, Markdown variants, custom CSS restrictions and file-size limits. Unsupported constructs must remain recoverable in source.
+- Harden backup limits and retention for long-lived history and large vaults. Add optional secure deletion of unused local caches with explicit confirmation and independent recovery checks. Improve cloud backup lifecycle visibility. Test simultaneous access with different devices.
+- Generate and validate an OpenAPI artifact from the runtime schemas, complete compatibility policy and versioned client fixtures. Keep the [HTTP reference](API.md) updated meanwhile.
+- Add signed native desktop packaging only after a reviewed Cargo lock and platform tests. Evaluate Android and iOS wrappers after PWA acceptance. No native support badges until verified.
+- Review naming, logo and provider brand usage, dependency notices and [licence options](LICENSE-OPTIONS.md) with the owner. Obtain separate approval to select a licence and publish.
+
+## P2 · Optional design work
+
+**Built-in assistant and semantic retrieval.** Keep disabled by default and independent from MCP, storage and search. A future provider module should advertise whether it runs locally or sends content remotely. A user chooses vault, folders, operation and excerpts. Show the destination, fields, attachments, exact payload, storage implications and possible cost before each external transfer. Never upload a vault or create external embeddings implicitly. Do not infer API credits from an AI subscription. Store credentials in an OS or server secret store. Scope any derived index per vault and provide a way to purge it. Treat results as untrusted suggestions, preview changes and apply through ordinary revision checks, approval and undo.
+
+**Encrypted vaults.** Require independent design review and audited cryptographic libraries, platform-backed key storage, a documented offline recovery method and a successful restore rehearsal. Ciphertext cannot be opened as ordinary Markdown. A remote service cannot index or expose encrypted content through MCP without explicit decryption authority. Keep readable Markdown as the default. No encrypted-vault mode is implemented.
+
+**Extensions.** Begin with a declarative manifest containing a stable extension ID, API range, version, package integrity, view and command descriptors and an explicit capability list. Run any later code in an isolated process or sandbox without ambient filesystem, DOM, credentials or network access. The host validates every authorized message, path and payload, budgets resources, maintains a revocable per-vault grant and requests fresh consent for updates that expand permissions. Require signed packages, compatibility tests, safe rollback and a global disable switch. Imported Obsidian community code remains inert. No community runtime is enabled.

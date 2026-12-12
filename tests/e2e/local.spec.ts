@@ -1,0 +1,275 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js'
+import { readZip } from '../../packages/storage/archive.ts'
+import { fieldAtlas } from '../../packages/testing/field-atlas.ts'
+import { button, createVault, dialog, editor, fits, note, operate } from './steps.ts'
+
+test('edit, follow a link, rename, move, restore and navigate through the graph', async ({ page }) => {
+  const failures: string[] = []
+  page.on('pageerror', (e) => failures.push(e.message))
+  await createVault(page)
+  await note(page, 'Station', '# Station\n\nGo to [[Weather]] #field')
+  await button(page, 'Read').click()
+  await button(page.locator('.prose'), 'Weather').click()
+  await expect(dialog(page).locator('input[data-focus]')).toHaveValue('Weather')
+  await button(dialog(page), 'Create note').click()
+  await expect(page.locator('.rightSide details').filter({ hasText: 'Backlinks' })).toContainText(
+    'Station',
+  )
+  await editor(page).click()
+  await page.keyboard.insertText('Clouds on the horizon')
+  await page.keyboard.press('Control+s')
+  await operate(page, 'Rename')
+  await dialog(page).locator('input[data-focus]').fill('Rain')
+  await button(dialog(page), 'Rename').click()
+  await expect(page.locator('.breadcrumb')).toContainText('Rain')
+  await button(page, 'New folder').click()
+  await dialog(page).locator('input[data-focus]').fill('Research')
+  await button(dialog(page), 'Create folder').click()
+  await expect(dialog(page)).toHaveCount(0)
+  await operate(page, 'Move')
+  await dialog(page).getByLabel('Location').selectOption('Research')
+  await button(dialog(page), 'Move here').click()
+  await expect(page.locator('.breadcrumb')).toContainText('Research')
+  await page.reload()
+  await expect(editor(page)).toContainText('Clouds on the horizon')
+  await button(page, 'Graph').click()
+  await page.getByLabel('Highlight nodes').fill('Station')
+  await button(page.locator('.graphSearch'), 'Station.md').click()
+  await button(page, 'Source').click()
+  await expect(editor(page)).toContainText('[[Research/Rain]]')
+  await operate(page, 'Move to trash')
+  await button(dialog(page), 'Move to trash').click()
+  await button(page, 'Trash').click()
+  await button(page, 'Restore Station.md').click()
+  await button(page, 'Search').click()
+  await page.getByLabel('Search notes').fill('tag:field')
+  await expect(page.locator('main .hits')).toContainText('Station')
+  await fits(page)
+  expect(failures).toEqual([])
+})
+
+test('cached shell loads without a network and indexes an offline edit', async ({ page, context }) => {
+  await createVault(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    await expect(page.locator('.prose')).toContainText('Reading room')
+    await note(page, 'Index', 'The juniper path is open')
+    await page.reload()
+    await button(page, 'Search').click()
+    await page.getByLabel('Search notes').fill('"juniper path"')
+    await expect(page.locator('main .hits mark').first()).toBeVisible()
+    const keys = await page.evaluate(async () => {
+      const paths: string[] = []
+      for (const name of await caches.keys()) {
+        const store = await caches.open(name)
+        for (const req of await store.keys()) paths.push(new URL(req.url).pathname)
+      }
+      return paths
+    })
+    expect(keys).toContain('/index.html')
+    expect(keys.some((path) => /^\/(api|mcp|\.well-known)/.test(path))).toBe(false)
+  } finally {
+    await context.setOffline(false)
+  }
+})
+
+test('preserves an Obsidian archive byte for byte, skips plugin code and edits a canvas', async ({
+  page,
+}) => {
+  const fixture = fieldAtlas()
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
+  for (const [name, content] of Object.entries(fixture))
+    await writer.add('Field atlas/' + name, new BlobReader(new Blob([content])))
+  const zip = await writer.close()
+  await page.goto('/')
+  await button(page, 'Import an existing vault').click()
+  await page.locator('input[accept=".zip"]').setInputFiles({
+    name: 'Field atlas.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await zip.arrayBuffer()),
+  })
+  await expect(dialog(page)).toContainText('48 notes · 1 attachment · 1 canvas · 1 skipped')
+  await button(dialog(page), 'Import as new vault').click()
+  const saving = page.waitForEvent('download')
+  await button(page.locator('footer'), 'Export vault').click()
+  const download = await saving
+  const restored = await readZip(new Blob([new Uint8Array(await readFile(await download.path()))]))
+  expect(restored.verified).toBe(true)
+  expect(restored.items.some((item) => item.file.path.includes('.obsidian'))).toBe(false)
+  for (const [key, value] of Object.entries(fixture)) {
+    if (key.startsWith('.obsidian/')) continue
+    const item = restored.items.find((b) => b.file.path === key)
+    expect(item?.data ? await item.data.text() : item?.file.text).toBe(value)
+  }
+  await button(page, 'Canvas').click()
+  await page.locator('main .menu button').filter({ hasText: 'Overview.canvas' }).click()
+  await expect(page.locator('.boardCard')).toHaveCount(2)
+  await button(page, 'Text card').click()
+  await dialog(page).getByLabel('Card text').fill('A different observation')
+  await button(dialog(page), 'Add card').click()
+  await button(page, 'Connect cards').click()
+  await button(page, 'Check water level').click()
+  await expect(page.locator('.boardEdges g')).toHaveCount(2)
+  await button(page, 'Undo canvas change').click()
+  await expect(page.locator('.boardEdges g')).toHaveCount(1)
+  await button(page, 'Redo canvas change').click()
+  await expect(page.locator('.boardEdges g')).toHaveCount(2)
+  await page.keyboard.press('Control+s')
+  await expect(page.getByText('All edits saved on this device.', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.boardCard')).toHaveCount(3)
+  await expect(page.locator('.boardEdges g')).toHaveCount(2)
+})
+
+test('refuses active HTML, javascript links and unsafe embeds in the viewer', async ({ page }) => {
+  await createVault(page)
+  await note(
+    page,
+    'Untrusted',
+    '# Safe text\n\n<script>document.title="unexpected"</script>\n\n<img onerror="alert(1)" src=x>\n\n[Open](javascript:alert(1))\n\n![](https://example.invalid/track)',
+  )
+  await button(page, 'Read').click()
+  await expect(page.locator('.prose')).toContainText('Safe text')
+  await expect(
+    page.locator('.prose script,.prose img,.prose [onerror],.prose [href^="javascript:"]'),
+  ).toHaveCount(0)
+  await expect(page).not.toHaveTitle('unexpected')
+})
+
+test('a device folder continues to sync without a network', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Requires the Chromium File System Access API.')
+  await page.goto('/')
+  await page.evaluate(async () => {
+    // Only substitute the OS picker. Reads and writes use Chromium’s real origin-private filesystem.
+    const folder = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle('Test folder', { create: true })
+    const writer = await (
+      await folder.getFileHandle('Field report.md', { create: true })
+    ).createWritable()
+    await writer.write('A report from disk')
+    await writer.close()
+    Object.defineProperty(window, 'showDirectoryPicker', {
+      configurable: true,
+      value: () => Promise.resolve(folder),
+    })
+  })
+  await context.setOffline(true)
+  try {
+    await button(page, 'Create a local vault').click()
+    await button(page, 'Use a folder on this device').click()
+    await button(page, 'Open and sync this folder').click()
+    await expect(page.locator('.treeActions').locator('..')).toBeVisible()
+    await expect(page.getByText('Field report', { exact: true }).first()).toBeVisible()
+    await note(page, 'New report', 'A note written offline')
+    await button(page, 'Sync activity').click()
+    const disk = () =>
+      page.evaluate(async () => {
+        const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('Test folder')
+        try {
+          return await (await (await folder.getFileHandle('New report.md')).getFile()).text()
+        } catch {
+          return null
+        }
+      })
+    await expect
+      .poll(
+        async () =>
+          (await disk()) === 'A note written offline' ||
+          (await button(page, 'Approve reviewed change').isVisible()),
+      )
+      .toBe(true)
+    if (await button(page, 'Approve reviewed change').isVisible())
+      await button(page, 'Approve reviewed change').click()
+    await expect.poll(disk).toBe('A note written offline')
+    await expect(page.locator('main')).toContainText('0 pending operations')
+    await button(page, 'Disconnect storage').click()
+    await button(page, 'Disconnect and keep local files').click()
+    await expect(page.locator('main')).toContainText('Local vault')
+    expect(await disk()).toBe('A note written offline')
+  } finally {
+    await context.setOffline(false)
+  }
+})
+
+test('reports a lost database and restores the independently exported notes and backlinks', async ({
+  page,
+  context,
+}) => {
+  await createVault(page, 'Recovery exercise')
+  await note(page, 'Log', 'On the trail [[Getting started]] #field')
+  const pending = page.waitForEvent('download')
+  await button(page, 'Export vault').click()
+  const file = await pending
+  const original = await readFile(await file.path())
+  const before = await readZip(new Blob([new Uint8Array(original)]))
+  expect(before.verified).toBe(true)
+  // Each test uses a new Playwright context on the isolated loopback origin.
+  // Close its app tab first to release the IndexedDB connection.
+  const last = await page.evaluate(() => localStorage.getItem('folio:last'))
+  const address = new URL(page.url()).origin
+  if (!last || address !== 'http://127.0.0.1:4173') throw Error('Unexpected test origin')
+  const clean = await context.newPage()
+  await clean.goto(address + '/mark.svg')
+  await page.close()
+  await clean.evaluate(async () => {
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.deleteDatabase('folio-v1')
+      req.onerror = () => reject(req.error)
+      req.onblocked = () => reject(Error('The original test context is still connected'))
+      req.onsuccess = () => resolve()
+    })
+  })
+  await clean.goto(address)
+  await expect(clean.getByText(/previous vault is missing/)).toBeVisible()
+  await button(clean, 'Import an existing vault').click()
+  await clean
+    .locator('input[accept=".zip"]')
+    .setInputFiles({ name: 'Recovered.zip', mimeType: 'application/zip', buffer: original })
+  await expect(dialog(clean)).toContainText('Backup verified')
+  await clean.getByLabel('Ask this browser to keep local data').uncheck()
+  await button(dialog(clean), 'Import as new vault').click()
+  await expect(dialog(clean)).toHaveCount(0)
+  await button(clean, 'Search').click()
+  await clean.getByLabel('Search notes').fill('file:"Getting started"')
+  await clean.locator('main .hits button').filter({ hasText: 'Getting started' }).first().click()
+  await expect(clean.locator('.rightSide details').filter({ hasText: 'Backlinks' })).toContainText(
+    'Log',
+  )
+  const restored = clean.waitForEvent('download')
+  await button(clean, 'Export vault').click()
+  const body = await readFile(await (await restored).path())
+  const after = await readZip(new Blob([new Uint8Array(body)]))
+  expect(after.verified).toBe(true)
+  const noteMap = (result: typeof before) =>
+    Object.fromEntries(result.items.map((x) => [x.file.path, x.file.text]))
+  expect(noteMap(after)).toEqual(noteMap(before))
+})
+
+test('recompleting a task in live editing does not duplicate the next occurrence', async ({ page }) => {
+  await createVault(page)
+  await note(
+    page,
+    'Supplies',
+    '- [ ] Inspect headlamp @due(2027-01-31) @repeat(monthly)\n\nKeep spare batteries.',
+  )
+  const boxes = page.locator('.cm-content input[aria-label="Toggle task"]')
+  await expect(boxes).toHaveCount(1)
+  await boxes.first().click()
+  await expect(boxes).toHaveCount(2)
+  await boxes.first().click()
+  await expect(boxes.first()).not.toBeChecked()
+  await boxes.first().click()
+  await expect(boxes.first()).toBeChecked()
+  await expect(boxes).toHaveCount(2)
+  await button(page, 'Source').click()
+  await expect(editor(page)).toContainText('- [ ] Inspect headlamp @due(2027-02-28)')
+  await expect(editor(page)).toContainText('Keep spare batteries.')
+})

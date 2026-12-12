@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+ARG NODE_BASE=node:26-bookworm-slim
+FROM ${NODE_BASE} AS source
+WORKDIR /opt/folio
+COPY package.json package-lock.json tsconfig.json ./
+COPY apps ./apps
+COPY packages ./packages
+COPY scripts ./scripts
+
+FROM source AS build
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
+RUN npm run build
+
+FROM source AS dependencies
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund --omit=dev
+
+FROM ${NODE_BASE} AS runtime
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=4180 DATA_DIR=/data
+WORKDIR /opt/folio
+COPY --from=dependencies /opt/folio/node_modules ./node_modules
+COPY --from=source /opt/folio/package.json ./
+COPY --from=source /opt/folio/apps/server ./apps/server
+COPY --from=source /opt/folio/apps/mcp ./apps/mcp
+COPY --from=source /opt/folio/packages ./packages
+COPY --from=build /opt/folio/apps/web/dist ./apps/web/dist
+RUN mkdir -p /data/vaults /data/state /data/config /data/backups && chown -R node:node /data && chmod 0700 /data /data/*
+USER node
+EXPOSE 4180
+HEALTHCHECK --interval=30s --timeout=6s --start-period=20s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+CMD ["node","apps/server/main.ts"]
