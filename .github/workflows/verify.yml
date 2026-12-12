@@ -30,6 +30,8 @@ jobs:
       - run: npm run e2e
       - run: npm run check:pairing
       - run: npm run check:review
+      - name: Verify two offline browser profiles across abrupt server restarts
+        run: node scripts/check-replicas.mjs
       - name: Install in a temporary Chromium profile and restart offline
         run: npm run check:pwa
       - name: Exercise the packaged Workers runtime locally with synthetic providers

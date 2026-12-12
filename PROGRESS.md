@@ -10,6 +10,12 @@
 - Added a separate [owner approval check](scripts/check-mcp-review.mjs), [portable packaging check](scripts/check-portable.ts) and [local documentation check](scripts/check-docs.mjs). The approval browser refused a stale comparison after a second client edited the file, treated HTML and bidirectional control text as content, then verified a fresh proposal, audit and undo.
 - [The changelog](CHANGELOG.md), updated [architecture](docs/ARCHITECTURE.md) and [API](docs/API.md) document storage continuity, paired device permissions, schema changes, backup and rollback. All GitHub workflows are manual. Packaging, store signing, a production support address and a permanent licence still need owner decisions.
 
+### Local integration follow-up
+
+- A clean checkout exposed a service worker formatting difference. The first WebKit recovery run also opened a note whose snippet contained the requested title while a newer file query was pending. The ZIP contained both original notes. A focused rapid-Enter regression failed on both Chromium and WebKit before the fix. Matching search and command palette hits to the worker query resolved it. Three repeats of both tests on both engines passed (12 of 12).
+- [Two browser profiles](scripts/check-replicas.mjs) retained divergent edits with the server stopped and both clients fully closed. A second server interruption preserved the conflict draft. After manual resolution both exported ZIPs and the ordinary server file matched exactly. This ran with real Node processes and synthetic data.
+- A local software-emulated ARM64 Linux guest exceeded the 25-second negative startup probe after restoring a backup. The probe now reports the real exit status and requires the application's own diagnostic and read-only verification of the unchanged schema. The ordinary deadline is preserved. See the [disposable server drill](docs/RELEASE.md#server-drill).
+
 ## Earlier results in chronological groups
 
 Each entry reports the state at that checkpoint. The newest results above and [release checklist](docs/RELEASE.md) supersede earlier limitations where there is later evidence.

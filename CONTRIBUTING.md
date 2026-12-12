@@ -28,6 +28,7 @@ npx --no-install playwright install chromium webkit
 npm run e2e
 npm run check:pairing
 npm run check:review
+node scripts/check-replicas.mjs
 npm run check:pwa
 npm run pack:local
 npm run check:portable

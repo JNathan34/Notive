@@ -41,6 +41,8 @@ bash scripts/verify-container.sh
 bash scripts/verify-hosted.sh
 ```
 
+For a local guest running entirely in CPU emulation, also set `NOTIVE_EMULATED_LINUX=yes` if necessary. This gives the future-schema startup check 120 seconds in place of its normal 25 seconds. It still requires the application's failed startup diagnostic, exit code 1 and an unchanged future schema. The guest must be disposable.
+
 The first drill checks startup, non-root privileges, byte fidelity, restart, cold recovery, a reconstructed v4 database, refusal of an unknown schema and rollback. The second creates a separate local TLS stack, validates the redirect and certificate across recreation, checks the origin policy and confirms a dummy callback value is absent from logs. It uses a local CA without installing trust on the host.
 
 ## Release process
