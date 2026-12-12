@@ -229,6 +229,10 @@ export function Editor(props: Props) {
         ],
       }),
     })
+    // Keyboard users can page through a long note without moving the editing caret.
+    v.scrollDOM.tabIndex = 0
+    v.scrollDOM.setAttribute('role', 'group')
+    v.scrollDOM.setAttribute('aria-label', 'Scroll note')
     view.current = v
     return () => {
       v.destroy()

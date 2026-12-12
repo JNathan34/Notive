@@ -536,6 +536,10 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.editor-host .cm-editor .cm-scroller:focus-visible {
+  outline: 2px solid var(--accentInk);
+  outline-offset: -3px;
+}
 .editor-host .cm-editor .cm-content,
 .prose {
   width: min(100%, 785px);
