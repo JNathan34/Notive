@@ -12,6 +12,9 @@
 
 ### Local integration follow-up
 
+- Local Docker 29.10.2 exercises passed on separate emulated AMD64 and ARM64 Linux guests using `82f57ec`. Both included restart, verified note and attachment bytes, rollback, Caddy and an unchanged future schema. The saved archives matched guest SHA-256 digests and all 13 layer digests. Of 169 application files on each, only two ARM64 website drawings differed. Their 30 coordinate differences per illustration were at most 5.7 × 10⁻¹⁴ viewBox units.
+- The [website exporter](scripts/build-site.mjs) now writes two decimal places at most for those path coordinates. The two SVGs fell from 2,780,268 to 1,082,386 bytes. The resulting artwork matched across the earlier guest outputs. Pixel comparisons in Chromium and WebKit across four widths measured mean absolute RGB channel differences below 0.03 on a 0–255 scale. Both [website tests](tests/e2e/site.spec.ts) passed with size limits and decoding checks.
+
 - The [Android release bundle](mobile/scripts/check-bundle.mjs) passed bundletool validation and APK selection for six synthetic device specifications from API 26 to 37. All 40 packaged asset digests matched each time. API 25 was refused. The manual Android workflow includes the same local check. No additional hosted workflow was run.
 
 - Both private Windows installers and the Android and portable packages were rebuilt from `82f57ec`. [Offline Compose preparation](deploy/offline.ts) derives separate AMD64 and ARM64 recipes with local tags, loopback binding and no registry pulls. The two additional [packaging tests](tests/offline-compose.test.ts) brought the local suite to 195 passing tests in 36 files. Formatting, strict types, the HTTP contract, documentation links and actionlint passed locally.

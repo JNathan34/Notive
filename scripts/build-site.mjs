@@ -39,10 +39,13 @@ try {
     await writeFile(join(target, 'index.html'), html)
   }
   for (const wide of [false, true]) {
-    const svg = renderToStaticMarkup(createElement(Landscape, { wide })).replace(
-      '<svg ',
-      '<svg xmlns="http://www.w3.org/2000/svg" ',
-    )
+    // The seeded ridges contain over 70,000 coordinates. Two decimals keep the
+    // artwork within 0.005 viewBox units and remove platform-dependent trig noise.
+    const svg = renderToStaticMarkup(createElement(Landscape, { wide }))
+      .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')
+      .replace(/ (?:d|points)="[^"]+"/g, (geometry) =>
+        geometry.replace(/-?\d+\.\d{3,}(?:e[+-]?\d+)?/gi, (n) => String(+Number(n).toFixed(2))),
+      )
     await writeFile(join(media, wide ? 'panorama.svg' : 'valley.svg'), svg + '\n')
   }
   console.log('Built ' + pages.length + ' public pages under /welcome/.')

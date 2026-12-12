@@ -87,6 +87,25 @@ test('the public guide and gallery have working local routes, screenshots and a 
   const allowed = [...routes, '/app/', '/welcome/media/Field-atlas.zip', ...ids]
   for (const target of targets) expect(allowed).toContain(target)
   for (const route of routes) expect(targets.has(route)).toBe(true)
+  for (const name of ['panorama', 'valley']) {
+    const url = '/welcome/media/' + name + '.svg'
+    const drawing = await request.get(url)
+    expect(drawing.ok()).toBe(true)
+    expect(drawing.headers()['content-type']).toContain('image/svg+xml')
+    const bytes = await drawing.body()
+    expect(bytes.length).toBeLessThan(600_000)
+    const source = bytes.toString('utf8')
+    expect(source.match(/<polygon /g)?.length).toBeGreaterThan(1000)
+    expect(source).not.toMatch(/NaN|Infinity|\d+\.\d{3,}/)
+    expect(
+      await page.evaluate(async (path) => {
+        const img = new Image()
+        img.src = path
+        await img.decode()
+        return img.naturalWidth > 0 && img.naturalHeight > 0
+      }, url),
+    ).toBe(true)
+  }
   const sample = await request.get('/welcome/media/Field-atlas.zip')
   expect(sample.headers()['content-type']).toContain('application/zip')
   expect(sample.headers()['content-disposition']).toContain('Field-atlas.zip')
