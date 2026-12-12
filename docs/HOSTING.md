@@ -1,15 +1,17 @@
-# Self-hosting Folio
+# Self-hosting Notive
 
-This build targets a single private server and one local administrator. The server runs separately from the devices that edit a vault. It uses ordinary files under one directory per vault and SQLite for identities, metadata, version history, permissions and recovery. Browser users can work offline, then reconnect. **Use a disposable deployment for evaluation.** The container and Node filesystem paths still require execution on real hosts.
+This build targets a single private server and one local administrator. The server runs separately from the devices that edit a vault. It uses ordinary files under one directory per vault and SQLite for identities, metadata, version history, permissions and recovery. Browser users can work offline, then reconnect. Keep this personal server separate from the [shared Cloudflare website](CLOUDFLARE.md). Use synthetic data for the first restore and upgrade drill. The [Linux AMD64 and ARM64 runs](https://github.com/JNathan34/folio/actions/runs/49007780403) used real Docker. A particular NAS still needs its own filesystem and restore checks.
 
 ## Local evaluation with Docker Compose
 
-Use a current Docker installation with the Compose plugin and BuildKit. Use a fresh source directory. No published image is required. The example binds only to the host loopback address.
+Use a current Docker installation with the Compose plugin and BuildKit. Use a fresh source directory. No published image is required. The example binds only to the host loopback address. Check `docker compose ls`, `docker volume ls`, existing images and listening ports first. The default project is `folio` for compatibility. An existing deployment with that name may have data. Select a fresh project name with `COMPOSE_PROJECT_NAME`, a unique `FOLIO_IMAGE` tag and a free loopback port for any independent installation. Keep these settings for all commands in that installation.
+
+Budget at least two CPU cores, 4 GiB RAM and space for the build, original files, SQLite, history, staging and multiple backups as an initial estimate. Measure memory and storage on a copy of the real workload. Use a current Linux AMD64 or ARM64 Docker Engine with BuildKit and Compose 2.24.4 or newer. The main build uses a digest-pinned Node 26 base. Build on the target architecture.
 
 ```sh
 docker compose config --quiet
 docker compose build
-docker compose up -d
+docker compose up -d --wait
 docker compose ps
 docker compose exec vault cat /data/config/setup.key
 ```
@@ -29,9 +31,20 @@ An alternative is to run Node directly from the repository root on a trusted mac
 
 The four locations must be canonical, private, writable, disjoint directories. Compose uses named volumes. For bind mounts, pre-create them and give the container's `node` user access, with mode 0700 on POSIX directories. Verify its actual UID and GID in your image. Keep SQLite on a local filesystem. File creation and move depend on local atomic hard links, rename and reliable flushes. A share or filesystem that lacks these semantics is unsuitable. Never put live operational state inside a vault or mount a live user directory across different trust domains. External file edits are detected on scans. Pause competing writers during changes and recovery. One process per data set, with no parallel STDIO writer against the same files.
 
-The runtime drops capabilities, uses a read-only root filesystem, a small temporary filesystem, a non-root user, health checks, limited log rotation, a two-minute stop grace and an automatic restart policy. The recipe uses the [official Node image family](https://github.com/nodejs/docker-node) and avoids forcing an x86 platform. Build and exercise each architecture independently. For a local build on one selected architecture use `docker buildx build --platform linux/arm64 --load --tag folio-vault:local .` or substitute `linux/amd64`. [Docker's multi-platform guide](https://docs.docker.com/build/building/multi-platform/) describes build support. Pin a reviewed base image digest for a release.
+The runtime drops capabilities, uses a read-only root filesystem, a small temporary filesystem, a non-root user, health checks, limited log rotation, a two-minute stop grace and an automatic restart policy. The recipe uses the [official Node image family](https://github.com/nodejs/docker-node) and avoids forcing an x86 platform. Build and exercise each architecture independently. For a local build on one selected architecture use `docker buildx build --platform linux/arm64 --load --tag folio-vault:local .` or substitute `linux/amd64`. [Docker's multi-platform guide](https://docs.docker.com/build/building/multi-platform/) describes build support. Review and update the pinned multi-architecture digest before a release.
 
 [CasaOS and ZimaOS example](../deploy/casaos.yaml) expects a locally built image. Adapt paths, permissions and network isolation on the specific NAS first. For Unraid, TrueNAS, Synology, Linux, Windows Docker Desktop and ARM64 hosts use the same four volume boundaries. These are deployment targets. No appliance or architecture is certified.
+
+## ZimaOS
+
+The [CasaOS-compatible example](../deploy/casaos.yaml) is a starting point for a new installation. No ZimaOS service was modified in this review. Prefer a separate private host name and an existing trusted LAN reverse proxy. Never forward the personal server through the public Notive site.
+
+1. On the NAS review installed apps, Docker projects, images, volumes, networks, disk space and port owners. Use `docker compose ls`, `docker ps --format '{{.Names}} {{.Ports}}'`, `docker volume ls`, `docker image ls`, `docker network ls`, `df -h` and `ss -lnt`. Stop if the proposed app, project, tag, hostname, port or directories are occupied. Agree on a fresh application directory and a separate source directory. Keep live SQLite on a local Linux filesystem.
+2. Extract the reviewed source in its own directory. Build with `docker build --target runtime --tag notive-private:0.1.0 .`. Run `docker run --rm --entrypoint id notive-private:0.1.0` and note the numeric UID and GID. The template expects 1000 for both. Change the template's image field to the chosen local tag. If importing into the graphical manager, use local image operation and disable an automatic pull from a registry.
+3. In your **copy** of the YAML, set the project name, keep the internal service key consistent with `x-casaos.main`, and replace all four example host paths. Create fresh directories named `vaults`, `state`, `config` and `backups` under the approved data directory. Use mode 0700 and give only the application UID access. Do not change ownership recursively on an existing tree. Keep the four container destinations as written. Retain read-only root, health check, dropped capabilities and no-new-privileges.
+4. Map a free loopback port to container port 4180. For a proxy running on the host, route the agreed private HTTPS name to `http://127.0.0.1:<chosen-port>`. A proxy in another container has its own loopback. Attach both services to an isolated network, remove the published port, route to `http://folio:4180` and trust only the proxy IP. Preserve Host, scheme and forwarded client IP. Set `PUBLIC_ORIGIN` to the exact private HTTPS origin. Keep hosted enrolment off.
+5. Import the reviewed YAML as a custom app, or run `docker compose -f deploy/casaos.yaml config --quiet` and `docker compose -f deploy/casaos.yaml up -d --wait` against your edited copy. Check `/readyz`. In a private NAS terminal read the one-time setup key with `docker compose -f deploy/casaos.yaml exec folio cat /data/config/setup.key`. Open the actual HTTPS address, create the owner and verify a disposable note after a restart and backup restore. Ensure the service is inaccessible from untrusted networks.
+6. Back up all four bind directories with the app stopped. Preserve metadata and encrypt the off-device copy. For recovery use new bind directories, a fresh project, the matching image tag and an isolated hostname. The named-volume helper below assumes the standard `vault` service and Compose layout. A NAS import uses the paths and `folio` service from the separate template.
 
 ## Configuration
 
@@ -53,7 +66,7 @@ Copy [the sample](../.env.example) into a private `.env` only if changing defaul
 
 ## Private network and HTTPS
 
-Serve Folio at the root of a dedicated origin. Use a trusted certificate for the LAN hostname. For private use, route only your devices through a private VPN such as Tailscale, or limit the reverse proxy to trusted networks. With Caddy start from the [example](../deploy/Caddyfile) and replace its hostnames and addresses. In Nginx Proxy Manager or Traefik, preserve the Host header, set the forwarded scheme to HTTPS, replace spoofable forwarded headers, constrain the trusted proxy list and proxy the whole app at the private hostname. Allow at least 96 MiB per file plus request overhead and sufficient timeout for slow transfers. Do not cache responses from `/api/`, `/mcp` or callbacks. Disable request-body and query-string logging on sensitive routes. No WebSocket upgrade is required. Keep MCP responses unbuffered.
+Serve Notive at the root of a dedicated origin. Use a trusted certificate for the LAN hostname. For private use, route only your devices through a private VPN such as Tailscale, or limit the reverse proxy to trusted networks. With Caddy start from the [example](../deploy/Caddyfile) and replace its hostnames and addresses. In Nginx Proxy Manager or Traefik, preserve the Host header, set the forwarded scheme to HTTPS, replace spoofable forwarded headers, constrain the trusted proxy list and proxy the whole app at the private hostname. Allow at least 96 MiB per file plus request overhead and sufficient timeout for slow transfers. Do not cache responses from `/api/`, `/mcp` or callbacks. Disable request-body and query-string logging on sensitive routes. No WebSocket upgrade is required. Keep MCP responses unbuffered.
 
 An HTTPS site uses an HttpOnly Secure host-only session cookie for 12 hours. SameSite is Lax by default. Enabling other allowed origins over HTTPS changes it to None, subject to browser third-party cookie policy. Storage and OIDC redirects must originate from the app on its own server. If a connection fails, check exact scheme, host, port, forwarding trust and browser cookie policy. Keep authentication enabled.
 
@@ -72,6 +85,30 @@ Account deletion requires recent authentication, confirmation and an exact list 
 3. Choose restore, give a new name and compare the result with the original. Restore verifies the archive and written files in a separate vault. A cloud copy is another independent ZIP. Download that ZIP and import into a new vault to recover it. The app does not prune remote copies. Plan storage separately.
 4. Periodically export all four volumes and the deployment configuration to protected, encrypted, independent storage. Stop writes and run `docker compose stop` before a cold copy. Include any WAL files. Start with `docker compose up -d` after copying. Also keep recent device exports for pending offline work.
 5. Rehearse disaster recovery on an isolated host with fresh volumes, the same server version, no external access and cloud jobs disabled. Restore all four at the same point in time, including configuration keys. Compare checksums, permissions, readiness, account access, notes, attachments and a test restore before admitting clients. Keep the prior copy until reconciliation succeeds. Never overwrite the only remaining copy.
+
+### Cold backup of the standard Compose project
+
+From the checkout, with the original project settings and a unique path on protected storage, stop the service before taking a copy. This archive includes key material and account data. Keep it encrypted at rest. Never attach it to an issue.
+
+```sh
+docker compose stop vault
+bash deploy/volumes.sh save /protected/notive-before-upgrade.tar
+docker compose up -d --wait
+```
+
+Restore on an isolated Linux host with the same image and an unused project name, empty volumes and free port. Disable outbound provider traffic during recovery. Keep the checksum beside the TAR. The helper checks it and refuses nonempty volumes. Use a fresh shell with the test project settings.
+
+```sh
+export COMPOSE_PROJECT_NAME=notive-recovery
+export BACKUP_INTERVAL_HOURS=0
+export FOLIO_PORT=14180
+export PUBLIC_ORIGIN=http://localhost:14180
+bash deploy/volumes.sh restore /protected/notive-before-upgrade.tar
+docker compose up -d --no-build --wait
+curl --fail http://localhost:14180/readyz
+```
+
+Inspect sign-in, snapshot restoration and exported bytes. If keys are mounted separately, also restore the matching protected secret store. See [dedicated HTTPS backup](HOSTED.md) for that profile. Keep the old project offline if the new one becomes primary. Never run two writers against the same state.
 
 ## Updates and monitoring
 

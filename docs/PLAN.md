@@ -1,4 +1,6 @@
-# Prioritised implementation plan
+# Original implementation sequence
+
+This describes the initial order of work. Use the [release checklist](RELEASE.md) for completion, the [validation record](VALIDATION.md) for environments and the [roadmap](ROADMAP.md) for remaining work.
 
 Work in testable slices. Use PROGRESS.md for current evidence.
 

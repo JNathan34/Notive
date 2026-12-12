@@ -1,36 +1,49 @@
-# Contributing
+# Contributing to Notive
 
-This is a private development project. Wait for owner approval before making it public, accepting public contributions, choosing a licence, creating an externally accessible service or incurring costs. Start with [AGENTS.md](AGENTS.md), [architecture](docs/ARCHITECTURE.md), [progress](PROGRESS.md) and [security](SECURITY.md).
+Start with [the engineering guide](AGENTS.md), [architecture](docs/ARCHITECTURE.md), [progress](PROGRESS.md) and [security policy](SECURITY.md). Source and review builds are private. Keep the Folio repository, profile names and wire identifiers stable. See the [brand map](docs/BRANDING.md) for artwork and customer-facing text.
 
 ## Development
 
-Use Node 26 with npm workspaces and a fresh source directory. From the root install the pinned packages and launch the local web app.
+Use a fresh source directory, Node 26.15.0 and npm 11.21.3. The root workspace covers the web app, Node services and shared packages. Independent locks cover Cloudflare, mobile and desktop tooling. Use a dedicated browser profile and the synthetic fixtures in [packages/testing](packages/testing/). Keep personal data, test account credentials, trace archives and real device profiles outside the repository.
 
 ```sh
-npm ci --ignore-scripts
+npm ci --ignore-scripts --no-audit --no-fund
 npm run dev
 ```
 
-Use a dedicated test profile. The Vite server is at http://127.0.0.1:5173 and proxies API calls to loopback port 4180. For server setup and callbacks run the complete build and access it through its own configured origin. Never put a user vault, real token or credential into the repository. The fixture modules in `packages/testing` generate synthetic data.
+Open <http://127.0.0.1:5173>. Development API calls proxy to loopback port 4180. For a service worker, server setup and callbacks, run `npm run build` followed by `npm start` and use the configured server origin. Follow [hosting](docs/HOSTING.md) for server settings. Use a fresh data directory for tests.
 
 ## Before review
 
+Use local checks. Hosted workflows require manual dispatch and consume the owner's runner allowance. Keep them idle. The following commands run from the repository root. Install OpenSSL and the browser dependencies for your OS. Give the browser tests exclusive use of loopback ports 4173 and 4185.
+
 ```sh
 npm run lint
-npm run openapi -- --check
+npm run check:docs
 npm run typecheck
+npm run openapi -- --check
 npm test
 npm run build
 npx --no-install playwright install chromium webkit
 npm run e2e
-npm run benchmark
-npm audit
+npm run check:pairing
+npm run check:review
+npm run check:pwa
+npm run pack:local
+npm run check:portable
 ```
 
-`npm run lint` checks Prettier formatting. Strict TypeScript includes unused variables, explicit module syntax and erasable types. Use `npm run format` for a formatting pass. Playwright launches a loopback-only preview and temporary test service on ports 4173 and 4185. Install required browser libraries on Linux. Review desktop, WebKit, touch and server results separately. Do not share unredacted browser traces.
+- Lint uses Prettier. Format only the files you changed. The docs check validates local links including exact case, package versions, branding and the API operation count. For a contract change run `npm run openapi`, check the diff and update the [API guide](docs/API.md).
+- TypeScript enforces unused symbols, explicit module syntax and erasable types. Report the actual platform and Playwright projects. `node scripts/check-pwa.mjs chrome` tests an installed Chrome in its own temporary profile. Use `npm run benchmark` to compare the same synthetic fixtures.
+- Run [the MCP client exercise](docs/MCP.md) with an available Codex executable. The owner review exercise listed above runs an independent SDK client, HTTPS server and owner browser. No model call is needed.
+- For [Cloudflare](docs/CLOUDFLARE.md#build-and-test-without-deploying), run `npm ci --prefix cloudflare --ignore-scripts --no-audit --no-fund` and `npm run check:workers` after building. Use local dry runs and synthetic accounts. Keep deployment credentials out of the test environment.
+- Follow the separate [Android](docs/MOBILE.md#rebuild-and-test) and [Windows](apps/desktop/BUILD.md) procedures. Include the package architecture, signature status, device or emulator details and checksum. Use the [container checks](docs/RELEASE.md#server-drill) on a disposable host.
+- Review dependency sources, lockfile integrity, platform support, bundled notices and [advisories](docs/DEPENDENCIES.md) whenever a pin changes. Keep release credentials outside CI and developer builds.
 
-Read [the failure matrix](docs/VALIDATION.md) before changing persistence, the editor, authorization or sync. Add a test for the original failure before fixing a regression. Keep cloud emulators deterministic. Live checks need isolated operator-owned test accounts and explicit authorization. Follow the [live test guide](docs/CLOUD.md#required-live-checks). The desktop project has a separate [build checklist](apps/desktop/README.md).
+## Changes and evidence
 
-Keep a change focused. Commit independently testable milestones. Document format, schema, permissions or wire changes with recovery behaviour. State what actually ran and what remains unverified. For UI changes, include keyboard, high contrast, mobile portrait and landscape checks and screenshots using synthetic data. Avoid introducing unrelated dependencies. Recheck package source, maintenance, licence and security advisories before changing pins.
+Use a synthetic reproduction in an issue or test. If files went missing, pause sync and preserve separate copies before investigating. Report security concerns privately. See [the failure matrix](docs/VALIDATION.md) before changing persistence, authorisation or sync.
 
-When reporting a defect, use the issue forms only with a synthetic reproduction. Security concerns belong in a private channel.
+Include the regression test, recovery behaviour and evidence for the checks you ran. Document changes to formats, schemas, grants or API compatibility. For UI changes show actual synthetic data at desktop and phone widths, keyboard navigation, light and dark themes, focus and recovery states. Never attach raw traces from a real profile.
+
+Use separate commits for independently reviewable changes. Keep the [checklist](docs/RELEASE.md) and [changelog](CHANGELOG.md) current. Live checks require a separate test service, controlled test accounts and authorisation. Follow the [account procedure](docs/CLOUD.md#required-live-checks) when those are available. Publishing, changing licence terms or provisioning paid services requires a separate owner decision.

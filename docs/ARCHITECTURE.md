@@ -1,6 +1,6 @@
 # System architecture
 
-**Working name** Folio. The temporary UI identity lives in `packages/ui/brand.ts`. Keep static metadata, the manifest, provider folder naming, icons, native metadata and documentation in step when rebranding. This document describes the intended boundaries. Check PROGRESS.md for implemented capabilities and validation.
+Notive shares one Markdown workspace across the browser, Windows and Android. The [brand map](BRANDING.md) separates artwork from durable Folio identifiers. See the [release checklist](RELEASE.md) for tested environments.
 
 ## Ownership and portability
 
@@ -10,22 +10,38 @@ The portable unit is a relative NFC path plus original bytes. A Markdown note is
 
 ## Composition
 
-```
-                           shared TypeScript
-PWA / future wrapper  ->   editor | core | graph | search
-                            |             |
-                         storage    worker projections
-                            |
-                       durable sync runner
-                          /            \
-                 self-hosted API       cloud adapter
-                         |                  |
-STDIO -> policy -> filesystem service     scoped folder
-                         ^
-HTTP MCP -> OAuth -> per-client grant
+```mermaid
+flowchart LR
+  Web[Browser and PWA] --> Editor[React and CodeMirror]
+  Win[Windows · Tauri] --> Editor
+  Droid[Android · Capacitor] --> Editor
+  Editor --> Local[(IndexedDB)]
+  Editor --> Workers[Search, graph and sync workers]
+  Local --> Sync[Sync queue and review]
+  Sync --> Folder[Selected device folder]
+  Sync --> Server[Private Node server]
+  Sync --> Broker[Optional cloud broker]
+  Server --> Files[Files and SQLite]
+  Broker --> Providers[Provider application folders]
+  MCP[MCP client] --> Policy[Grant and owner review]
+  Policy --> Files
 ```
 
-Use one Node application plus an independent local MCP entry point. Separate modules for path rules, document analysis, sync planning, provider access and UI keep the local edition usable without a network or account. Use npm workspaces, strict TypeScript, React, Vite, CodeMirror 6, a tokenising Markdown parser, YAML, DOMPurify, Dexie and a dedicated worker for heavy projections. Prefer semantic HTML controls and CSS custom properties. Build native wrappers around the PWA after storage and lifecycle tests on each device family. Do not add a second frontend.
+| Responsibility   | Code and boundary                                                                                                                                                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Website          | [Static renderer](../scripts/build-site.mjs) and [pages](../apps/site/pages.tsx). Public assets, synthetic screenshots and example ZIP only.                                                                                                                                                         |
+| Local workspace  | [Web](../apps/web/), [editor](../packages/editor/) and [storage](../packages/storage/). React, CodeMirror 6, tokenised Markdown, YAML, DOMPurify, Dexie and dedicated workers. The [service worker](../apps/web/sw.js) caches versioned public bundles. User data lives in the working store.        |
+| Native clients   | [Tauri](../apps/desktop/) packages the built app and restricts Windows folder capabilities. [Capacitor](../mobile/) packages the same app with Android document pickers and lifecycle handling. Each profile is separate. Native packages ship the shell and do not register the web service worker. |
+| Storage and sync | [Provider adapters](../packages/providers/) and [sync](../packages/sync/) implement one primary binding, an outbox, comparison with the common base and guarded activation. A directory is writable only with explicit access.                                                                       |
+| Private server   | [Fastify](../apps/server/app.ts), ordinary files and a single SQLite writer. Handles setup, accounts, credentials, scheduled backups, optional provider connections and remote MCP.                                                                                                                  |
+| Cloudflare       | [Static hosting](CLOUDFLARE.md) is live. The optional [Worker](../cloudflare/src/) reuses the provider API with separate SQLite Durable Objects for account identity and per-link transfers. No Windows or Docker filesystem is reachable from that service.                                         |
+| AI integrations  | [STDIO](../apps/mcp/) and optional [HTTPS resource](MCP.md) use separate authentication and per-vault grants. Client prompts cannot approve operations.                                                                                                                                              |
+
+### Browser and device sign-in
+
+Provider OAuth uses exact HTTPS redirects, PKCE S256, single-use browser-bound state and optional offline grants. The browser owns consent. [Device pairing](../apps/server/device.ts) uses a ten-minute ticket, private proof and explicit confirmation of an eight-digit code in the system browser. The device polls once for a revocable session bound to its native origin. Windows protects that session with Credential Manager. Android uses an authenticated envelope with an Android Keystore key. Provider refresh tokens stay on the server.
+
+[Shared session handling](../apps/server/session-core.ts) and the [broker](../apps/server/oauth.ts) validate the signed-in owner and original account before serving storage. The private server holds pending device approvals in memory. The Workers authority uses SQL expiry and alarms. Existing client connections include an independent account assertion. Older clients without the assertion stop with HTTP 428 and keep queued changes. See [API versions](API.md).
 
 ## Editing and retrieval
 
@@ -60,9 +76,9 @@ The official MCP SDK handles protocol negotiation. STDIO only sees explicitly se
 ## Implemented boundaries
 
 - **Portable format 1** uses ordinary note and attachment paths with an optional `.vault/manifest.json` inside backups. Browser view settings reference portable paths. Device IDs are assigned internally. Re-imported copies get independent identities. Unrecognized backup versions fail before import. Future format migration must create and verify a separate recovery archive.
-- **Browser schema 3** adds folder handles and directory file identities in schema 2 and a bounded update journal in schema 3. Browser transactions include the working file, history, affected blobs, dirty operation and notification record. A gap in up to 16 recent records can refresh just the changed IDs. Larger gaps trigger a safe reload. The projection worker maintains a search and link index, a separate worker plans large sync sets and a third renders supported diagrams.
-- **Device folders** use the File System Access API where supported. The Tauri host is an experimental second implementation backed by Rust directory capabilities. Imports are always separate from a writable primary folder. The device uses review and a recovery copy under `.vault/recovery` before changing an existing file. Writable folder access is explicit.
-- **SQLite schema 5** stores recovery metadata and user state. Later migrations add scheduled backup status, backup destinations, OIDC subject bindings and encrypted temporary upload parts. A file operation records intent, verifies its precondition, stages bytes, flushes them, publishes and records the resulting revision and receipt. Create-only publication and ordinary moves use same-volume hard links to avoid replacing a different destination. Recovery verifies both paths, their identity and hashes before finishing an interrupted unlink. Operations on a vault are serialized in one process. Filesystem guarantees, power loss and unrelated competing processes still need host-level validation.
+- **Browser schema 4** supports both stored binary encodings without rewriting existing records. Earlier migrations introduced directory handles and file identities in schema 2 and the bounded update journal in schema 3. Browser transactions include the working file, history, affected blobs, dirty operation and notification record. A gap in up to 16 recent records can refresh just the changed IDs. Larger gaps trigger a safe reload. The projection worker maintains a search and link index, a separate worker plans large sync sets and a third renders supported diagrams.
+- **Device folders** use the File System Access API where supported. The Tauri host checks native directory capabilities and rejects reparse points. Android uses the system document picker to import and export copies. Imports are always separate from a writable primary folder. The device uses review and a recovery copy under `.vault/recovery` before changing an existing file. Writable folder access is explicit.
+- **SQLite schema 6** stores recovery metadata, users, scheduled backup status, backup destinations, OIDC subjects, encrypted temporary parts and a provider identity fingerprint for recovery after disconnect. See the [ordered migrations](../packages/storage/registry.ts). A file operation records intent, verifies its precondition, stages bytes, flushes them, publishes and records the resulting revision and receipt. Create-only publication and ordinary moves use same-volume hard links to avoid replacing a different destination. Recovery verifies both paths, their identity and hashes before finishing an interrupted unlink. Operations on a vault are serialized in one process. Tests cover interrupted file operations, restarts and recovery. Power loss and unrelated competing writers still require deployment-specific validation.
 - **Large transfers** from a device to the service use [resumable chunks](API.md#resumable-transfers). Encrypted staging records expire after an hour. SHA-256 checks protect against accidental corruption. The broker and provider still handle plaintext and whole-file publication can use substantial memory.
 - **Review** pauses sync for unexplained disappearances, an unexpectedly empty vault, at least 50 destructive operations, or five or more affecting at least one quarter of the tracked files. A hash of the proposed identities, revisions and operations binds the approval. The preflight-only provider warning also includes capabilities. Changes to that plan invalidate approval. The current engine does not automatically remove remote empty folders.
 - **Single server** uses a Fastify API, file service, internal backup scheduler and optional stateless Streamable HTTP MCP endpoint. Local MCP runs outside the server in a trusted client process and acquires an exclusive registry lock. Cloud sync and cloud backup roots stay distinct.

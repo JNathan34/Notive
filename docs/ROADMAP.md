@@ -1,26 +1,29 @@
 # Release roadmap
 
-This is a working private snapshot. Follow [the original implementation plan](PLAN.md). The release gates below are ordered by user risk. Code for later phases can be exercised in isolation while credentials or build hosts are unavailable.
+Notive 0.1.0 is available for private evaluation. The [public website and local web app](CLOUDFLARE.md) are live. See [release evidence](RELEASE.md) for what has already passed and the [original plan](PLAN.md) for the initial order of work.
 
-## P0 · Required before an MVP claim
+## Before enabling shared sign-in
 
-1. **Reproduce on a real host.** Check the npm lock with a clean install and run the version-pinned compiler, tests, production PWA, Playwright and advisory checks. Fix all defects. Review dependencies, configuration, migrations, authentication, ZIP handling and server storage independently.
-2. **Verify storage with disposable accounts.** Start with Dropbox App Folder. Prove callback, renewal, revision safety, trash, retries and two-device offline conflict recovery on an actual account. Then run independent Google Drive and OneDrive gates. Do not represent all-provider support as complete before all three pass. Record actual permission limits for each target. Add a provider-native Google selection flow for external files if the grant permits it.
-3. **Operate the server.** Build AMD64 and ARM64 images, test non-root startup on fresh and existing volumes, crash and restart, disk-full behaviour, standby and rollback. Restore ZIP and cold backups on independent volumes. Verify TLS, host isolation, session cookies, setup key handling, OIDC and provider accounts in front of real proxies. Review memory pressure from snapshots and whole-file publication.
-4. **Validate MCP in client products.** Run the STDIO child process against a disposable directory. With a compatible external issuer, test discovery, client registration, audience, PKCE, revocation, grant isolation and approval through a real HTTP client. Verify ChatGPT, Codex, Claude clients, Cursor and VS Code separately where available. Exercise denial, review and undo after concurrent edits. Direct access to cloud-only vaults is deferred.
-5. **Validate the installed web experience.** Cold-launch a fully installed app in airplane mode on desktop, phone and tablet. Verify keyboard and screen-reader use, contrast, focus recovery, real touch and stylus, on-screen keyboard, rotation, hand-off between devices, browser data eviction and recovery. Complete [the failure matrix](VALIDATION.md).
+1. Keep the static site independent of the private server. Prepare a separate, access-restricted HTTPS review service on Cloudflare only after confirming it has no chargeable features. Configure the broker key and one set of test credentials in the hosting secret store. Rehearse a cold recovery with synthetic data and verify account revocation and access restrictions.
+2. Run the [live account checks](CLOUD.md#required-live-checks) for Dropbox App Folder, Google Drive `drive.file`, OneDrive Personal and OneDrive work or school separately. Verify consent and restrictions, external changes, two-device conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
+3. Test each approved provider on Windows and Android using the external browser. Check interrupted consent, account mismatch, cancellation, invalid or replayed proofs and reconnection after revocation.
+4. Confirm callback redaction, rate limits, data retention, restore drills, monitoring, incident ownership, service quotas and a tested return to local-only service. Review privacy and support wording with the owner. Keep provider access gated until these steps are complete.
 
-## P1 · Reliability and product work
+## Before distributing native apps
 
-- Continue folder and case-only rename testing on different filesystems. Review atomicity limits for preflight writes, simultaneous browser tabs, external writers and multi-file approvals. Preserve visible recovery paths on every failure. Empty folder deletion remains conservative.
-- Add resource budgets and performance acceptance on real low-memory hardware, large files and WebGL-enabled systems. Reduce initial full-vault reads, move remaining expensive parse and ZIP work off the UI thread where profiling justifies it and add persistent, disposable index segments for large collections.
-- Extend keyboard alternatives and touch editing for graph and canvas. Verify all imported Obsidian embeds, Markdown variants, custom CSS restrictions and file-size limits. Unsupported constructs must remain recoverable in source.
-- Harden backup limits and retention for long-lived history and large vaults. Add optional secure deletion of unused local caches with explicit confirmation and independent recovery checks. Improve cloud backup lifecycle visibility. Test simultaneous access with different devices.
-- Expand the [OpenAPI document](openapi.json) with precise account, backup, status and AI response models and versioned client fixtures. Run the [HTTP registration test](../tests/server.test.ts) on the Node host. Preserve the wire version and add migration notes before changing contract semantics.
-- Add signed native desktop packaging only after a reviewed Cargo lock and platform tests. Evaluate Android and iOS wrappers after PWA acceptance. No native support badges until verified.
-- Review naming, logo and provider brand usage, dependency notices and [licence options](LICENSE-OPTIONS.md) with the owner. Obtain separate approval to select a licence and publish.
+- Test the Windows ARM64 installer on the owner's laptop when requested. Check a signed installer and payload on both Windows architectures, including the default browser, real clipboard, multiple displays, interruption and rollback.
+- Repeat the newest Android document and theme cases on an emulator or phone. On a Galaxy and a Pixel, include real system pickers, keyboard resizing, rotation, large text, TalkBack, offline process death, queued transfers and restart. Review the upload key and store listing separately.
+- Check independent backups on a copy of a realistic vault. Confirm free space, Unicode and case-sensitive path behaviour. Test browser storage pressure, manual recovery after eviction, screen readers and keyboard navigation on target browsers.
+- Recheck package and image advisories. Verify third-party notices, licence obligations, signed checksums, manual update instructions and the owner-approved distribution channel. No software licence or public build has been approved.
 
-## P2 · Optional design work
+## Operator and client coverage
+
+- Repeat the [Docker recovery drill](HOSTING.md#backup-and-restore-drill) on the chosen private server, including available space, filesystem semantics, a stopped-volume restore, network isolation and rollback. Test a power interruption on expendable hardware. Do not reuse an existing service's port or volume.
+- Verify any external OIDC issuer and the exact intended MCP client independently. The SDK and Codex tests cover the scoped local and HTTPS transports with synthetic identities. Other clients require their own consent, audience, revocation, approval and undo checks.
+- Profile the [benchmark](BENCHMARKS.md) on low-memory devices with real rendering and representative disposable files. Measure import and export peaks, full indexing, battery use and long history before setting resource limits.
+- Continue refining keyboard and touch access to graph and canvas. Preserve unrecognised Markdown, malformed imports and unfamiliar frontmatter in recoverable source form.
+
+## Optional design work
 
 **Built-in assistant and semantic retrieval.** Keep disabled by default and independent from MCP, storage and search. A future provider module should advertise whether it runs locally or sends content remotely. A user chooses vault, folders, operation and excerpts. Show the destination, fields, attachments, exact payload, storage implications and possible cost before each external transfer. Never upload a vault or create external embeddings implicitly. Do not infer API credits from an AI subscription. Store credentials in an OS or server secret store. Scope any derived index per vault and provide a way to purge it. Treat results as untrusted suggestions, preview changes and apply through ordinary revision checks, approval and undo.
 

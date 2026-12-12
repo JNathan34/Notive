@@ -60,9 +60,36 @@ Use a maintained Node 26 release with npm. The repository uses [Node's built-in 
 | [vite](https://www.npmjs.com/package/vite/v/8.4.2)                                                       | 8.4.2          | MIT                     | Development |
 | [vitest](https://www.npmjs.com/package/vitest/v/5.1.2)                                                   | 5.1.2          | MIT                     | Development |
 
+## Separate builds
+
+| Component                                                                                            | Direct pins                                                                                                                                                                                                   | What to check                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Cloudflare lock](../cloudflare/package-lock.json)                                                   | cookie 2.0.2, @types/node 26.6.12, Miniflare 5.20261208.1, Wrangler 4.173.1                                                                                                                                   | MIT for the first three. Wrangler declares MIT OR Apache-2.0. Use local workerd 1.20261208.1 and verify both the dynamic and static configurations.        |
+| [Mobile lock](../mobile/package-lock.json)                                                           | Capacitor Android, core, CLI and retained iOS package 9.2.0, @xmldom/xmldom 0.9.12, plist 3.1.1, xcode 4.0.0                                                                                                  | MIT except xcode (Apache-2.0). The [Android build](MOBILE.md) uses JDK 25 and a checksum-pinned Gradle wrapper. Only Android is in scope for verification. |
+| [Desktop CLI lock](../apps/desktop/tools/package-lock.json)                                          | @tauri-apps/cli 2.13.0                                                                                                                                                                                        | Apache-2.0 OR MIT. See [Windows builds](../apps/desktop/BUILD.md) for toolchain packages, the WebView2 loader and NSIS checks.                             |
+| [Rust manifest](../apps/desktop/src-tauri/Cargo.toml) · [lock](../apps/desktop/src-tauri/Cargo.lock) | Tauri 2.13.0, tauri-build 2.8.0, tauri-plugin-dialog 2.9.0, cap-std 4.0.3, serde 1.0.230, sha2 0.11.3, unicode-normalization 0.1.26, keyring-core and windows-native-keyring-store 1.1.0, windows-sys 0.101.0 | Use the target-specific graph. Private Windows review builds include RUST-DEPENDENCIES.csv, third-party licence texts and standard library notices.        |
+
+## Reproduce the dependency review
+
+Use a clean review directory with Node 26 and no private registry credentials. Inspect changes to package scripts and lockfile sources before installation. The following POSIX example writes versioned CycloneDX inventory files outside the source tree. npm audit queries the configured registry. Keep inventories internal and review paths and identifiers before sharing.
+
+```sh
+set -eu
+report=$(mktemp -d)
+for dir in . cloudflare mobile apps/desktop/tools; do
+  name=$(basename "$dir")
+  [ "$dir" != . ] || name=workspace
+  npm --prefix "$dir" ci --ignore-scripts --no-fund --no-audit
+  npm --prefix "$dir" ls --all > "$report/$name-tree.txt"
+  npm --prefix "$dir" audit --audit-level=high
+  npm --prefix "$dir" sbom --sbom-format cyclonedx > "$report/$name-0.1.0.cdx.json"
+done
+```
+
+The root, Cloudflare, mobile and desktop CLI locks contain 254, 139, 96 and 12 integrity-bearing package records respectively. The root registry URLs and integrity strings were compared with upstream records. [Progress](../PROGRESS.md) records the dated checks. Advisory reports can change independently of the lockfile. The Windows Cargo audit found no known vulnerability and flagged an [unmaintained chrono dependency](https://rustsec.org/advisories/RUSTSEC-2026-0543) outside the compiled Windows graph. Repeat the [target-specific checks](../apps/desktop/BUILD.md#checks-and-acceptance) after changing targets or dependencies.
+
 ## Packaging review
 
 - The dependency tree includes [elkjs](https://github.com/kieler/elkjs) through [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid). Review the [EPL 2.0](https://www.eclipse.org/legal/epl-2.0/) notice and source availability requirements for the exact port and upstream layout code in any distributed build. Check the KaTeX fonts, variable font OFL notices, icon attribution and the terms of transitive components. Registry metadata alone is insufficient.
-- Rust and platform dependencies have independent terms. Review [the desktop manifest](../apps/desktop/src-tauri/Cargo.toml), [Tauri](https://github.com/tauri-apps/tauri), the OS webview and all resolved Cargo dependencies on the build host. Direct pins exist but the first reviewed Cargo.lock and transitive licence report remain outstanding.
-- Recreate the npm dependency tree on each target. Run `npm ci --ignore-scripts`, `npm ls --all`, `npm audit` and applicable Cargo checks. Collect a versioned inventory with `npm sbom --sbom-format cyclonedx` and review bundled notices, source offers, the selected base image and licence compatibility before publication. The registry advisory query could not be completed in the staging browser. No clean vulnerability report is claimed.
-- Keep packages private until the [licence decision](LICENSE-OPTIONS.md). Bundle appropriate notices and source access with any approved release. The portable evaluation build includes a separate third-party notice file.
+- The [notice builder](../scripts/notices.ts) collects licence texts for the app. The Windows review package also pins the hashes of its separate notice files. Check Rust, Android, runtime, installer, font and system webview terms on each target. A change in the target or transitive graph requires a fresh inventory.
+- Inspect the selected base images and scan the actual runtime images before distribution. Keep a record of advisories, mitigations and acceptance decisions. The [licence decision](LICENSE-OPTIONS.md) remains with the owner. No release or source licence is granted by these notices.

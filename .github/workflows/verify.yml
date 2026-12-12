@@ -21,6 +21,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm --prefix cloudflare ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
+      - run: npm run check:docs
       - run: npm run typecheck
       - run: npm run openapi -- --check
       - run: npm test
@@ -87,6 +88,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose config --quiet
+      - run: docker compose -f deploy/casaos.yaml config --quiet
       - run: docker build --target runtime --tag folio-vault:local .
       - name: Exercise setup, restart, recovery, schema migration and rollback
         run: bash scripts/verify-container.sh

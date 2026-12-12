@@ -1,6 +1,15 @@
 # Change log
 
-## Unreleased · 0.1.0 development snapshot
+## 0.1.0 · Private review · 12 December 2026
+
+- Rebranded Folio as Notive using the supplied artwork and colours. Existing profile, storage and vault identifiers are retained. Added a [website](https://notive.plexpoint.uk/), [offline app](https://notive.plexpoint.uk/app/), real screenshots, a sample notebook and built-in notices. The website offers local storage only.
+- Fixed first-load offline chunks, WebKit attachment storage, selected-file contrast, long tab lists and keyboard access to the editor. Installed-app tests cover offline edits, independent ZIP restore, update deferral and resuming a queue after compatibility errors.
+- Added private Windows x64 and ARM64 installers, an Android review APK, an unsigned Android bundle and two optional portable packages. See [platform evidence](docs/RELEASE.md) before installing. No public installers, automatic updater or store release.
+- Added account-bound native pairing, protected session storage, stale session rejection, safer folder and deletion checks, migration revalidation and resumed encrypted transfers. A separate Cloudflare broker was exercised locally with simulated providers. Hosted provider sign-in stays off.
+- Added container restart, independent restore, failed migration and HTTPS checks. Verified scoped MCP reads, approval and undo with the SDK and Codex CLI. Added a separate owner browser check for stale approvals.
+- Updated operator instructions, provider restrictions, OpenAPI, private packaging and checksums. Workflows are manual. See [compatibility and recovery](docs/RELEASE.md#compatibility-and-recovery) before changing versions.
+
+## Earlier private development snapshots
 
 ### R5
 

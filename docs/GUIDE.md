@@ -1,4 +1,14 @@
-# Using Folio
+# Using Notive
+
+[Open the app](https://notive.plexpoint.uk/app/) · [Download a sample vault](https://notive.plexpoint.uk/welcome/media/Field-atlas.zip) · [Help](https://notive.plexpoint.uk/welcome/help/)
+
+## Install and open offline
+
+Open Notive online at least once in a regular browser profile. Wait for **Ready offline** before disconnecting. Use the install icon or **Install** command in a browser that offers it. In Chrome on Android the command can appear under **Add to Home screen**. If the browser only offers a shortcut, check that it can open offline before depending on it. The current shared site works without a login. Google Drive, OneDrive and Dropbox sign-in there is still disabled.
+
+For a separate installed application see [Windows x64 and ARM64](../apps/desktop/README.md) or [Android](MOBILE.md). The browser, Windows app and Android app have separate local storage. Use **Export vault** and import a copy to move your notes. Both copies will be independent. For regular multi-device editing, open the same vault on a [private server](HOSTING.md) from each device.
+
+![Choose how to start a vault in Notive](screenshots/onboarding.jpg)
 
 ## Pick the right start
 
@@ -6,7 +16,7 @@
 
 **Use a folder on this device**, when available, makes the chosen folder the primary location. New notes go there and changes to existing files require review. Pick a dedicated test folder. A browser can ask for renewed permission after restart. Never choose your home directory or the root of a drive. If you want the original to remain untouched, choose **Import an existing vault**.
 
-**Import an existing vault** reads a ZIP archive or local folder into a fresh vault. A folder synced from another application can be used as a source. Review names, counts, skipped entries and compatibility warnings before accepting. A browser file-input directory can omit empty subfolders. Use a ZIP with explicit directory entries when those matter. Keep the original. A verified Folio export can also be imported to recover a separate copy.
+**Import an existing vault** reads a ZIP archive or local folder into a fresh vault. A folder synced from another application can be used as a source. Review names, counts, skipped entries and compatibility warnings before accepting. A browser file-input directory can omit empty subfolders. Use a ZIP with explicit directory entries when those matter. Keep the original. A verified Notive or earlier Folio export can also be imported to recover a separate copy.
 
 For connected vaults see [cloud setup](CLOUD.md) and [self-hosting](HOSTING.md). Switch vaults using the vault name. Each has separate notes, graph options, saved searches and sync records. A server session can authenticate access to more than one of your vaults. AI access must be granted per vault.
 
@@ -18,14 +28,14 @@ Add up to 32 files at once, each up to 96 MiB and at most 256 MiB combined. **Ca
 
 Open an attachment from the file tree. Compatible images, audio and video use local browser decoders. The text viewer shows the first 100,000 bytes. PDFs up to 32 MiB use an on-device, one-page viewer. Use the arrows to change pages, zoom to enlarge type and **Fit** to return to the column width. **Page text** shows extracted text for the current page when available. Scans without a text layer need separate OCR. The viewer omits forms, annotations and external resources. Complex fonts or encoded images can be missing. A password-protected, unsupported, damaged or larger document still has a **Download attachment** button. Open only trusted files in another application.
 
-| Action                      | On Windows and Linux | On macOS        |
-| --------------------------- | -------------------- | --------------- |
-| Search and commands         | Ctrl K               | Command K       |
-| New note                    | Ctrl Shift N         | Command Shift N |
-| Search the vault            | Ctrl Shift F         | Command Shift F |
-| Flush local edits           | Ctrl S               | Command S       |
-| Toggle reading and editing  | Ctrl Enter           | Command Enter   |
-| Leave distraction-free view | Escape               | Escape          |
+| Action                      | Keyboard shortcut |
+| --------------------------- | ----------------- |
+| Search and commands         | Ctrl K            |
+| New note                    | Ctrl Shift N      |
+| Search the vault            | Ctrl Shift F      |
+| Flush local edits           | Ctrl S            |
+| Toggle reading and editing  | Ctrl Enter        |
+| Leave distraction-free view | Escape            |
 
 Browser or OS shortcuts can take precedence. The visible controls work independently. Wait for the local save indicator before closing the window. A local save and a successful upload are separate events.
 
@@ -75,6 +85,16 @@ With keyboard focus on the map, use the arrow keys to cycle through nodes, Home 
 Use quick capture for the Inbox. **Tasks** gathers Markdown checkboxes and can filter by folder, completion, due date and text. Open a task's original note to change its label. Dates use `YYYY-MM-DD` and priorities use `high`, `medium` or `low`. An open task can specify `@repeat(daily)`, `@repeat(weekly)` or `@repeat(monthly)` with a due date. Completing it creates the next occurrence in the original note. Monthly recurrence clamps to the last valid day. This is text you control and can edit.
 
 Calendar and planning notes use `Daily Notes/YYYY-MM-DD.md`, `Weekly Notes/YYYY-Www.md` with an ISO week year, and `Monthly Notes/YYYY-MM.md`. In Settings preview a starter template or save a copy to `Templates`. Edit it like a note. Choose a custom template for each planning period. Variables such as `{{title}}`, `{{date}}`, `{{time}}`, `{{vault}}` and `{{folder}}` insert plain text. Variables are never executable.
+
+## Before you leave the network
+
+Check the save indicator and **Sync activity**. A local save protects your edit on this device. Only a completed sync confirms the remote copy. Download any online-only attachments you need, open a few samples while offline, then export a ZIP somewhere outside the browser or app. The first launch and the help pages can require a connection. Installed native builds carry their own app files.
+
+On Android, use **More** for additional actions. Keep Notive in the foreground for large transfers. When you return, wait for reconnection and check pending operations. If a sign-in expires, reconnect the original account and vault. If a folder has disappeared, pause sync and check the provider, mount or permissions. Avoid creating an empty replacement or discarding the local copy.
+
+## Updates
+
+The web app stages an update while you work. Save your changes, export important local files and close **all** Notive windows and tabs for that address. Reopen online, wait for **Ready offline**, then reopen offline as a check. An older client can be asked to update before syncing. Keep its pending data until the new version opens the same vault. Do not clear storage to force the update. Install native updates from the same trusted channel and follow the platform guide before changing editions or signing keys.
 
 ## Portability and recovery
 

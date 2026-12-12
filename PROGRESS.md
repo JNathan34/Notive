@@ -1,4 +1,18 @@
-# Project status
+# Notive project status
+
+## 12 December 2026 · private release review
+
+**[Public website](https://notive.plexpoint.uk/) · [Open the local-first app](https://notive.plexpoint.uk/app/) · [Review builds](docs/RELEASE.md) · [Checksums](docs/review-0.1.0.sha256) · [Evidence by platform](docs/VALIDATION.md) · [Remaining work](docs/ROADMAP.md)**
+
+- The public Cloudflare service uses static files on the existing domain. [Deployment record](docs/CLOUDFLARE.md) for `b14c98e` covers the 66 verified HTTPS assets and routes, Chrome installation, two offline restarts, Unicode persistence and ZIP bytes. No hosted provider sign-in, server secrets, binary downloads, new subscription or connection to a private server.
+- Both [Windows installers](apps/desktop/README.md), [Android packages](docs/MOBILE.md), [portable builds](docs/PORTABLE.md) and their checksums were prepared privately. The x64 app was installed and exercised. Windows ARM64 execution is deferred at the owner's request. The Android review APK is newer than the earlier emulator pass. The owner selected Android and Windows, with local checks only after the two Actions runs below.
+- Workerd refused the OneDrive signed download in its default redirect mode. After enabling the documented redirect error handling, [Drive and OneDrive fixtures](cloudflare/check-trees.mjs) exercised permitted transfers and rejected a second redirect. The synthetic Dropbox tests, isolated access gate and static and dynamic browser configurations also passed locally. Real Dropbox, Google and both Microsoft account classes remain blocked on registrations, isolated users and an approved credentialed test service.
+- Added a separate [owner approval check](scripts/check-mcp-review.mjs), [portable packaging check](scripts/check-portable.ts) and [local documentation check](scripts/check-docs.mjs). The approval browser refused a stale comparison after a second client edited the file, treated HTML and bidirectional control text as content, then verified a fresh proposal, audit and undo.
+- [The changelog](CHANGELOG.md), updated [architecture](docs/ARCHITECTURE.md) and [API](docs/API.md) document storage continuity, paired device permissions, schema changes, backup and rollback. All GitHub workflows are manual. Packaging, store signing, a production support address and a permanent licence still need owner decisions.
+
+## Earlier results in chronological groups
+
+Each entry reports the state at that checkpoint. The newest results above and [release checklist](docs/RELEASE.md) supersede earlier limitations where there is later evidence.
 
 ## 12 December 2026 · platform checks and Cloudflare
 
@@ -35,7 +49,7 @@ The first native Playwright run passed 19 cases, skipped one Chromium-only case 
 
 The HTTP portion of the new container drill also passed with a disposable Windows Node server. Prior browser-only evidence below is historical.
 
-## 12 December 2026 · private development snapshot R5
+## Original handover · private development snapshot R5
 
 **Folio has not met the full MVP or production acceptance criteria.** The local-first application is functional in Chromium. Provider, Node, native, real-device and deployment verification gates remain open. No paid services, public infrastructure, licence selection, production credentials, package publication or repository publication.
 
@@ -74,7 +88,7 @@ The HTTP portion of the new container drill also passed with a disposable Window
 
 Each vault has one primary location. Server state, credentials and independent backups stay out of Markdown. The hosted broker handles plaintext during sync, including temporary encrypted staging for large files. Recovery snapshots and approval limit damage on providers with preflight-only updates. They cannot eliminate races with independent external editors. ZIP imports are bounded at 512 MiB total and 96 MiB per file. Built-in server snapshot limits and recovery steps are in [hosting](docs/HOSTING.md).
 
-The development environment could not start a shell while mounting the read-only `.git` path. Direct workspace patches also failed. The original workspace remains unchanged. Source and milestones were created in a private in-memory Git filesystem. The R5 package carries the compiled local app, Git history and a source ZIP. The R4 rehearsal restored 239 files across 11 commits into an empty repository and verified every ZIP member using an independent reader. R5 includes 241 files after adding the comparison component and screenshot. The [package instructions](README.md#open-the-source-package) explain how to restore the history or just the files. No existing user vault was used. The package lock was assembled from the registry with integrity metadata and compatible ranges. Run a clean installation on the target operating system before relying on it.
+The development environment could not start a shell while mounting the read-only `.git` path. Direct workspace patches also failed. The original workspace remains unchanged. Source and milestones were created in a private in-memory Git filesystem. The R5 package carries the compiled local app, Git history and a source ZIP. The R4 rehearsal restored 239 files across 11 commits into an empty repository and verified every ZIP member using an independent reader. R5 includes 241 files after adding the comparison component and screenshot. The [package instructions](README.md#build-from-source) explain how to restore the history or just the files. No existing user vault was used. The package lock was assembled from the registry with integrity metadata and compatible ranges. Run a clean installation on the target operating system before relying on it.
 
 ### Required external checks and credentials
 

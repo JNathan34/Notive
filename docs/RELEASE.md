@@ -1,4 +1,55 @@
-# Release readiness
+# Notive 0.1.0 release review
+
+**Decision · keep private native builds and local storage on the public site.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). The shared edition runs on Cloudflare with static assets. No hosted provider, public installer, store listing, published container, licence selection or personal-server deployment is included.
+
+## Private delivery
+
+| Package                                         | Use                                                  | Evidence and limitations                                                                                                                                                                                              |
+| ----------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser and PWA                                 | [Install](GUIDE.md#install-and-open-offline)         | Chrome 159 installed the live app. Two offline restarts, a Unicode edit and ZIP bytes passed. Chrome and Chromium also passed the local update and reconnect exercise. Edge headless standalone launch is unverified. |
+| `Notive_0.1.0_x64-setup.exe`                    | [Windows](../apps/desktop/README.md)                 | Unsigned NSIS. Windows 11 x64, WebView2, restart, folder and credential checks passed. Default-browser dispatch, real desktop clipboard and physical display changes remain open.                                     |
+| `Notive_0.1.0_arm64-setup.exe`                  | [Windows on Arm](../apps/desktop/BUILD.md)           | Unsigned NSIS. Cross-built application and matching WebView loader inspected. Owner deferred execution.                                                                                                               |
+| `Notive-0.1.0-review.apk`                       | [Android](MOBILE.md)                                 | Test key and separate application ID. Earlier API 36 emulator pass, subsequent local build. Check exact evidence below. No Samsung or Pixel hardware run.                                                             |
+| `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)       | Unsigned release bundle. The review APK is the installable file.                                                                                                                                                      |
+| `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                              | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                                      |
+| Private Docker source                           | [Run a server](HOSTING.md)                           | Linux AMD64 and ARM64. Build locally. Protect the four volumes and the keys.                                                                                                                                          |
+| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration) | Dropbox App Folder, limited Google Drive and OneDrive app storage have simulated checks. Personal and organisational Microsoft accounts need independent real checks.                                                 |
+| MCP                                             | [Client setup](MCP.md)                               | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                          |
+
+Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact seven private packages. Rebuilds can differ, particularly for native installers. From the review folder with the three platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
+
+## Compatibility and recovery
+
+1. Before changing versions, let active saves finish, pause synchronisation and export each vault to a separate device. Preserve any device with unsent edits. Restore a copy and compare notes, frontmatter, attachments and canvas files.
+2. The name changed from Folio to Notive. Browser storage keys, native IDs, PWA ID, project and database identifiers stay stable. The web origin, browser profile and Android review package define separate stores. Use an export to move between stores.
+3. Portable format 1 keeps ordinary files. IndexedDB schema 4 accepts earlier Blob records and records new binary data as ArrayBuffers with MIME metadata. Use a separate profile for older versions and restore the pre-upgrade export. Avoid downgrading the only copy of a database.
+4. The [private API 1.3.0](API.md) stays under `/api/v1`. Update server and clients together. Older clients may receive HTTP 428 while a binding is missing. Protect queued work, close all app windows after saving and reopen to accept a waiting worker. Review sync activity before resuming.
+5. The server uses SQLite schema 6. Keep the previous image and a matching [cold backup of all four volumes](HOSTING.md#backup-and-restore-drill) before the first new start. Roll back into empty volumes with the matching older state. Never lower the version field on real data.
+6. Update Windows manually with the same architecture. On Android, preserve the package ID and signing identity between updates. Export before switching from review to a release build. Automatic update signing is not configured.
+
+## Server drill
+
+On a fresh disposable Linux VM with Docker, Compose, sudo and curl, leave `DOCKER_HOST` unset and use the local default socket. Keep real credentials and existing Docker projects off the test VM. The scripts use dedicated projects, temporary keys and volumes and remove their own fixtures. Ports 4180, 12443 and 12880 must be free on loopback.
+
+```sh
+export COMPOSE_DISABLE_ENV_FILE=1
+export NOTIVE_DISPOSABLE_DOCKER_TEST=yes
+docker compose config --quiet
+docker compose -f deploy/casaos.yaml config --quiet
+docker build --target runtime --tag folio-vault:local .
+bash scripts/verify-container.sh
+bash scripts/verify-hosted.sh
+```
+
+The first drill checks startup, non-root privileges, byte fidelity, restart, cold recovery, a reconstructed v4 database, refusal of an unknown schema and rollback. The second creates a separate local TLS stack, validates the redirect and certificate across recreation, checks the origin policy and confirms a dummy callback value is absent from logs. It uses a local CA without installing trust on the host.
+
+## Release process
+
+All workflows require a manual dispatch. The owner selected local checks only. Keep the [application and container](../.github/workflows/verify.yml), [Windows](../.github/workflows/desktop.yml) and [Android](../.github/workflows/mobile.yml) workflows idle. Their job definitions build private artifacts and do not publish a release. The latest historical [Verify](https://github.com/JNathan34/folio/actions/runs/49007780403) and [Android](https://github.com/JNathan34/folio/actions/runs/49007802946) runs cover `69757d5`. Later checks are recorded separately.
+
+For an approved candidate, update the version in the root, independent package locks, Rust crate and lock, Tauri settings, Android version name and monotonically increasing version code. Run `npm run check:docs` and the [local checks](../CONTRIBUTING.md#before-review). Use a clean commit, write [release notes](../CHANGELOG.md) and capture the commit, lockfiles, tool versions, target, signatures, tests, known issues and rollback path. Rehearse [Windows signing](../apps/desktop/BUILD.md) and [Android signing](MOBILE.md) in a protected environment. Review dependency notices, archive hashes and metadata after signing. Keep the reviewed source and release checksums separately from signing keys.
+
+An owner decision is required for the licence, terms, privacy notice, monitored support channel, signing identities and publication. Enable only the exact provider and account combinations that pass the [live procedure](CLOUD.md#required-live-checks). Leave the [free static configuration](CLOUDFLARE.md) in place until the separate broker has passed its own quota, restore and access checks.
 
 ## Baseline · 12 December 2026
 
@@ -30,7 +81,7 @@ Check an item only after recording the environment and observed result. A fixtur
 - [ ] Run live OneDrive personal and managed account tests independently.
 - [x] Exercise real Docker setup, restart, upgrade, failed upgrade and independent restore on each architecture.
 - [x] Prepare hosted and ZimaOS operator recipes with HTTPS, storage, secret, monitoring, rollback and backup instructions.
-- [ ] Verify private review artifacts, checksums, upstream pins, CI, release notes, contributor guidance and support links.
-- [ ] Record external blockers, approvals and actual deployment state. Keep public distribution, paid resources and licence decisions with the owner.
+- [x] Prepare private review artifacts, checksums, pinned workflows, release notes, contributor guidance and support links.
+- [x] Record external blockers, approvals and actual deployment state. Keep public distribution, paid resources and licence decisions with the owner.
 
 See [progress](../PROGRESS.md) and the [failure matrix](VALIDATION.md) for evidence.

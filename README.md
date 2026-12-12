@@ -1,95 +1,119 @@
-# Folio
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/mark-dark.png">
+    <img src="apps/web/public/mark-light.png" width="80" alt="">
+  </picture>
+</p>
+<h1 align="center">Notive</h1>
+<p align="center"><strong>Write offline. Link your notes. Keep your Markdown.</strong></p>
+<p align="center">
+  <a href="https://notive.plexpoint.uk/app/">Open Notive</a> ·
+  <a href="https://notive.plexpoint.uk/">Website</a> ·
+  <a href="docs/GUIDE.md">User guide</a> ·
+  <a href="docs/HOSTING.md">Self-host</a> ·
+  <a href="docs/RELEASE.md">Release status</a>
+</p>
+<p align="center">
+  <a href="https://github.com/JNathan34/folio/actions/workflows/verify.yml"><img src="https://github.com/JNathan34/folio/actions/workflows/verify.yml/badge.svg?branch=main" alt="Latest Verify workflow run"></a>
+  <a href="https://github.com/JNathan34/folio/actions/workflows/mobile.yml"><img src="https://github.com/JNathan34/folio/actions/workflows/mobile.yml/badge.svg?branch=main" alt="Latest Android workflow run"></a>
+</p>
 
-Folio is a local-first Markdown workspace. Write a note, type `[[a related idea]]`, open its backlinks, and follow your connections on a graph. Keep your vault on one device, in a folder you choose, or on a private server. Notes, attachments and canvases can leave the application as ordinary files.
+Notive keeps notes, attachments and canvases together in a vault. Type `[[Water quality]]` in a field journal, follow the link to your measurements and see every other note that refers to them. Work without an account, then export ordinary files when you want to take them elsewhere.
 
-**Private development build · 0.1.0 · R5.** Folio is a working name. The local editor and shared logic have been exercised in Chromium. The cloud adapters still need independent account tests. Native builds, the Node service and Docker have not passed their release checks. Start with a disposable copy. See [progress](PROGRESS.md) before choosing a storage mode.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/night.jpg">
+  <img src="docs/screenshots/reading.jpg" alt="A wetland survey in Notive, with a field checklist, folder tree, outline and six backlinks">
+</picture>
 
-![The working Folio reader, file tree and note details](docs/screenshots/reading.jpg)
+_The Field atlas sample in the running app. [Download the notebook](https://notive.plexpoint.uk/welcome/media/Field-atlas.zip) to explore 48 linked notes, an attachment and a canvas._
 
-## Try the local build
+## Try it in a minute
 
-If you received the one-file evaluation build, save the full code block as `folio.mjs` and run `node folio.mjs` with Node 26. Visit http://127.0.0.1:4173. The embedded ZIP is checked in memory. The local launcher has no cloud credentials, backend, MCP host or installation step. [Portable instructions](docs/PORTABLE.md) cover verification and the alternative ZIP launch.
+1. [Open the web app](https://notive.plexpoint.uk/app/). Choose **Create a local vault** for a blank start or **Import an existing vault → Choose ZIP** for the sample.
+2. Open **Wetland survey**, follow **October log** and use the backlinks to return. Switch between **Source**, **Edit** and **Read**. Press Ctrl+K to find a note or a command.
+3. Wait for **Ready offline**. In a supported browser use the install command and reopen the app offline.
+4. Choose **Export vault** to save a ZIP outside the app. Keep an independent copy. Clearing browser or app data can erase a local vault.
 
-## Open the source package
+The shared [Cloudflare site](docs/CLOUDFLARE.md) currently saves locally. Each device and browser profile has its own copy. Hosted provider sign-in is off. For a private synced vault use the [Docker server](#run-your-own-server).
 
-The combined R5 evaluation file, `folio.mjs`, can also create the complete repository offline. It requires Node 26. Use a fresh folder. The first command checks the archives in memory. The second writes a new `Folio-R5` folder and refuses to replace an existing one.
+## Inside a vault
+
+| [Explore links](docs/screenshots/graph.jpg)                                | [Plan a project](docs/screenshots/canvas.jpg)                                 |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ![Dark graph of the sample notebook](docs/screenshots/graph.jpg)           | ![Fieldwork cards arranged on a canvas](docs/screenshots/canvas.jpg)          |
+| Open neighbours, follow links and spot disconnected notes.                 | Arrange Markdown files and text cards on a portable JSON Canvas.              |
+| [Write and revise](docs/screenshots/writing.jpg)                           | [See what is due](docs/screenshots/tasks.jpg)                                 |
+| ![Editing a field note with live formatting](docs/screenshots/writing.jpg) | ![Tasks collected from linked Markdown files](docs/screenshots/tasks.jpg)     |
+| Edit Markdown, add files and revisit an earlier version.                   | Gather checkboxes across the vault, use templates and plan from the calendar. |
+
+<details>
+<summary><strong>See the installed Windows app and Android emulator</strong></summary>
+
+![Windows split view with Markdown and a reader](docs/screenshots/Notive-Windows-Split.png)
+
+_The Windows x64 application in WebView2. [See the reader and note details](docs/screenshots/Notive-Windows.png)._
+
+<p align="center">
+  <img width="23%" alt="Island journal on Android" src="docs/screenshots/android/01-journal.jpg">
+  <img width="23%" alt="Android graph view" src="docs/screenshots/android/02-graph.jpg">
+  <img width="23%" alt="Android search results" src="docs/screenshots/android/03-search.jpg">
+  <img width="23%" alt="Android task list" src="docs/screenshots/android/04-tasks.jpg">
+</p>
+
+_Android 16 emulator captures from [69757d5](https://github.com/JNathan34/folio/actions/runs/49007802946). All screenshots show synthetic notes in the real applications._
+
+</details>
+
+## Availability
+
+**0.1.0 review · 12 December 2026.** The website is public. Native review packages and source stay private. There is no public binary release or store listing.
+
+| Edition               | Get started                                                                                         | Evidence                                                                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | Live HTTPS. Chrome installed and reopened offline twice, retained edits and exported intact notes.                                                                  |
+| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and exercised on Windows 11. Unsigned.                                                                                                                    |
+| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built and checked inside the installer. Runtime testing deferred. Unsigned.                                                                                   |
+| Android               | [Install the review APK](docs/MOBILE.md)                                                            | Earlier API 36 emulator pass. Later package built locally. New document and theme checks and physical Galaxy and Pixel runs remain open.                            |
+| Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Linux AMD64 and ARM64 setup, restart, migration, restore, rollback and HTTPS checks at [69757d5](https://github.com/JNathan34/folio/actions/runs/49007780403). |
+| Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                                                     |
+
+The badges link to the latest completed workflow runs. Subsequent checks use local tools. Check the [evidence log](PROGRESS.md) for exact revisions and remaining tests. Before installing a private build, verify the supplied checksum, export existing vaults and read its platform guide.
+
+## Run your own server
+
+Use a fresh checkout on a Docker host with Compose and an unused loopback port 4180. Check for an existing `folio` project or data volumes before starting. For an existing deployment use the [backup and upgrade instructions](docs/HOSTING.md#backup-and-restore-drill).
 
 ```sh
-node folio.mjs --verify
-node folio.mjs --source
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose exec vault cat /data/config/setup.key
 ```
 
-Open `Folio-R5/folio-source.zip` with an ordinary ZIP reader. To keep the Git history, use these commands instead.
+Read the setup key in a private terminal. Open <http://localhost:4180> on that machine, select **Self-hosted server** and create the first administrator. Protect the key like a password. Configure [private HTTPS](docs/HOSTING.md#private-network-and-https) before using another device.
+
+### Storage and access
+
+- **One primary location per vault.** Local, device folder and private server modes keep separate working copies. Review conflicts before overwriting. Copy into a new destination, compare the files and activate it explicitly. Keep the original for recovery.
+- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. Local tests simulate the providers. Real consent, transfer and recovery still require [provider-specific checks](docs/CLOUD.md). A configured broker can read transferred content. Exported ZIPs and provider files are readable.
+- **Optional MCP.** [Connect a client](docs/MCP.md) over STDIO or an independently secured HTTPS resource. Grant access by vault and folder. Review a proposed edit, check the audit record and undo an eligible change. The editor needs no model account.
+
+## Build from source
+
+Use Node 26 and the locked dependencies. The repository retains its original `folio` name and compatible storage identifiers.
 
 ```sh
-git clone --branch main Folio-R5/folio.bundle folio
-cd folio
-git fsck --full
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm run preview
 ```
 
-**Use R5 for further testing.** Export a separate backup before switching builds. R4 fixed a sync race between windows. R5 saves selected conflict sections as drafts and adds an owner-only file comparison before applying AI proposals. Update the web interface and server together. The new approval API refuses an older client that sends no review digest. See the [verification notes](docs/VALIDATION.md#r5-review-and-sync-workflows).
+[Open the local app](http://127.0.0.1:4173/) or the [local website](http://127.0.0.1:4173/welcome/). For hot reload use `npm run dev`. For the full local API use `npm start` after building. See [contributing](CONTRIBUTING.md) for tests and the independent Windows, Android and Cloudflare toolchains.
 
-## Try the web app
+| For users                                                                                                     | For operators                     | For contributors                                                    |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| [Guide and recovery](docs/GUIDE.md)                                                                           | [Private Docker](docs/HOSTING.md) | [Architecture](docs/ARCHITECTURE.md)                                |
+| [Install and update](https://notive.plexpoint.uk/welcome/download/)                                           | [Cloudflare](docs/CLOUDFLARE.md)  | [API](docs/API.md) · [Dependencies](docs/DEPENDENCIES.md)           |
+| [Support](https://notive.plexpoint.uk/welcome/support/)                                                       | [Dedicated HTTPS](docs/HOSTED.md) | [Validation](docs/VALIDATION.md) · [Brand assets](docs/BRANDING.md) |
+| [Privacy](https://notive.plexpoint.uk/welcome/privacy/) · [Terms](https://notive.plexpoint.uk/welcome/terms/) | [Security reporting](SECURITY.md) | [Changes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md)                |
 
-With Node 26 and npm installed, run the following commands from the extracted or cloned repository root.
-
-```sh
-npm ci --ignore-scripts
-npm run dev
-```
-
-Open http://127.0.0.1:5173 and choose **Create a local vault**. Give it a name and keep the starter note if you want a short tour. No account, subscription or model key is needed. Create a note, add a link with double brackets, switch to **Read**, follow the link and open **Graph**. Use **Export vault** to save a verified ZIP before changing browser profiles, clearing site data or moving to another address.
-
-For the installable build, run `npm run build` followed by `npm run preview` and open http://127.0.0.1:4173. The preview launcher serves static files on loopback. Use the browser's install command where available. Allow the first load to finish online before checking offline launch. The development server does not register the production service worker. **The two addresses have separate local storage.** Use ZIP export and import to move between them.
-
-A separately packaged [portable build](docs/PORTABLE.md) can be evaluated with Node without installing dependencies. For the full application and API use [self-hosting](docs/HOSTING.md).
-
-## Choose one primary location
-
-| Mode          | Primary files                                                                          | Offline edits             | Access beyond this device                                                                 |
-| ------------- | -------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
-| Local vault   | IndexedDB in a browser profile. ZIP export contains actual UTF-8 files.                | Yes                       | Export and import a copy.                                                                 |
-| Device folder | User-selected directory in supported browsers. Working data also resides in IndexedDB. | Yes                       | Open the ordinary files in another editor with care. Review replacements before applying. |
-| Self-hosted   | Ordinary files on the server. SQLite holds operational state.                          | Queued until reconnection | Sign in at a private HTTPS origin. Docker and real server tests pending.                  |
-| Cloud         | App-specific provider folder and a device working copy.                                | Queued until reconnection | Requires a configured broker. Dropbox, Drive and OneDrive await live verification.        |
-
-There is no public service to sign up for. The server can process file contents during sync. Plain Markdown and ZIPs are readable by the storage operator. Browser data can be evicted. Keep independent backups. [Security and privacy](SECURITY.md)
-
-## What is in the source
-
-- Source, live editing and reading views, formatting commands, internal links, safe link repair, task checkboxes, frontmatter, outline, related notes and backlinks.
-- Tabs, split editing, favourites, virtualised folders, history, trash, attachment import, templates, calendar and daily, weekly and monthly planning.
-- Offline search with field filters and saved queries, a zoomable graph and a portable JSON Canvas editor.
-- Verified archive import and export, scoped device folders, persistent operations, conflict review, server snapshots, recovery and copy-first migration.
-- A local STDIO MCP server and an optional remote resource with per-vault permissions, owner approvals and undo. No hidden model calls.
-
-![First-time setup](docs/screenshots/onboarding.jpg)
-![Vault graph with the synthetic field notebook](docs/screenshots/graph.jpg)
-![A JSON Canvas opened in the running application](docs/screenshots/canvas.jpg)
-<img src="docs/screenshots/mobile.jpg" width="320" alt="Folio at a phone viewport" />
-
-The screenshots use synthetic notes in the actual Chromium UI. They do not depict live provider accounts or installed native apps.
-
-## Platform status
-
-| Target                                                             | Evidence and remaining checks                                                                                                                                           |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chromium web on Linux x64                                          | Application and workers exercised in an isolated browser. Installed service worker, the production Vite bundle and clean-profile memory checks are pending.             |
-| Firefox, Safari and Chromebook                                     | Web targets. No verified release on these platforms. Use ZIP import if a folder picker is unavailable.                                                                  |
-| Android, iOS and iPadOS                                            | Responsive web UI with phone and tablet layouts. Physical keyboard, touch, storage persistence and PWA lifecycle checks pending. No mobile wrapper distributed.         |
-| Windows x64 and ARM64, macOS Intel and Apple Silicon, Linux        | [Tauri source](apps/desktop/README.md) targets local editing with the shared frontend. Build, signing and functional verification pending for each OS and architecture. |
-| Linux server AMD64 and ARM64, Windows Docker, NAS and Raspberry Pi | Container recipe and deployment examples provided. Test images, volumes, recovery and resource use on the intended target before use.                                   |
-
-## Documentation
-
-| Purpose                                  | Start here                                                                                                                  |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Write, import, search and recover        | [User guide](docs/GUIDE.md)                                                                                                 |
-| Deploy a private server or recover it    | [Hosting and backups](docs/HOSTING.md)                                                                                      |
-| Register and verify storage integrations | [Cloud setup](docs/CLOUD.md)                                                                                                |
-| Connect a compatible assistant           | [MCP setup and tools](docs/MCP.md)                                                                                          |
-| Understand the code                      | [Architecture](docs/ARCHITECTURE.md), [API](docs/API.md), [dependencies](docs/DEPENDENCIES.md)                              |
-| Review release readiness                 | [Progress](PROGRESS.md), [failure matrix](docs/VALIDATION.md), [benchmarks](docs/BENCHMARKS.md), [roadmap](docs/ROADMAP.md) |
-| Contribute privately                     | [Contribution guide](CONTRIBUTING.md), [engineering rules](AGENTS.md), [change log](CHANGELOG.md)                           |
-
-Source is organized into npm workspaces under `apps` and `packages`. Tests use Vitest and Playwright. See the [verification workflow](.github/workflows/verify.yml) for the intended CI gates. No repository publication or permanent software licence has been approved. See [licence options](docs/LICENSE-OPTIONS.md).
+Privacy and terms await owner review. No permanent [software licence](docs/LICENSE-OPTIONS.md) has been selected.

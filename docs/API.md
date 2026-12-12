@@ -1,14 +1,27 @@
 # Private HTTP API
 
+## Device sessions in API 1.3.0
+
+The server contract is versioned separately from the 0.1.0 application. The [complete schema](openapi.json) covers Node. The [Cloudflare broker](CLOUDFLARE.md) implements the hosted account, device and provider subset. A static or portable edition has no API.
+
+| HTTPS operation under `/api/v1/auth/device` | Caller and result                                                                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST `/start`                               | The native app requests one storage provider. It keeps the polling proof in memory, displays an eight-digit code and sends only the ticket in the browser link fragment. |
+| POST `/details`                             | The same-origin system browser resolves the unexpired ticket and displays the target and account for owner review.                                                       |
+| POST `/approve`                             | An authenticated browser approves the intended account with the matching code. Four wrong codes invalidate the request.                                                  |
+| POST `/poll`                                | The originating app proves possession, cancels or receives a single-use result. An approved session is bound to the exact app origin and lasts 12 hours.                 |
+
+A pending request expires after ten minutes. Node keeps pending tickets in memory. The Workers backend persists pending state with expiry. Native API calls omit cookies and use an origin-bound bearer session over HTTPS. The Windows and Android wrappers use OS-protected storage. A browser cannot replace its owner cookie with that bearer value. Grant administration, user changes and approval remain browser-only. The app receives no provider refresh token. See [device routes](../apps/server/device.ts) and [pairing exercise](../scripts/check-pairing.mjs).
+
 ## Account binding in API 1.2.0
 
 Cloud vault discovery, creation, disconnect and all nested file, transfer and history routes now require `X-Folio-Account`. Use the lowercase hexadecimal SHA-256 digest of the UTF-8 string `<provider>:<account>` from the broker. Include the broker's `link` in `X-Folio-Link` when available. These are additional consistency checks. Session authentication and ownership remain mandatory. A missing account assertion returns 428, a different account returns 403. Keep pending local data and reopen the current app before retrying with the original account. The server rejects interrupted authorization redirects from older builds. Start sign-in again.
 
-This is the private interface used by the Folio web app. Source of truth for inputs is the Zod schemas in [server modules](../apps/server). Breaking wire changes require a new versioned prefix, migration notes, client tests and an explicit compatibility period. Paths below are relative to `/api/v1`. Use HTTPS off loopback. Never place credentials in query parameters.
+This is the private interface used by the Notive web app. Source of truth for inputs is the Zod schemas in [server modules](../apps/server). Breaking wire changes require a new versioned prefix, migration notes, client tests and an explicit compatibility period. Paths below are relative to `/api/v1`. Use HTTPS off loopback. Never place credentials in query parameters.
 
 ## Machine-readable contract
 
-Open [openapi.json](openapi.json) for the 63 versioned operations, including the two optional identity-provider redirects. The 61 operations registered without OIDC still include unlinking an identity after a local password check. Each operator should configure at most the origins required for their clients.
+Open [openapi.json](openapi.json) for the 67 versioned operations, including the two optional identity-provider redirects. The 65 operations registered without OIDC still include unlinking an identity after a local password check. Each operator should configure at most the origins required for their clients.
 
 [The generator](../apps/server/openapi.ts) uses [Zod input conversion](https://zod.dev/json-schema#io) with the [runtime validators](../apps/server/inputs.ts) and emits [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html). Use `npm run openapi -- --write` to regenerate after an intentional change. Use `npm run openapi -- --check` to compare the checked-in document with the current model. The Node integration test captures [Fastify route registrations](https://fastify.dev/docs/latest/Reference/Hooks/#onroute) with and without OIDC and compares the method and path sets.
 

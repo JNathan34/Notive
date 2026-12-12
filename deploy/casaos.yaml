@@ -4,6 +4,8 @@ services:
   folio:
     image: folio-vault:local
     restart: unless-stopped
+    stop_grace_period: 2m
+    pull_policy: never
     user: '1000:1000'
     init: true
     read_only: true
@@ -14,6 +16,9 @@ services:
       - '127.0.0.1:4180:4180'
     environment:
       PUBLIC_ORIGIN: 'http://localhost:4180'
+      HOSTED_CLOUD: 'false'
+      BACKUP_INTERVAL_HOURS: '24'
+      BACKUP_RETENTION: '14'
     volumes:
       - /DATA/AppData/folio/vaults:/data/vaults
       - /DATA/AppData/folio/state:/data/state
@@ -28,7 +33,7 @@ x-casaos:
   architectures: [amd64, arm64]
   main: folio
   title:
-    en_us: Folio
+    en_us: Notive
   description:
     en_us: A portable Markdown vault. Set up a private HTTPS reverse proxy before connecting from another device.
   category: Productivity

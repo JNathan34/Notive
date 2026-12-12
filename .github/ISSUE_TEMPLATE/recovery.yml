@@ -1,0 +1,47 @@
+name: Missing changes or sync conflict
+description: Document a storage or recovery issue with invented examples only.
+title: '[Recovery] '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pause sync on each device. Keep independent copies of all versions in separate locations.
+        Avoid clearing site data, reinstalling, accepting mass changes or reconnecting an empty folder.
+        Use a disposable copy for any reproduction. Report suspected unauthorised access privately to the owner.
+        Leave out file names, personal notes, real URLs, credentials, screenshots of live data and raw logs.
+  - type: input
+    id: environment
+    attributes:
+      label: App version, device, OS and browser
+    validations:
+      required: true
+  - type: dropdown
+    id: location
+    attributes:
+      label: Primary location
+      options:
+        - Local app or browser
+        - Selected folder
+        - Self-hosted server
+        - Provider test account
+        - Migration between locations
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: sequence
+    attributes:
+      label: What happened in what order?
+      description: Use device A and B and invented notes. Include offline periods, conflicts or restarts. Skip any step that risks changing your copy.
+    validations:
+      required: true
+  - type: textarea
+    id: copies
+    attributes:
+      label: Which copies are available?
+      description: Give only the type and approximate age of each version or backup. Attach no data.
+  - type: textarea
+    id: status
+    attributes:
+      label: What did the app show?
+      description: Describe the pending count and redacted warning or recovery options.

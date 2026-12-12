@@ -1,5 +1,19 @@
 # Performance observations
 
+## Windows with Node 26
+
+On 12 December 2026, `npm run benchmark` ran on Windows 11 x64 with Node 26.15.0. Each row is one synthetic in-memory run. Times are milliseconds. Search percentiles use 15 indexed lookups with a distinct needle in each. Heap is the process sample after each run, rounded to MiB. It includes earlier allocations and garbage collection effects.
+
+|  Notes | Build index | Search p50 | Search p95 | Graph layout | 1,000 pointer queries | Sync plan | Heap MiB |
+| -----: | ----------: | ---------: | ---------: | -----------: | --------------------: | --------: | -------: |
+|  1,000 |       142.0 |        0.5 |        4.1 |        356.5 |                   2.3 |      15.2 |       30 |
+| 10,000 |       672.0 |        1.2 |        5.2 |         31.8 |                   9.8 |      78.6 |       98 |
+| 50,000 |     2,519.5 |        1.6 |       19.3 |        194.6 |                  37.5 |     415.2 |      411 |
+
+The Node path excludes IndexedDB, rendering and network transfer. It checks the fixture size, matches and link counts. The 50,000-note run shows the cost of a full rebuild. Test long notes and binary-heavy vaults separately before setting resource budgets. The larger graph uses a different layout strategy.
+
+## Earlier browser run
+
 On 12 December 2026 an isolated Chromium 156 session on Linux x86-64 ran the shared benchmark code against real IndexedDB. The browser reported 12 logical processors. A synthetic fixture creates 31 folders, a distinct heading per note, one of 37 tags, two links, a task and a short paragraph. It contains no large binaries. Each test verifies the note count, expected edge count, search hit and one planned local update. Databases were deleted after measurement.
 
 ## Storage, search, graph and planning
