@@ -934,3 +934,51 @@ p.error,
     padding-inline: 18px;
   }
 }
+
+.updateNotice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--on);
+  padding: max(5px, env(safe-area-inset-top)) 16px 5px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.updateNotice .icon {
+  color: inherit;
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+}
+.updateNotice .icon:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.deviceSettings {
+  padding: 20px;
+  margin-block: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.deviceSettings h3 {
+  margin-top: 0;
+}
+.deviceSettings p {
+  line-height: 1.55;
+}
+.deviceSettings small {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+}
+.deviceSettings p svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--accentInk);
+}
+#root:has(> .updateNotice) :is(.desk, .welcome) {
+  height: calc(var(--viewport, 100dvh) - var(--notice-height, 0px));
+}

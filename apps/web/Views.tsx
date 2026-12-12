@@ -1,3 +1,4 @@
+import { BrowserStorage } from './Availability.tsx'
 import { nativeShell } from '../../packages/providers/shell.ts'
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import {
@@ -697,7 +698,7 @@ export function SettingsView({
           Math.round((s.usage ?? 0) / 1048576) +
             ' MiB used of about ' +
             Math.round((s.quota ?? 0) / 1048576) +
-            ' MiB available to this site',
+            (nativeShell() ? ' MiB available to this app' : ' MiB available to this site'),
         ),
       )
       .catch(() => estimate('Device estimate unavailable.'))
@@ -830,6 +831,7 @@ export function SettingsView({
           Sync activity
         </button>
       </div>
+      {!nativeShell() && <BrowserStorage install={install} />}
       <h2 className="sectionTitle">Templates</h2>
       {(
         [
@@ -875,19 +877,12 @@ export function SettingsView({
         <FolderOpen />
         Save an editable copy
       </button>
-      <h2 className="sectionTitle">AI &amp; installation</h2>
+      <h2 className="sectionTitle">AI access</h2>
       <p>No built-in AI service is active. External MCP access requires a separate grant.</p>
       <div className="row wrap">
         <button className="secondary" onClick={() => go('ai')}>
           AI Connections
         </button>
-        {nativeShell() ? null : install ? (
-          <button className="secondary" onClick={install}>
-            Install {brand.name}
-          </button>
-        ) : (
-          <small>Use your browser’s install or Add to Home Screen action where available.</small>
-        )}
       </div>
     </section>
   )

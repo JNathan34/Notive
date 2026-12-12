@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
+import { useLayoutEffect, useId, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
 import { X, Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { brand } from './brand.ts'
@@ -49,15 +49,28 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     heading = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!
+    const opener = document.activeElement
     el.showModal()
     const focus = el.querySelector<HTMLElement>('[data-focus]')
     if (focus) {
       focus.focus()
       if (focus instanceof HTMLInputElement) focus.select()
     }
-    return () => el.close()
+    return () => {
+      // Passive cleanup happens after removal, too late for WebView2 to restore focus.
+      el.close()
+      if (
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        !opener.matches(':disabled') &&
+        (!document.activeElement ||
+          document.activeElement === document.body ||
+          el.contains(document.activeElement))
+      )
+        opener.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog

@@ -85,10 +85,14 @@ it('installs a versioned public shell, rejects partial installs and leaves other
 it('serves the root and bundled workers offline without intercepting account or vault traffic', async () => {
   const app = await shell()
   expect(await app.request('/')).toBe('cached /index.html')
+  expect(await app.request('/app/')).toBe('cached /index.html')
   expect(await app.request('/?connected=server')).toBe('cached /index.html')
   expect(await app.request('/assets/worker.js')).toBe('cached /assets/worker.js')
   for (const path of [
     '/mcp',
+    '/welcome/',
+    '/pair/',
+    '/api/v1/auth/device/details',
     '/.well-known/oauth-protected-resource',
     '/api/v1/auth/oidc/callback',
     '/api/v1/cloud/dropbox/callback',

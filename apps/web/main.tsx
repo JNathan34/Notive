@@ -2,6 +2,7 @@ import { Component, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { X } from 'lucide-react'
 import { nativeShell, mobileHost } from '../../packages/providers/shell.ts'
+import { UpdateNotice, registerApp } from './Availability.tsx'
 import { Pairing, pairingRequest } from './Pairing.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useData, usePreference } from './hooks.ts'
@@ -149,6 +150,7 @@ function App() {
   const loading = <Loading />
   return (
     <Suspense fallback={loading}>
+      <UpdateNotice />
       {!vaults ? (
         loading
       ) : !v || adding ? (
@@ -235,17 +237,4 @@ if (mobileHost()) document.documentElement.dataset.mobile = mobileHost()!.platfo
 createRoot(document.getElementById('root')!).render(
   <Guard>{pair ? <Pairing {...pair} /> : <App />}</Guard>,
 )
-if (
-  import.meta.env.PROD &&
-  !nativeShell() &&
-  !pair &&
-  /^https?:$/.test(location.protocol) &&
-  'serviceWorker' in navigator
-)
-  void navigator.serviceWorker.register('/sw.js').catch(() => {
-    const el = document.createElement('div')
-    el.className = 'toast critical'
-    el.setAttribute('role', 'alert')
-    el.textContent = 'Offline launch is unavailable. Reload on HTTPS to retry.'
-    document.body.appendChild(el)
-  })
+if (!pair && !nativeShell()) void registerApp()

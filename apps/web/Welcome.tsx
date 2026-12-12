@@ -1,3 +1,4 @@
+import { OfflineLabel } from './Availability.tsx'
 import { mobileHost } from '../../packages/providers/shell.ts'
 import { useRef, useState, type ReactNode } from 'react'
 import {
@@ -300,7 +301,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
       <footer>
         <span>
           <WifiOff />
-          Local vaults work offline
+          <OfflineLabel />
         </span>
         <button className="plain" onClick={() => setStep('privacy')}>
           <ShieldCheck />
