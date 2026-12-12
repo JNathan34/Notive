@@ -1,9 +1,14 @@
 package io.github.jnathan34.folio;
 
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -34,6 +39,11 @@ public final class MainActivity extends BridgeActivity {
     public static final class BundledAssets extends Plugin {}
 
     private ValueCallback<Uri[]> selection;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable refreshRoute = this::reflectDefaultRoute;
+    private ConnectivityManager connectivity;
+    private ConnectivityManager.NetworkCallback networkChanges;
+    private Boolean lastRoute;
     private final ActivityResultLauncher<Intent> picker =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::documents);
 
@@ -65,6 +75,12 @@ public final class MainActivity extends BridgeActivity {
             }
         });
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                lastRoute = null;
+                reflectDefaultRoute();
+            }
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
                 // The packager ships no filesystem proxy or dynamic assets. Refuse Capacitor's
@@ -101,6 +117,51 @@ public final class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    // WebView may initialise navigator.onLine before its network observer is ready.
+    // Use the OS route for this app, including Ethernet and private networks. A
+    // default route doesn't prove that a particular sync server is reachable.
+    private void reflectDefaultRoute() {
+        if (networkChanges == null || bridge == null || isDestroyed()) return;
+        boolean available = connectivity.getActiveNetwork() != null;
+        if (lastRoute == null || available != lastRoute) {
+            bridge.getWebView().setNetworkAvailable(available);
+            lastRoute = available;
+        }
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        if (bridge == null || networkChanges != null) return;
+        connectivity = getSystemService(ConnectivityManager.class);
+        if (connectivity == null) return;
+        networkChanges = new ConnectivityManager.NetworkCallback() {
+            private void changed() {
+                if (networkChanges != this) return;
+                // Read the current default after callback dispatch. Several
+                // notifications may refer to a route that has already changed.
+                main.removeCallbacks(refreshRoute);
+                main.post(refreshRoute);
+            }
+
+            @Override public void onAvailable(Network network) { changed(); }
+            @Override public void onLost(Network network) { changed(); }
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) { changed(); }
+            @Override public void onBlockedStatusChanged(Network network, boolean blocked) { changed(); }
+        };
+        connectivity.registerDefaultNetworkCallback(networkChanges, main);
+        lastRoute = null;
+        reflectDefaultRoute();
+    }
+
+    @Override public void onPause() {
+        if (networkChanges != null) {
+            connectivity.unregisterNetworkCallback(networkChanges);
+            networkChanges = null;
+        }
+        main.removeCallbacks(refreshRoute);
+        super.onPause();
     }
 
     static boolean localDocument(Uri target) {

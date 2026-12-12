@@ -34,12 +34,14 @@ check_case() {
     echo "Device check $1 failed." >&2
     # Report test code locations only. Never emit device or application state.
     grep -E 'DeviceChecks\.java:[0-9]+|AssertionError: Timed out waiting for' <<<"$result" >&2 || true
+    grep -Eo 'Offline check default=(true|false) ethernet=(true|false) internet=(true|false) webOnline=(true|false)' <<<"$result" >&2 || true
     exit 1
   fi
   echo "$1 passed"
 }
 check_case navigationAndKeyStore
 check_case createOffline
+echo 'Verified no default route, Ethernet or Internet-capable network. WebView observed offline state.'
 device shell am force-stop "$app"
 check_case reopenOffline
 check_case cancelledSaveAndBrowserHandoff

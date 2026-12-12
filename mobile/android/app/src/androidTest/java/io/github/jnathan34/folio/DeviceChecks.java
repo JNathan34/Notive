@@ -8,6 +8,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -102,10 +105,38 @@ public class DeviceChecks {
         evaluate(activity, find + ".click()");
     }
 
+    @SuppressWarnings("deprecation") // Inspect non-default transports too, only in this isolated test.
+    private void requireOffline(ActivityScenario<MainActivity> activity) throws Exception {
+        ConnectivityManager manager = InstrumentationRegistry.getInstrumentation().getTargetContext()
+                .getSystemService(ConnectivityManager.class);
+        assertNotNull(manager);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        boolean active, wired, internet, webOnline;
+        do {
+            active = manager.getActiveNetwork() != null;
+            wired = false;
+            internet = false;
+            for (Network route : manager.getAllNetworks()) {
+                NetworkCapabilities caps = manager.getNetworkCapabilities(route);
+                if (caps == null) continue;
+                wired |= caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+                internet |= caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            }
+            webOnline = !"false".equals(evaluate(activity, "navigator.onLine"));
+            if (!active && !wired && !internet && !webOnline) break;
+            Thread.sleep(250);
+        } while (System.nanoTime() < until);
+        String state = "Offline check default=" + active + " ethernet=" + wired
+                + " internet=" + internet + " webOnline=" + webOnline;
+        assertFalse(state, active || wired || internet || webOnline);
+        assertNull(state, manager.getActiveNetwork());
+        assertEquals(state, "false", evaluate(activity, "navigator.onLine"));
+    }
+
     @Test public void createOffline() throws Exception {
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
             waitFor(activity, "window.NotiveMobile?.platform === 'android' && window.isSecureContext && crypto.subtle");
-            assertEquals("false", evaluate(activity, "navigator.onLine"));
+            requireOffline(activity);
             activity.onActivity(instance -> {
                 assertNull(instance.getBridge().getPlugin("CapacitorHttp"));
                 assertNull(instance.getBridge().getPlugin("CapacitorCookies"));
@@ -144,11 +175,13 @@ public class DeviceChecks {
 
     @Test public void reopenOffline() throws Exception {
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
-            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            waitFor(activity, "window.NotiveMobile?.platform === 'android'");
+            requireOffline(activity);
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
             activity.recreate();
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            requireOffline(activity);
         }
     }
 
@@ -168,7 +201,8 @@ public class DeviceChecks {
                 new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
         Instrumentation.ActivityMonitor browser = instrument.addMonitor(visit, null, true);
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
-            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            waitFor(activity, "window.NotiveMobile?.platform === 'android'");
+            requireOffline(activity);
             evaluate(activity, "(async()=>{const m=window.NotiveMobile;"
                     + "for(const size of [393217,0]){try{"
                     + "await m.save(new Blob([new Uint8Array(size)]),'Notebook 早.md');return;"
@@ -246,7 +280,8 @@ public class DeviceChecks {
             story = reader.lines().collect(Collectors.joining("\n"));
         }
         try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
-            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            waitFor(activity, "window.NotiveMobile?.platform === 'android'");
+            requireOffline(activity);
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
             evaluate(activity, story);
             for (String name : new String[]{"01-journal", "02-graph", "03-search", "04-tasks"}) {

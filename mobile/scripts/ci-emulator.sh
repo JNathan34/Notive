@@ -175,6 +175,33 @@ device shell wm dismiss-keyguard
 device shell cmd connectivity airplane-mode enable
 device shell svc wifi disable
 device shell svc data disable
+# Airplane mode leaves Ethernet alone. Never do this on a physical target or
+# on a pre-existing AVD. The only matching guest is the one booted above.
+default_route() {
+  device shell dumpsys connectivity | tr -d '\r' |
+    awk '/Active default network:/ {seen=1; state=($NF=="none" ? "absent" : "present")}
+      END {print seen ? state : "unknown"}'
+}
+for _ in {1..10}; do
+  [[ "$(default_route)" == absent ]] && break
+  sleep 1
+done
+if [[ "$(default_route)" == present ]]; then
+  # AOSP development images may expose a separate virtual Ethernet interface.
+  # This targets only eth0 inside the disposable guest, never a runner interface.
+  device emu avd name | tr -d '\r' | grep -Fx "NotiveReview${api//./_}" >/dev/null
+  if device shell test -d /sys/class/net/eth0 && [[ "$(device shell getprop ro.debuggable | tr -d '\r')" == 1 ]]; then
+    echo 'Disconnecting the test emulator virtual Ethernet link.'
+    device shell su 0 ip link set dev eth0 down
+  fi
+fi
+for _ in {1..15}; do
+  [[ "$(default_route)" == absent ]] && break
+  sleep 1
+done
+route=$(default_route)
+echo "Android default route: $route. The device test checks all app-visible transports independently."
+[[ "$route" != present ]] || { echo 'The disposable guest still has a default route.' >&2; exit 1; }
 device shell settings put global window_animation_scale 0
 device shell settings put global transition_animation_scale 0
 device shell settings put global animator_duration_scale 0

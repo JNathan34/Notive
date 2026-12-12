@@ -54,11 +54,14 @@ test('native projects use a single pinned SDK and only the packaged editor host'
     assert.equal(conf.plugins[plugin].disabled, true)
 })
 
-test('Android source declares only Internet access, one launcher and no backup or URL receivers', () => {
+test('Android source grants only network use and observation, with no backup or URL receivers', () => {
   const manifest = xml(android + 'AndroidManifest.xml')
   const names = (selector) =>
     Array.from(manifest.getElementsByTagName(selector), (e) => e.getAttribute('android:name'))
-  assert.deepEqual(names('uses-permission'), ['android.permission.INTERNET'])
+  assert.deepEqual(names('uses-permission'), [
+    'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',
+  ])
   assert.deepEqual(names('activity'), ['.MainActivity'])
   assert.deepEqual(names('action'), ['android.intent.action.MAIN'])
   assert.deepEqual(names('category'), ['android.intent.category.LAUNCHER'])
