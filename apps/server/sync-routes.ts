@@ -33,18 +33,16 @@ export function syncRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vau
       vaults.find(user, key)
       return { user, provider: 'server', root: key, account: user }
     }
-    const linked = sessions.db.one<{ account: string }>(
-      'SELECT account FROM cloud WHERE user=? AND provider=?',
-      user,
-      kind,
-    )
-    if (!linked) throw new RequestError(401, 'Connect the original storage account.')
-    return { user, provider: kind, account: linked.account, root: key }
+    const account = broker.boundAccount(kind, user, req)
+    return { user, provider: kind, account, root: key }
   }
   const get = async (req: FastifyRequest): Promise<Provider> => {
     const user = await sessions.require(req)
     const { kind, key } = params.parse(req.params)
-    if (kind) return broker.primary(kind, user, key)
+    if (kind) {
+      broker.boundAccount(kind, user, req)
+      return broker.primary(kind, user, key)
+    }
     return vaults.open(user, key)
   }
   for (const prefix of [api + '/vaults/:key', api + '/cloud/:kind/vaults/:key']) {

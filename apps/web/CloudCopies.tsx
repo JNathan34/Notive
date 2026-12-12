@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { CloudUpload, RefreshCw } from 'lucide-react'
 import { Modal, Danger } from '../../packages/ui/controls.tsx'
-import { api, json } from '../../packages/providers/http.ts'
+import { accountTransport, api, json } from '../../packages/providers/http.ts'
 import { errorText } from '../../packages/core/bytes.ts'
 import type { Cloud } from '../../packages/types/index.ts'
 import type { Backup } from './ServerPanel.tsx'
@@ -100,7 +100,13 @@ export function CloudCopies({ origin, root, active, items }: Props) {
       if (!result.verified) throw Error('Could not verify the cloud copy.')
       say('Cloud copy verified · ' + result.path)
     } else {
-      await json(origin, '/cloud/' + t.provider + '/disconnect', {})
+      if (!t.account) throw Error('Reconnect the original account first.')
+      await json(
+        origin,
+        '/cloud/' + t.provider + '/disconnect',
+        {},
+        accountTransport(t.provider, t.account),
+      )
       say('Provider credentials removed. Previously uploaded data is still in cloud storage.')
     }
     confirm(undefined)

@@ -5,7 +5,7 @@ import { AttachmentPolicy } from './Offline.tsx'
 import { db } from '../../packages/storage/db.ts'
 import { Modal, Danger } from '../../packages/ui/controls.tsx'
 import { safeOrigin } from '../../packages/security/paths.ts'
-import { json } from '../../packages/providers/http.ts'
+import { accountTransport, json } from '../../packages/providers/http.ts'
 import { errorText } from '../../packages/core/bytes.ts'
 
 export const providerNames = {
@@ -106,14 +106,28 @@ export function Connect({
     if (!auth.account || !auth.link) throw Error('Storage authorisation incomplete.')
     setLink(auth.link)
     setAccount(auth.account)
-    setLocations((await json<{ vaults: Location[] }>(origin, '/cloud/' + kind + '/vaults')).vaults)
+    setLocations(
+      (
+        await json<{ vaults: Location[] }>(
+          origin,
+          '/cloud/' + kind + '/vaults',
+          undefined,
+          accountTransport(kind, auth.account, undefined, auth.link),
+        )
+      ).vaults,
+    )
   }
   const chooseRoot = async (item?: Location) => {
     const root =
       item ??
-      (await json<Location>(origin, kind === 'server' ? '/vaults' : '/cloud/' + kind + '/vaults', {
-        name,
-      }))
+      (await json<Location>(
+        origin,
+        kind === 'server' ? '/vaults' : '/cloud/' + kind + '/vaults',
+        {
+          name,
+        },
+        kind === 'server' ? undefined : accountTransport(kind, account, undefined, link),
+      ))
     const connection = {
       provider: kind,
       origin: safeOrigin(origin),

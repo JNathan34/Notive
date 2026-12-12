@@ -19,6 +19,9 @@ async function harness(kind: Cloud, scopes?: string) {
     refresh = secret()
   const account = id(),
     clientId = id()
+  const headers = { 'x-folio-account': await sha(kind + ':' + account) }
+  let identityAccount = account
+  let onExchange: (() => void) | undefined
   let current: string | undefined,
     used = 0,
     renewals = 0,
@@ -51,6 +54,7 @@ async function harness(kind: Cloud, scopes?: string) {
         return Response.json({ access_token: access, token_type: 'bearer', expires_in: 3600 })
       }
       const verifier = body.get('code_verifier')!
+      onExchange?.()
       expect(await calculatePKCECodeChallenge(verifier)).toBe(challenge)
       expect(body.get('redirect_uri')).toBe(origin + api + '/cloud/' + kind + '/callback')
       return Response.json({
@@ -62,7 +66,8 @@ async function harness(kind: Cloud, scopes?: string) {
       })
     }
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer ' + access)
-    if (url.pathname.endsWith('/get_current_account')) return Response.json({ account_id: account })
+    if (url.pathname.endsWith('/get_current_account'))
+      return Response.json({ account_id: identityAccount })
     if (url.pathname.endsWith('/about')) return Response.json({ user: { permissionId: account } })
     if (url.pathname.endsWith('/approot'))
       return Response.json({ id: 'root', folder: {}, parentReference: { driveId: account } })
@@ -92,7 +97,7 @@ async function harness(kind: Cloud, scopes?: string) {
   const invoke = (name: string, data = {}) =>
     routes.get(
       (['callback', 'vaults'].includes(name) ? 'GET' : 'POST') + api + '/cloud/:kind/' + name,
-    )!({ params: { kind }, cookies, ...data }, reply)
+    )!({ params: { kind }, cookies, headers, ...data }, reply)
   const begin = async () => {
     const result = (await invoke('authorize', { body: { returnOrigin: origin, renew: true } })) as {
       url: string
@@ -118,6 +123,12 @@ async function harness(kind: Cloud, scopes?: string) {
     refresh,
     clientSecret,
     stats: () => ({ used, current, renewals }),
+    changeIdentity: () => {
+      identityAccount = id()
+    },
+    duringExchange: (action: () => void) => {
+      onExchange = action
+    },
     deny: () => {
       deny = true
     },
@@ -180,6 +191,11 @@ it('rejects expired state, external redirect origins and revoked refresh grants'
   }
 })
 for (const [provider, narrow, broad] of [
+  [
+    'dropbox',
+    'account_info.read files.metadata.read files.content.read files.content.write',
+    'account_info.read files.metadata.read files.content.read files.content.write sharing.write',
+  ],
   ['google', 'https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/drive'],
   ['onedrive', 'Files.ReadWrite.AppFolder', 'Files.ReadWrite.All'],
 ] as const) {
@@ -200,3 +216,38 @@ for (const [provider, narrow, broad] of [
     }
   })
 }
+
+it('rejects a different identity after provider refresh and rejects absent required scopes', async () => {
+  const h = await harness('dropbox')
+  try {
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    h.changeIdentity()
+    await expect(h.invoke('vaults')).rejects.toThrow()
+  } finally {
+    h.db.close()
+  }
+  const partial = await harness('dropbox', 'account_info.read files.metadata.read')
+  try {
+    expect(await partial.finish((await partial.begin()).searchParams.get('state')!)).toContain(
+      'connection_error',
+    )
+    expect(partial.db.one('SELECT * FROM cloud')).toBeUndefined()
+  } finally {
+    partial.db.close()
+  }
+})
+it('does not relink a disconnected account during an in-flight code exchange', async () => {
+  const h = await harness('dropbox')
+  try {
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    const state = (await h.begin()).searchParams.get('state')!
+    h.duringExchange(() => {
+      h.db.run('DELETE FROM auth_states')
+      h.db.run('DELETE FROM cloud')
+    })
+    expect(await h.finish(state)).toContain('connection_error')
+    expect(h.db.one('SELECT * FROM cloud')).toBeUndefined()
+  } finally {
+    h.db.close()
+  }
+})

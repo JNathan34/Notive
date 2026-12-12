@@ -152,12 +152,17 @@ export async function createServer(
         if (!origin) throw invalid(403)
         return reply
           .header('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
-          .header('Access-Control-Allow-Headers', 'Content-Type, X-Folio-Client, X-Content-SHA256')
+          .header(
+            'Access-Control-Allow-Headers',
+            'Content-Type, X-Folio-Client, X-Content-SHA256, X-Folio-Account, X-Folio-Link',
+          )
           .header('Access-Control-Max-Age', '600')
           .code(204)
           .send()
       }
       if (req.headers['x-folio-client'] !== '1') throw invalid(403)
+      if ((path === api + '/cloud/:kind/authorize' || storageStart.test(path)) && sessions.needsSetup())
+        throw new RequestError(403, 'The site owner must finish setup before enabling cloud storage.')
       if (
         !publicRoutes.has(path) &&
         path !== api + '/cloud/:kind/authorize' &&

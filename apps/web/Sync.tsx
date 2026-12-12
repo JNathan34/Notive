@@ -22,7 +22,7 @@ import { errorText } from '../../packages/core/bytes.ts'
 import { useData } from './hooks.ts'
 import { providerNames } from './Connect.tsx'
 import { ServerPanel } from './ServerPanel.tsx'
-import { json } from '../../packages/providers/http.ts'
+import { accountTransport, json } from '../../packages/providers/http.ts'
 import { releaseNative, isNativeRoot, onDesktop } from '../../packages/providers/native.ts'
 import { provider } from './capabilities.ts'
 import { RevisionDiff } from './FileActions.tsx'
@@ -31,7 +31,7 @@ export function useSync(v: Vault, pending: number, error: (msg: string) => void)
   const c = v.connection
   const engine = useMemo(
     () => (c ? new SyncEngine(db, v.id, provider(c), planOffThread) : undefined),
-    [v.id, c?.provider, c?.origin, c?.root, c?.account],
+    [v.id, c?.provider, c?.origin, c?.root, c?.account, c?.linkId],
   )
   const localFolder = c?.provider === 'directory'
   const [network, change] = useState(navigator.onLine)
@@ -280,7 +280,12 @@ export function SyncView({
     if (c.provider === 'directory' && isNativeRoot(c.root)) await releaseNative(c.root)
     confirm(false)
     if (!shared && c.provider !== 'server' && c.provider !== 'directory')
-      await json(c.origin, '/cloud/' + c.provider + '/disconnect', {})
+      await json(
+        c.origin,
+        '/cloud/' + c.provider + '/disconnect',
+        {},
+        accountTransport(c.provider, c.account, undefined, c.linkId),
+      )
   }
   return (
     <section className="page narrow">

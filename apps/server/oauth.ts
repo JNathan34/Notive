@@ -1,4 +1,5 @@
 import * as oauth from 'oauth4webapi'
+import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type {} from '@fastify/cookie'
 import { z } from 'zod'
@@ -15,8 +16,7 @@ import { invalid, api } from './protocol.ts'
 
 const scope: Record<Cloud, string> = {
   google: 'https://www.googleapis.com/auth/drive.file',
-  dropbox:
-    'account_info.read files.metadata.read files.metadata.write files.content.read files.content.write',
+  dropbox: 'account_info.read files.metadata.read files.content.read files.content.write',
   onedrive: 'offline_access https://graph.microsoft.com/Files.ReadWrite.AppFolder',
 }
 const servers: Record<Cloud, oauth.AuthorizationServer> = {
@@ -57,22 +57,29 @@ interface State {
   expires: number
 }
 function tokens(r: oauth.TokenEndpointResponse, kind: Cloud, old?: string): Tokens {
-  const granted = (r.scope ?? '').split(/\s+/)
-  if (kind === 'google' && granted.some((s) => /\/auth\/drive(?:$|\.)/.test(s) && s !== scope.google))
-    throw new RequestError(403, 'Remove the broader Drive grant and reconnect with file access only.')
-  if (
-    kind === 'onedrive' &&
-    granted.some(
-      (s) => /(?:^|\/)(?:files|sites)\./i.test(s) && !/(?:^|\/)files\.readwrite\.appfolder$/i.test(s),
-    )
-  )
-    throw new RequestError(403, 'Reconnect with AppFolder permission only.')
+  if (r.scope !== undefined) {
+    const normalise = (s: string) =>
+      kind === 'onedrive' ? s.replace(/^https:\/\/graph\.microsoft\.com\//i, '').toLowerCase() : s
+    const granted = new Set(r.scope.trim().split(/\s+/).map(normalise))
+    const needed = scope[kind]
+      .split(' ')
+      .map(normalise)
+      .filter((s) => s !== 'offline_access')
+    const allowed = new Set([
+      ...needed,
+      ...(kind === 'onedrive' ? ['offline_access', 'openid', 'profile', 'email'] : []),
+    ])
+    if (needed.some((s) => !granted.has(s)) || [...granted].some((s) => !allowed.has(s)))
+      throw new RequestError(403, 'Reconnect with the required app file permissions only.')
+  }
+  if (r.expires_in !== undefined && (!Number.isFinite(r.expires_in) || r.expires_in <= 0))
+    throw new RequestError(401, 'Provider returned an invalid session expiry. Reconnect your account.')
   if (!r.access_token || (!r.refresh_token && !old))
     throw new RequestError(401, 'No refresh token was issued. Reconnect and allow offline access.')
   return {
     access: r.access_token,
     refresh: r.refresh_token ?? old!,
-    expires: Date.now() + 1000 * (r.expires_in ?? 3600),
+    expires: Date.now() + 1000 * Math.min(r.expires_in ?? 3600, 86400),
   }
 }
 export async function identity(
@@ -135,6 +142,24 @@ export class Broker {
       user,
     )
   }
+  boundAccount(kind: Cloud, user: string, req: FastifyRequest) {
+    const stored = this.find(kind, user)
+    if (!stored) throw new RequestError(401, 'Reconnect your original storage account.')
+    const supplied = req.headers['x-folio-account']
+    if (!supplied)
+      throw new RequestError(
+        428,
+        'Update the app before syncing. Pending edits are safe on this device.',
+      )
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+    const link = req.headers['x-folio-link']
+    if (
+      supplied !== digest(kind + ':' + stored.account) ||
+      (link !== undefined && link !== digest(user + ':' + kind + ':' + stored.account))
+    )
+      throw new RequestError(403, 'The signed-in account changed. Reconnect the original account.')
+    return stored.account
+  }
   private context(user: string, kind: Cloud, account: string) {
     return JSON.stringify(['cloud', user, kind, account])
   }
@@ -179,10 +204,10 @@ export class Broker {
     db.run(
       'INSERT INTO auth_states VALUES (?,?,?,?,?,?,?)',
       digest,
-      await sha(binding),
+      await sha(JSON.stringify([binding, req.cookies[this.sessions.cookie] ?? null])),
       user ?? null,
       kind,
-      await seal(conf.key, digest, verifier),
+      await seal(conf.key, digest, JSON.stringify([verifier, client.client_id, redirect])),
       Date.now() + 600000,
       input.purpose,
     )
@@ -194,32 +219,54 @@ export class Broker {
     const { server, client, auth, redirect } = this.params(kind)
     const params = new URL(req.url, conf.origin).searchParams,
       state = params.get('state')
-    if (!state || state.length > 200) throw invalid(403)
+    if (
+      !state ||
+      state.length > 200 ||
+      params.getAll('state').length !== 1 ||
+      params.getAll('code').length !== 1 ||
+      params.has('error')
+    )
+      throw invalid(403)
     const digest = await sha(state)
     const row = db.one<State>('SELECT * FROM auth_states WHERE digest=?', digest)
     const binding = req.cookies[bindingCookie]
     if (
       !row ||
-      row.expires < Date.now() ||
+      !row.verifier ||
+      row.expires <= Date.now() ||
       row.provider !== kind ||
       !binding ||
-      row.binding !== (await sha(binding)) ||
+      row.binding !==
+        (await sha(JSON.stringify([binding, req.cookies[this.sessions.cookie] ?? null]))) ||
       row.user !== ((await this.sessions.current(req)) ?? null)
     )
       throw invalid(403)
     db.tx(() => {
-      if (!db.one('SELECT digest FROM auth_states WHERE digest=?', digest)) throw invalid(403)
-      db.run('DELETE FROM auth_states WHERE digest=?', digest)
+      if (
+        !db.one(
+          'SELECT digest FROM auth_states WHERE digest=? AND verifier=? AND expires>?',
+          digest,
+          row.verifier,
+          Date.now(),
+        )
+      )
+        throw invalid(403)
+      // Claim once, retaining a revocable marker until the exchange finishes.
+      db.run("UPDATE auth_states SET verifier='' WHERE digest=?", digest)
     })
     reply.clearCookie(bindingCookie, { ...this.sessions.options, sameSite: 'lax' })
     const returned = oauth.validateAuthResponse(server, client, params, state)
+    const [verifier, clientId, expectedRedirect] = z
+      .tuple([z.string().min(43), z.string(), z.string()])
+      .parse(JSON.parse(await unseal(conf.key, digest, row.verifier)))
+    if (clientId !== client.client_id || expectedRedirect !== redirect) throw invalid(403)
     const response = await oauth.authorizationCodeGrantRequest(
       server,
       client,
       auth,
       returned,
       redirect,
-      await unseal(conf.key, digest, row.verifier),
+      verifier,
       this.tokenOptions(),
     )
     const ts = await oauth.processAuthorizationCodeResponse(server, client, response)
@@ -243,7 +290,20 @@ export class Broker {
       ? (JSON.parse(await unseal(conf.key, ctx, existing.encrypted)) as Tokens)
       : undefined
     const encrypted = await seal(conf.key, ctx, JSON.stringify(tokens(ts, kind, old?.refresh)))
+    if (row.user !== ((await this.sessions.current(req)) ?? null)) throw invalid(403)
     db.tx(() => {
+      if (
+        !db.one(
+          "SELECT digest FROM auth_states WHERE digest=? AND verifier='' AND expires>?",
+          digest,
+          Date.now(),
+        ) ||
+        this.find(kind, user)?.encrypted !== before?.encrypted ||
+        db.one<Encrypted>('SELECT * FROM cloud WHERE provider=? AND account=?', kind, owner)?.user !==
+          existing?.user
+      )
+        throw invalid(403)
+      db.run('DELETE FROM auth_states WHERE digest=?', digest)
       if (!existing && !row.user)
         db.run('INSERT INTO users VALUES (?,?,NULL,?)', user, 'oauth-' + user, Date.now())
       db.run(
@@ -263,6 +323,7 @@ export class Broker {
     if (!row || row.account !== expected) throw new RequestError(401, 'Reconnect your storage account.')
     const ctx = this.context(user, kind, row.account)
     const existing = JSON.parse(await unseal(conf.key, ctx, row.encrypted)) as Tokens
+    if (this.find(kind, user)?.encrypted !== row.encrypted) throw invalid()
     if (!renew && existing.expires > Date.now() + 90000) return existing.access
     const current = this.refreshing.get(ctx)
     if (current) return current
@@ -282,6 +343,11 @@ export class Broker {
           kind,
           existing.refresh,
         )
+        if ((await identity(kind, next.access, this.transport)) !== expected)
+          throw new RequestError(
+            403,
+            'The provider returned a different account. Reconnect the original account.',
+          )
         const encrypted = await seal(conf.key, ctx, JSON.stringify(next))
         db.run(
           'UPDATE cloud SET encrypted=? WHERE user=? AND provider=? AND encrypted=?',
@@ -349,6 +415,7 @@ export class Broker {
       const user = await this.sessions.require(req)
       const db = this.sessions.db,
         provider = kind(req)
+      this.boundAccount(provider, user, req)
       db.tx(() => {
         db.run(
           'UPDATE backup_targets SET enabled=0 WHERE provider=? AND vault IN (SELECT id FROM vaults WHERE owner=?)',
@@ -364,7 +431,9 @@ export class Broker {
     app.get(prefix + '/vaults', async (req) => {
       const user = await this.sessions.require(req),
         provider = kind(req)
+      this.boundAccount(provider, user, req)
       const roots = await this.account(provider, user).roots()
+      this.boundAccount(provider, user, req)
       const reserved = new Set(
         this.sessions.db
           .all<{ root: string }>(
@@ -376,15 +445,18 @@ export class Broker {
       )
       return {
         vaults: roots.filter(
-          (root) => !reserved.has(root.id) && !/^Folio Backups [a-f0-9-]{36}$/i.test(root.name),
+          (root) =>
+            !reserved.has(root.id) && !/^(?:Folio|Notive) Backups [a-f0-9-]{36}$/i.test(root.name),
         ),
       }
     })
     app.post(prefix + '/vaults', async (req) => {
       const { name } = cloudFolder.parse(req.body)
-      if (/^Folio Backups [a-f0-9-]{36}$/i.test(name))
+      if (/^(?:Folio|Notive) Backups [a-f0-9-]{36}$/i.test(name))
         throw new RequestError(400, 'Choose a different vault name.')
-      return this.account(kind(req), await this.sessions.require(req)).create(name)
+      const user = await this.sessions.require(req)
+      this.boundAccount(kind(req), user, req)
+      return this.account(kind(req), user).create(name)
     })
   }
 }

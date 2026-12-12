@@ -1,4 +1,8 @@
-# HTTP interface v1
+# Private HTTP API
+
+## Account binding in API 1.2.0
+
+Cloud vault discovery, creation, disconnect and all nested file, transfer and history routes now require `X-Folio-Account`. Use the lowercase hexadecimal SHA-256 digest of the UTF-8 string `<provider>:<account>` from the broker. Include the broker's `link` in `X-Folio-Link` when available. These are additional consistency checks. Session authentication and ownership remain mandatory. A missing account assertion returns 428, a different account returns 403. Keep pending local data and reopen the current app before retrying with the original account. The server rejects interrupted authorization redirects from older builds. Start sign-in again.
 
 This is the private interface used by the Folio web app. Source of truth for inputs is the Zod schemas in [server modules](../apps/server). Breaking wire changes require a new versioned prefix, migration notes, client tests and an explicit compatibility period. Paths below are relative to `/api/v1`. Use HTTPS off loopback. Never place credentials in query parameters.
 

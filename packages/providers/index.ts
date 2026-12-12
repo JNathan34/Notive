@@ -1,6 +1,6 @@
 import { sendParts, threshold, fileLimit } from './upload.ts'
 import type { Cloud, Connection, RemoteFile } from '../types/index.ts'
-import { api, json, RequestError, type Transport } from './http.ts'
+import { accountTransport, api, json, RequestError, type Transport } from './http.ts'
 import { sha } from '../core/bytes.ts'
 import { checkTree, pathOf } from '../security/paths.ts'
 export interface Capabilities {
@@ -151,8 +151,9 @@ export class HttpProvider implements Provider {
   readonly prefix: string
   private transport?: Transport
   constructor(c: Connection, capabilities: Capabilities, transport?: Transport) {
-    this.transport = transport
     if (c.provider === 'directory') throw Error('Device folders never use the network API.')
+    this.transport =
+      c.provider === 'server' ? transport : accountTransport(c.provider, c.account, transport, c.linkId)
     this.connection = c
     this.capabilities = capabilities
     this.prefix =

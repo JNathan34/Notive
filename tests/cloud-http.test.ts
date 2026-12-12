@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { id } from '../packages/core/bytes.ts'
+import { id, sha } from '../packages/core/bytes.ts'
 import { checkStorage } from '../packages/testing/storage-check.ts'
 import { cloudCapabilities, HttpProvider } from '../packages/providers/index.ts'
 import { api } from '../apps/server/protocol.ts'
@@ -43,7 +43,20 @@ it('exercises a hosted Dropbox login, renewal, storage check and disconnect thro
     const login = returned.cookies.find((c) => c.name === 'folio-local-session')!
     expect(login.httpOnly).toBe(true)
     const cookie = login.name + '=' + login.value
-    const auth = { ...headers, cookie }
+    const auth = { ...headers, cookie, 'x-folio-account': await sha('dropbox:' + fixture.account) }
+    expect(
+      (await app.inject({ url: cloud + '/vaults', headers: { ...headers, cookie } })).statusCode,
+    ).toBe(428)
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: cloud + '/vaults',
+          headers: { ...auth, 'x-folio-account': await sha('dropbox:other') },
+          payload: { name: 'Wrong account' },
+        })
+      ).statusCode,
+    ).toBe(403)
     const list = await app.inject({ url: cloud + '/vaults', headers: auth })
     expect(list.json().vaults).toHaveLength(0)
     expect(fixture.rejected).toBe(1)
@@ -65,6 +78,15 @@ it('exercises a hosted Dropbox login, renewal, storage check and disconnect thro
     expect(relink.body.includes(fixture.refresh)).toBe(false)
     expect(relink.body.includes(fixture.secret)).toBe(false)
     const server = await instance.restart()
+    const wrong = new HttpProvider(
+      { origin, provider: 'dropbox', root: fixture.root.id, account: 'another account' },
+      cloudCapabilities.dropbox,
+      appTransport(() => server, cookie),
+    )
+    await expect(
+      wrong.write('Private.md', new Blob(['Never transfer this']), undefined, id()),
+    ).rejects.toMatchObject({ status: 403 })
+    expect(fixture.files.size).toBe(0)
     const provider = new HttpProvider(
       { origin, provider: 'dropbox', root: fixture.root.id, account: fixture.account },
       cloudCapabilities.dropbox,

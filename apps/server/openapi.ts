@@ -270,6 +270,23 @@ function operation(e: Endpoint) {
   }
   if (e.transfer === 'write')
     params.push({ in: 'header', name: 'X-Content-SHA256', required: true, schema: checksum })
+  if (e.path.startsWith(storage + '/vaults') || e.path === storage + '/disconnect') {
+    params.push({
+      in: 'header',
+      name: 'X-Folio-Account',
+      required: true,
+      schema: checksum,
+      description:
+        'SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428.',
+    })
+    params.push({
+      in: 'header',
+      name: 'X-Folio-Link',
+      required: false,
+      schema: checksum,
+      description: 'Link fingerprint from the broker. Include it for existing replicas.',
+    })
+  }
   const content =
     e.transfer === 'write' ? binary('application/octet-stream') : e.body ? json(e.body) : undefined
   const success = callback
@@ -313,7 +330,7 @@ export function openApi() {
     openapi: '3.1.2',
     info: {
       title: 'Folio private HTTP API',
-      version: '1.1.0',
+      version: '1.2.0',
       description:
         'Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration.',
     },

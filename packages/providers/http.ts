@@ -1,4 +1,6 @@
 import { safeOrigin } from '../security/paths.ts'
+import { sha } from '../core/bytes.ts'
+import type { Cloud } from '../types/index.ts'
 
 export class RequestError extends Error {
   status: number
@@ -17,6 +19,22 @@ export function retryAfter(value: string | null) {
   )
 }
 export type Transport = (url: string, init: RequestInit) => Promise<Response>
+// Account assertions protect against switching a shared browser session while a request is queued.
+// They are not authentication credentials and never replace the server-side ownership check.
+export function accountTransport(
+  provider: Cloud,
+  account: string,
+  transport: Transport = globalThis.fetch,
+  link?: string,
+): Transport {
+  const digest = sha(provider + ':' + account)
+  return async (url, init) => {
+    const headers = new Headers(init.headers)
+    headers.set('X-Folio-Account', await digest)
+    if (link) headers.set('X-Folio-Link', link)
+    return transport(url, { ...init, headers })
+  }
+}
 export async function api(
   origin: string,
   route: string,
