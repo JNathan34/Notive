@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { homedir } from 'node:os'
 import { join, resolve, relative, isAbsolute, basename, sep } from 'node:path'
 import { lstat, mkdir, realpath } from 'node:fs/promises'
+import { mcpBodyLimit } from './limits.ts'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { z } from 'zod'
 import { openRegistry } from '../../packages/storage/node-sql.ts'
@@ -129,7 +130,9 @@ async function start() {
       return print(await undo(service, z.uuid().parse(args.undo)))
     }
     const server = mcpServer(session)
-    await server.connect(new StdioServerTransport())
+    await server.connect(
+      new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: mcpBodyLimit }),
+    )
     running = true
     let closed = false
     const close = async () => {

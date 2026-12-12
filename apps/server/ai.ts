@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
+import { mcpBodyLimit } from '../mcp/limits.ts'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { verifier, mcpScope, protectedResource } from '../../packages/security/access-token.ts'
@@ -97,7 +98,7 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
   app.route({
     method: ['GET', 'POST', 'DELETE'],
     url: '/mcp',
-    bodyLimit: 512 * 1024,
+    bodyLimit: mcpBodyLimit,
     config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
     handler: async (req, reply) => {
       guard(req)
