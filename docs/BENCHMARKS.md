@@ -1,5 +1,30 @@
 # Performance observations
 
+## Offline ZIP transfers on Windows
+
+On 12 December 2026 the [browser exercise](../tests/manual/portability.mjs) loaded a synthetic folder tree in a production tab, disconnected the network, imported the ZIP, searched for the last note, edited it, reloaded offline, exported it and checked the files outside the app. A new browser profile then restored that export, found the edit, reloaded and exported again. The test uses fresh IndexedDB databases. The fixture contains a 12 MiB random attachment, a zero-byte attachment, an empty Unicode folder, an excluded plugin directory, a canvas, frontmatter, links, tasks, mixed line endings and byte-order marks. The independent checks compare every expected file with Node SHA-256 and check the manifest and directory inventory.
+
+| Browser on Windows 11 |  Notes | Version | Import and open | Verified export | Restore and open | Second export |
+| --------------------- | -----: | ------- | --------------: | --------------: | ---------------: | ------------: |
+| Chromium              |  1,000 | Earlier |         17.73 s |          9.40 s |          18.27 s |        9.19 s |
+| Chromium              |  1,000 | Revised |          3.40 s |          3.37 s |           3.68 s |        3.19 s |
+| WebKit                |  1,000 | Earlier |        163.58 s |        141.22 s |         171.05 s |      141.59 s |
+| WebKit                |  1,000 | Revised |         20.03 s |          5.54 s |          21.05 s |        5.41 s |
+| Chromium              | 10,000 | Earlier |        176.35 s |        127.92 s |         170.60 s |      125.95 s |
+| Chromium              | 10,000 | Revised |         14.33 s |         20.77 s |          14.27 s |       20.48 s |
+
+These are single observations during other local builds, with different random attachment bytes. They include Playwright interaction and download retrieval. They exclude fixture generation, browser startup, the edit, search, reload and independent verification. The earlier editor was built from `5d6da59`. Search and opening the last note took about 2.1 seconds in the revised 10,000-note run, including UI work and initial indexing. The timed runs do not establish phone performance or maximum capacity.
+
+Profiling in a separate WebKit session showed repeated Blob reads, sequential digest waits and two redundant lookups per imported entry. The [archive reader](../packages/storage/archive.ts) now retains one 256 KiB read-ahead window and checks small inputs in batches of up to 32, totalling at most 1 MiB. The ZIP parser and individual attachment reads can still allocate larger buffers. A [new vault](../packages/storage/db.ts) uses insert-only writes in a single transaction, so a key collision aborts the entire import. Existing vault edits retain their revision and conflict checks. [Tests](../tests/archive.test.ts) cover range reads, cancellation, CRC and hash failures, invalid UTF-8 and transaction rollback.
+
+After the production build and local Playwright setup, repeat with the commands below. The optional final number sets the attachment size in MiB.
+
+```sh
+node tests/manual/portability.mjs 1000 both
+node tests/manual/portability.mjs 10000 chromium
+node tests/manual/portability.mjs 10000 chromium 36
+```
+
 ## Windows with Node 26
 
 On 12 December 2026, `npm run benchmark` ran on Windows 11 x64 with Node 26.15.0. Each row is one synthetic in-memory run. Times are milliseconds. Search percentiles use 15 indexed lookups with a distinct needle in each. Heap is the process sample after each run, rounded to MiB. It includes earlier allocations and garbage collection effects.

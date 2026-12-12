@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { fileProgress } from './file-progress.ts'
 import { ArrowRight, FolderSync, ShieldCheck } from 'lucide-react'
 import { db } from '../../packages/storage/db.ts'
 import { Danger, Mark, Modal } from '../../packages/ui/controls.tsx'
@@ -37,7 +38,7 @@ export function CopyTo({
       const { stageCopy } = await import('../../packages/sync/migrate.ts')
       const result = await stageCopy(db, v.id, to.id, provider(c), {
         signal: ctl.signal,
-        progress: (i, n) => say('Preparing snapshot · ' + i + ' / ' + n),
+        progress: fileProgress((i, n) => say('Preparing snapshot · ' + i + ' / ' + n)),
       })
       select(result)
     } catch (e) {

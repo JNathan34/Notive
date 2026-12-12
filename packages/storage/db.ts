@@ -255,7 +255,7 @@ export class Library extends Dexie {
     await prepareAttachments(writes)
     await this.transaction('rw', this.tablesForWrite(), async () => {
       await this.vaults.add(v)
-      const entries = await this.commit(v.id, writes, 'Import')
+      const entries = await this.commitBatch(v.id, writes, 'Import', 'initial')
       if (settings) {
         v = restorePortable(v, entries, settings)
         await this.vaults.put(v)
@@ -297,6 +297,14 @@ export class Library extends Dexie {
     reason: string,
     source: 'local' | 'remote' = 'local',
   ) {
+    return this.commitBatch(vault, writes, reason, source)
+  }
+  private async commitBatch(
+    vault: string,
+    writes: RevisionWrite[],
+    reason: string,
+    source: 'local' | 'remote' | 'initial',
+  ) {
     await prepareAttachments(writes)
     return this.transaction('rw', this.tablesForWrite(), async () => {
       const v = await this.vault(vault)
@@ -307,7 +315,13 @@ export class Library extends Dexie {
       if (!writes.length) return [] as Entry[]
       const ids = writes.map((w) => w.entry.id)
       if (new Set(ids).size !== ids.length) throw Error('Overlapping file operations.')
-      const before = await this.files.bulkGet(ids)
+      // The first writes to a brand-new vault have fresh, app-generated IDs. Use
+      // insert-only writes so even a key collision aborts the entire import,
+      // without two unnecessary IndexedDB lookups for every imported entry.
+      const initial = source === 'initial'
+      const before: (Entry | undefined)[] = initial
+        ? Array.from({ length: ids.length }, () => undefined)
+        : await this.files.bulkGet(ids)
       const next: Entry[] = [],
         versions: Snapshot[] = [],
         pending: Dirty[] = [],
@@ -333,7 +347,7 @@ export class Library extends Dexie {
         if (file.deferred && file.kind !== 'asset')
           throw Error('Only attachments support on-demand download.')
         if (file.kind === 'asset') {
-          if (source === 'local' && (old?.deferred || file.deferred))
+          if (source !== 'remote' && (old?.deferred || file.deferred))
             throw Error('Download ' + path + ' for offline use before editing or moving this item.')
           if (data) {
             file.deferred = undefined
@@ -354,7 +368,7 @@ export class Library extends Dexie {
           versions.push({ id: id(), file: f.id, vault, time: now, reason, entry: old })
         if (structural && !file.deleted) for (const p of foldersOf(path)) missing.add(p)
         next.push(file)
-        if (v.connection && source === 'local' && (file.kind !== 'folder' || structural))
+        if (v.connection && source !== 'remote' && (file.kind !== 'folder' || structural))
           pending.push({ id: f.id, vault, rev: file.rev, queued: now })
       }
       if (structural) {
@@ -371,11 +385,14 @@ export class Library extends Dexie {
       await this.history.bulkAdd(versions)
       if (source === 'local') {
         const unresolved = await this.conflicts.bulkGet(ids)
-        for (const [i, c] of unresolved.entries())
-          if (c)
-            await this.conflicts.put({ ...c, local: next[i], time: Math.max(Date.now(), c.time + 1) })
+        for (const [i, c] of unresolved.entries()) {
+          if (!c) continue
+          if (c.vault !== vault) throw Error('Vault mismatch.')
+          await this.conflicts.put({ ...c, local: next[i], time: Math.max(Date.now(), c.time + 1) })
+        }
       }
-      await this.files.bulkPut(next)
+      if (initial) await this.files.bulkAdd(next)
+      else await this.files.bulkPut(next)
       const layout =
         structural ||
         next.some(
@@ -385,7 +402,8 @@ export class Library extends Dexie {
             f.deferred !== before[i]?.deferred,
         )
       await this.noteChanges(vault, layout ? undefined : ids)
-      await this.dirty.bulkPut(pending)
+      if (initial) await this.dirty.bulkAdd(pending)
+      else await this.dirty.bulkPut(pending)
       if (source === 'remote') await this.dirty.bulkDelete(ids)
       if (reason === 'Typing') {
         for (const file of versions) {

@@ -344,6 +344,84 @@ test('renders a local PDF and keeps malformed originals downloadable', async ({ 
   expect(await readFile(await download.path(), 'utf8')).toBe('%PDF-1.4\ntruncated')
 })
 
+test('cancels ZIP import and verification without a partial vault or a download, then retries', async ({
+  page,
+}) => {
+  const content = 'Verify the last note · 川'
+  const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false })
+  await writer.add('Notebook.md', new BlobReader(new Blob([content])))
+  const file = {
+    name: 'Notebook.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await (await writer.close()).arrayBuffer()),
+  }
+  const downloads: string[] = []
+  page.on('download', (item) => downloads.push(item.suggestedFilename()))
+  await page.goto('/')
+  // Pause just before the real digest of this note resolves. This controls the
+  // timing of cancellation without changing a single byte or checksum.
+  const pause = (occurrence: number) =>
+    page.evaluate(
+      ({ content, occurrence }) => {
+        const proto = Object.getPrototypeOf(crypto.subtle) as SubtleCrypto
+        const original = proto.digest
+        proto.digest = async function (algorithm, data) {
+          const digest = await original.call(this, algorithm, data)
+          if (new TextDecoder().decode(data) === content && --occurrence === 0) {
+            proto.digest = original
+            document.body.dataset.checksum = 'waiting'
+            await new Promise<void>((resolve) =>
+              document.addEventListener('resume-checksum', () => resolve(), { once: true }),
+            )
+            delete document.body.dataset.checksum
+          }
+          return digest
+        }
+      },
+      { content, occurrence },
+    )
+  const resume = () => page.evaluate(() => document.dispatchEvent(new Event('resume-checksum')))
+  const held = () => expect(page.locator('body')).toHaveAttribute('data-checksum', 'waiting')
+  await button(page, 'Import an existing vault').click()
+  const input = page.locator('input[accept=".zip"]')
+  await pause(1)
+  await input.setInputFiles(file)
+  await held()
+  await button(dialog(page), 'Cancel').click()
+  await resume()
+  await expect(dialog(page)).toContainText('Import cancelled. No changes made.')
+  await expect(button(dialog(page), 'Import as new vault')).toHaveCount(0)
+  await input.setInputFiles(file)
+  await page.getByLabel('Ask this browser to keep local data').uncheck()
+  await button(dialog(page), 'Import as new vault').click()
+  await expect(editor(page)).toContainText(content)
+  const start = button(page.locator('footer'), 'Export vault')
+  for (const [at, label] of [
+    [1, 'Packing ZIP'],
+    [2, 'Verifying ZIP'],
+  ] as const) {
+    await pause(at)
+    await start.click()
+    await held()
+    const progress = page.locator('.toast').filter({ hasText: label })
+    await button(progress, 'Cancel').click()
+    await resume()
+    await expect(progress).toHaveCount(0)
+    await expect(page.getByText('Export cancelled.', { exact: true })).toBeVisible()
+    expect(downloads).toHaveLength(0)
+  }
+  await page.reload()
+  await expect(editor(page)).toContainText(content)
+  const saved = page.waitForEvent('download')
+  await start.click()
+  const bytes = new Uint8Array(await readFile(await (await saved).path()))
+  const verified = await readZip(new Blob([bytes]))
+  expect(verified.verified).toBe(true)
+  expect(verified.items).toHaveLength(1)
+  expect(verified.items[0].file.text).toBe(content)
+  expect(downloads).toHaveLength(1)
+})
+
 test('attachment reads stay with the originating note and remain cancellable', async ({ page }) => {
   await createVault(page)
   await note(page, 'Neighbour', 'Keep this note untouched')

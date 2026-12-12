@@ -1,4 +1,5 @@
 import { OfflineLabel } from './Availability.tsx'
+import { fileProgress } from './file-progress.ts'
 import { mobileHost } from '../../packages/providers/shell.ts'
 import { useRef, useState, type ReactNode } from 'react'
 import {
@@ -202,9 +203,10 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
       const { readZip, readFolder } = await import('../../packages/storage/archive.ts')
       const opts = {
         signal: controller.signal,
-        progress: (n: number, total: number) => setBusy(`Checking ${n} of ${total} files…`),
+        progress: fileProgress((n, total) => setBusy(`Checking ${n} of ${total} files…`)),
       }
       const result = await (directory ? readFolder(files, opts) : readZip(files[0], opts))
+      controller.signal.throwIfAborted()
       setReport(result)
       setName(
         directory ? files[0].webkitRelativePath.split('/')[0] : files[0].name.replace(/\.zip$/i, ''),

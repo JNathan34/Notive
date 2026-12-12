@@ -50,6 +50,7 @@ import {
   SearchResults,
 } from './Views.tsx'
 import { TransferReview } from './Transfer.tsx'
+import { fileProgress } from './file-progress.ts'
 import { useSync, SyncView } from './Sync.tsx'
 const AIConnections = lazy(() =>
   import('./AIConnections.tsx').then((m) => ({ default: m.AIConnections })),
@@ -143,8 +144,8 @@ function Desk({
   const [due, schedule] = useState(''),
     [priority, rank] = useState(''),
     [repeat, recur] = useState('')
-  const [backing, setBacking] = useState('')
-  const cancelExport = useRef<AbortController | null>(null)
+  const [backing, setBacking] = useState<{ label: string; cancel?: () => void }>()
+  const exporting = useRef(false)
   const editor = useRef<EditorHandle | null>(null),
     sideEditor = useRef<EditorHandle | null>(null)
   const drafts = useDrafts(records, say)
@@ -306,23 +307,30 @@ function Desk({
     show('palette')
   }
   const backup = async (folder = '') => {
-    if (cancelExport.current) throw Error('An export is already running.')
-    await drafts.flush()
-    const ctl = (cancelExport.current = new AbortController())
+    if (exporting.current) throw Error('An export is already running.')
+    exporting.current = true
+    const ctl = new AbortController()
+    const status = (label: string) => setBacking({ label, cancel: () => ctl.abort() })
     try {
+      status('Preparing ZIP…')
+      await drafts.flush()
+      ctl.signal.throwIfAborted()
       const { exportZip, download } = await import('../../packages/storage/archive.ts')
       const blob = await exportZip(db, v.id, folder, {
         signal: ctl.signal,
-        progress: (n, total) => setBacking('Verifying ZIP · ' + n + ' / ' + total),
+        progress: fileProgress((n, total) => status('Packing ZIP · ' + n + ' / ' + total)),
+        verifyProgress: fileProgress((n, total) => status('Verifying ZIP · ' + n + ' / ' + total)),
       })
+      ctl.signal.throwIfAborted()
+      setBacking({ label: 'Saving ZIP…' })
       await download(blob, (leaf(folder) || v.name) + ' ' + dateKey() + '.zip')
       say('ZIP verified. Keep the download somewhere safe.')
     } catch (e) {
       if (!ctl.signal.aborted) throw e
       else say('Export cancelled.')
     } finally {
-      setBacking('')
-      cancelExport.current = null
+      setBacking(undefined)
+      exporting.current = false
     }
   }
   const daily = (key?: string, period: Period = 'day') =>
@@ -1024,8 +1032,8 @@ function Desk({
       )}
       {backing && (
         <div className="toast" role="status">
-          {backing}
-          <button onClick={() => cancelExport.current?.abort()}>Cancel</button>
+          {backing.label}
+          {backing.cancel && <button onClick={backing.cancel}>Cancel</button>}
         </div>
       )}
     </div>
