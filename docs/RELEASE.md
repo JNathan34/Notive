@@ -18,6 +18,12 @@
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact nine private packages. Rebuilds can differ, particularly for native installers. From the review folder with the four platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
 
+### Windows and Android only
+
+The smaller `Notive-0.1.0-Devices.zip` contains both Windows installers, the Android review APK, the Field atlas ZIP, notices and setup instructions. Its SHA-256 is `7ea14f87d54af4e1f2d4c39d6c8bd63dec840854d3c37d74d6407783fa129339`. Extract it before opening `START-HERE.txt`. Copy the APK and the sample ZIP to a disposable Android phone separately. Compare each installer with the private record above. These native packages, portable files and the static site were built from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac).
+
+The two Linux entries in the list currently identify the earlier `82f57ec` offline images for comparison only. Keep them off any service. The password change fix is in the newer source and the replacement images are under test.
+
 ## Offline review folder
 
 Extract the whole private ZIP and open `START-HERE.html` locally. The download page lists the two installers, the Android APK, the portable archive and both Docker images. Open **Check a download with SHA-256** and select one of those six files with its original name. The browser checks the name, length and bytes on the device. It cannot authenticate the copy of the guide. Compare its digest list with the [independent record](review-0.1.0.sha256). If a check fails, stop and obtain a trusted copy. Manual digests remain available without JavaScript. Open **Offline handbook** for installation, recovery, provider configuration and self-hosting. The handbook and the Field atlas sample work without a connection. The companion `START-HERE.md` links to source, hosting and test evidence. Do not publish this folder with the website.

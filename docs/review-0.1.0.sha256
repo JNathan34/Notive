@@ -1,9 +1,9 @@
-1bf8da37ce0cfe46dcbdacb271cfba5f2f210c772b99ca3ed958d4dfd559a26c  Windows/Notive_0.1.0_x64-setup.exe
-7e4c1091e287f55d145b75cf1f8302d6c116eed98f93f858030f46a518dbe0b9  Windows/Notive_0.1.0_arm64-setup.exe
-b23be87c0e728e26303ab904d74e6da58d3f175c2b2fd88b741a25fdfaeb5910  Mobile/Notive-0.1.0-review.apk
-5e66f30c161924134447884f11bb08f11275cac0a6868448d831b34587bbaf2b  Mobile/Notive-0.1.0-unsigned.aab
+052d2a38abc0c252432e1d4437e76042e925b7b439d2d63943057cc5b12b6b5c  Windows/Notive_0.1.0_x64-setup.exe
+769ee42a7d5cebd2526016cdb6f46617350e4c6138a1361c11d94d0ab9a1c616  Windows/Notive_0.1.0_arm64-setup.exe
+0ee990d6a9e65dc3e4d88e1d609e3d53de5a035b41c68fc141d6c4d2e31f2c21  Mobile/Notive-0.1.0-review.apk
+2da3c388f136c178c980f9b14406dad5bdbb6435c0d94677c8e7baeae5843892  Mobile/Notive-0.1.0-unsigned.aab
 489ab6ce88e938967176dfb9df17d8ed4d15ba9b2ba99f15fdef028f049aff5d  Mobile/Testing/Notive-0.1.0-androidTest.apk
-b7b997e1e638c7f65892bd8c70966c25710dd1f41f7877374b1337286851e69c  Portable/Notive-0.1.0-local.zip
-1d2f5caf3dcbd6a3293fef07296db3e6b808c7403111361ae837a90ad36e0fea  Portable/Notive-0.1.0.mjs
+054780098a19e48dc3387c7b901993d600a7aa776a7bd0bf4f54e33ed46e8b6d  Portable/Notive-0.1.0-local.zip
+bcef54f4feab84b30c25b7c0565effdc7cc5b9d3b8d0e495c6ccf5f3de21e1a6  Portable/Notive-0.1.0.mjs
 9120322e56e37ffffc5f6d48fc7419ec48d4de9a309423a156dde5dd4fe2079c  Docker/amd64/Notive-0.1.0-linux-amd64.tar.gz
 d750321aa21c11f348ec6292251a8878802f4fcef91a31811dfc83aba972de3a  Docker/arm64/Notive-0.1.0-linux-arm64.tar.gz

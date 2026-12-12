@@ -4,7 +4,7 @@
 
 ## What is live
 
-The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `7adaa563-25bf-4b2d-87a5-49b9d2c7f6a9` from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac). This update improves ZIP imports, exports and cancellation. Cloudflare uploaded 15 files and reused 51. Both [upgrade tests](#site-updates) passed locally using the previous and current exports. All checks after the initial deployment ran locally.
+The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `7adaa563-25bf-4b2d-87a5-49b9d2c7f6a9` from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac). This update improves ZIP imports, exports and cancellation. Cloudflare uploaded 15 files and reused 51. Both [upgrade and rollback tests](#site-updates) passed locally using the previous and current exports. All checks after the initial deployment ran locally.
 
 The private hosting folder contains both exports. The rollback target is deployment `0fc8c43f-7501-4fb4-a2eb-ae220baab901`, version `d97aaa75-f3e2-4b17-ac0e-c4060b3e2041` from [52d10da](https://github.com/JNathan34/folio/commit/52d10da9ac5a6adaf30bd468febfc69df305004e). That version reduced the size of two illustrations.
 
@@ -52,7 +52,7 @@ node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/sit
 node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/site-only chrome
 ```
 
-The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. Keep the old archive until recovery checks pass.
+The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. For the rollback drill, reverse the two directories in both commands. Keep the old archive until recovery checks pass. Both directions passed with the 52d10da and 09169b9 archives in Chrome 159 and Chromium 160. These local tests never move the live route.
 
 Confirm the account, existing version, free plans, route, Worker name and bindings in **Cloudflare → Workers & Pages → notive**. Stop on any unexpected existing service or changed resource. Use the specific configuration for the target.
 
