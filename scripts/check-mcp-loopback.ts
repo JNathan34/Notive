@@ -114,6 +114,7 @@ export type Loopback = {
   dir: string
   caFile: string
   ownerOrigin: string
+  signIn: (submit: (user: string, pass: string) => Promise<void>) => Promise<void>
   issuer: string
   resource: string
   token: (claims?: Claims) => Promise<string>
@@ -230,9 +231,10 @@ export async function withMcpLoopback<T>(check: (site: Loopback) => Promise<T>):
         body: body === undefined ? undefined : JSON.stringify(body),
       })
     }
+    const password = id() + id()
     const setup = await owner(api + '/setup', {
       username: 'test-owner',
-      password: id() + id(),
+      password,
       key: optionsForSite.setup,
     })
     if (!setup.ok) throw Error('Disposable owner setup failed.')
@@ -270,6 +272,7 @@ export async function withMcpLoopback<T>(check: (site: Loopback) => Promise<T>):
       dir,
       caFile,
       ownerOrigin,
+      signIn: (submit) => submit('test-owner', password),
       issuer,
       resource,
       token,

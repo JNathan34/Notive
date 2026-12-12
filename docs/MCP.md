@@ -138,7 +138,9 @@ Start with a disposable note. Verify the returned vault and folder before granti
 
 In **AI Connections**, choose **Refresh** and **Review changes**. Check the client name, every path and move destination and both versions of the Markdown. Content in this view is inert. Choose **Cancel** to leave the request pending, **Reject** to refuse it or **Approve changes** to apply the comparison. Only the authenticated owner sees the comparison. If another device changes the note, fetch a new proposal. After an approved change, use **Undo** while the recorded revision is current. The [owner review API](API.md#owner-review-in-private-api-110) describes checks and limits.
 
-![A real approval window with a synthetic SDK proposal](screenshots/review.jpg)
+![The Notive owner compares a proposed checklist with the current note](screenshots/review.jpg)
+
+Reproduce this with `npm run check:review` after building the app and installing Playwright Chromium. The [browser check](../scripts/check-mcp-review.mjs) uses the real HTTPS SDK, an isolated issuer and a second owner session. It covers a phone-width comparison, rejection of a stale approval after a concurrent edit, literal script and bidirectional text, a new decision, the audit log and exact restoration through Undo. Add `-- --screenshots` only when refreshing the synthetic review and onboarding captures.
 
 ## Tool contract
 

@@ -21,6 +21,7 @@
     "build:site": "node scripts/build-site.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "check:mcp": "node scripts/check-mcp-codex.ts",
+    "check:review": "node scripts/check-mcp-review.mjs",
     "start": "node apps/server/main.ts",
     "mcp": "node apps/mcp/main.ts",
     "e2e": "playwright test",

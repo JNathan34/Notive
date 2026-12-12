@@ -28,6 +28,7 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium webkit
       - run: npm run e2e
       - run: npm run check:pairing
+      - run: npm run check:review
       - name: Install in a temporary Chromium profile and restart offline
         run: npm run check:pwa
       - name: Exercise the packaged Workers runtime locally with synthetic providers
