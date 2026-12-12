@@ -1,8 +1,10 @@
 # Project status
 
-## 12 December 2026 · private development snapshot
+## 12 December 2026 · private development snapshot R4
 
 **Folio has not met the full MVP or production acceptance criteria.** The local-first application is functional in Chromium. Provider, Node, native, real-device and deployment verification gates remain open. No paid services, public infrastructure, licence selection, production credentials, package publication or repository publication.
+
+**Use R4 for further testing.** We reproduced a race in R3 where an earlier response could change a local vault after a second window paused sync or removed its connection. R4 rechecks the current sync attempt through publication, guards a restored file against a delayed deletion and stops later upload parts. A request already accepted upstream can still take effect. Back up before updating and review pending changes on resume.
 
 ### Implemented in source
 
@@ -18,27 +20,29 @@
 
 ### Executed checks
 
-- 97 browser-adapted cases passed together in Chromium. The harness used project test functions with Chai assertions, esbuild-wasm, real IndexedDB, Web Crypto, SQLite WASM and official MCP SDK packages. Service worker events used a simulated cache. Provider HTTP, OIDC endpoints, native invocations and disk failure conditions were fixtures. These results are distinct from running Vitest or the Node server.
+- 104 browser-adapted cases passed together in Chromium. The harness used project test functions with Chai assertions, esbuild-wasm, real IndexedDB, Web Crypto, SQLite WASM and official MCP SDK packages. Service worker events used a simulated cache. Provider HTTP, OIDC endpoints, native invocations and disk failure conditions were fixtures. These results are distinct from running Vitest or the Node server.
+- 13 more tests passed under a separate Chromium harness. Nine exercised the Fastify service and disk adapter, one used the official MCP client with Streamable HTTP, two exercised STDIO framing and one covered the hosted Dropbox broker against a simulated App Folder. Native streams, filesystem, databases, network and password hashing used substitutes. See [exact limits](docs/VALIDATION.md#r4-server-and-transport-checks).
 - Six additional checks passed for same-size external edits, manual verification and a cancelled scan. Eight two-replica checks passed against a shared test folder using separate databases. See the [method and API validation record](docs/VALIDATION.md#additional-integration-evidence).
 - 15 additional checks passed against a real, disposable browser-managed folder, including reopening a stored handle, empty folders, verified writes, an external modification, recovery copies and clean detachment.
-- Strict type checking succeeded with the TypeScript 6.0.3 browser compiler. The native project pin is 7.0.2. Prettier's standalone formatter was applied in the staging browser. The Compose documents, both CI workflows and both issue forms parsed as YAML.
+- Strict type checking succeeded with the TypeScript 6.0.3 browser compiler on 159 project inputs across 847 files including dependencies. The native project pin is 7.0.2. Prettier's standalone formatter was applied in the staging browser. The Compose documents, both CI workflows and both issue forms parsed as YAML.
 - In the actual Chromium interface exercised local creation, editor and reader, backlinks, version history, safe link repair after a stale edit, YAML properties and search, graph, canvas, recurring tasks, trash recovery, portrait and landscape layouts and a folder disconnected from network access. A 51-file Obsidian fixture skipped its plugin and independently round-tripped all 50 supported files. The bundled portable UI reopened a three-note test vault with its note text and backlink intact. After deleting only that synthetic IndexedDB database, the missing-vault warning appeared. ZIP recovery restored all three Markdown files byte for byte and rebuilt the backlink.
 - Checked attachment cancellation, switching notes during an upload, PDF page navigation, zoom, text extraction and byte-preserving recovery of rejected previews in Chromium. The file and link commit is atomic in IndexedDB. A worker uses incremental tag and link membership, a bounded update journal and cached note summaries. The tests cover changed tasks and tags, skipped revisions and vault boundaries.
 - Checked 12 desktop states in light and dark themes with axe-core after fixing text contrast, names, headings and landmarks. Phone navigation, focus return and the keyboard graph list were also exercised. Real-device and screen-reader checks remain open. See [scope](docs/VALIDATION.md#accessibility-checks).
 - [Benchmarks](docs/BENCHMARKS.md) record actual browser results for 1,000, 10,000 and 50,000 synthetic notes. Hardware acceleration and physical device memory still need measurement.
+- A browser port of npm 10.1.0 completed clean, script-free installs of both the production and development trees in disposable memory filesystems. The harness checked the downloaded package hashes. Platform binaries, actual Node 26 installation and security advisories still need host verification.
 - The [failure matrix](docs/VALIDATION.md) distinguishes exercised paths from tests still requiring live systems. The initial source snapshot and subsequent builds are separate private development artifacts.
 
 ### Current engineering decisions and limitations
 
 Each vault has one primary location. Server state, credentials and independent backups stay out of Markdown. The hosted broker handles plaintext during sync, including temporary encrypted staging for large files. Recovery snapshots and approval limit damage on providers with preflight-only updates. They cannot eliminate races with independent external editors. ZIP imports are bounded at 512 MiB total and 96 MiB per file. Built-in server snapshot limits and recovery steps are in [hosting](docs/HOSTING.md).
 
-The execution environment prevented all shell startup while mounting the read-only `.git` path. Direct workspace patches also failed. Staging used an isolated browser compiler and private archives. No local repository files or Git commits were created. No existing user vault was used. The package lock was assembled from the registry with integrity metadata and compatible ranges. A clean npm installation and native tool run are still mandatory.
+The development environment could not start a shell while mounting the read-only `.git` path. Direct workspace patches also failed. The original workspace remains unchanged. Source and milestones were created in a private in-memory Git filesystem. The R4 package carries a Git bundle and a source ZIP. An independent checkout of the pre-documentation build restored all 239 files across 10 commits. Another ZIP library verified every member. The [package instructions](README.md#open-the-source-package) explain how to restore the history or just the files. No existing user vault was used. The package lock was assembled from the registry with integrity metadata and compatible ranges. Run a clean installation on the target operating system before relying on it.
 
 ### Required external checks and credentials
 
 1. Run [the host verification sequence](CONTRIBUTING.md), Node-only server and STDIO tests, the Playwright projects, actual installed service worker, dependency advisories and Docker on both target architectures. The browser advisory lookup could not complete. Perform a real backup and disaster recovery rehearsal.
 2. Supply operator-owned test registrations and accounts for [Dropbox, Google, Microsoft](docs/CLOUD.md), and an HTTPS test deployment. Prove Dropbox first, then verify each remaining adapter independently. Check restrictive grants, quotas, lost sessions and two-device conflict recovery live.
-3. Use a test OIDC provider and a separately configured OAuth issuer with MCP clients. The SDK in-process initialization does not establish product-specific compatibility. No live ChatGPT, Codex or Claude workspace is connected.
+3. Use a test OIDC provider and a separately configured OAuth issuer with MCP clients. In-process SDK and simulated issuer tests cannot establish product-specific compatibility. No live ChatGPT, Codex or Claude workspace is connected.
 4. Build, audit and test [desktop targets](apps/desktop/README.md) independently. Review physical mobile devices, screen readers, actual memory, GPU, storage pressure and OS background lifecycle. A future native mobile wrapper remains optional.
 
 The [roadmap](docs/ROADMAP.md) is the prioritized backlog. The next milestone is host and live storage verification. Nothing has been deployed.

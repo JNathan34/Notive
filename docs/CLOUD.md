@@ -44,6 +44,10 @@ Keep the app open during a transfer. Mobile background work depends on OS schedu
 
 To move a vault, complete sync and download a verified local backup. Start transfer to a **new empty destination**. Inspect the copied paths and checksums. Explicitly activate the verified copy. Retain the original for recovery and reconnect other devices to the new location. Do not point the old and new engines at the same tree. To disconnect, resolve pending uploads and download any remote-only assets first. Disconnect removes the stored provider connection and disables matching backup jobs. Revoke application access at the provider too. Neither action deletes provider notes.
 
+## What the local fixture verifies
+
+The [Dropbox exercise](../tests/cloud-http.test.ts) routes the storage check through the actual Fastify broker. An in-memory [App Folder fixture](../tests/dropbox-fixture.ts) responds to the OAuth and Dropbox requests. It tests state reuse, renewal, revision checks, a Unicode move, history, binary staging, a zero-length file, trash and disconnection. It cannot establish which scopes a real account will receive or how the service will behave under load. Google and Microsoft still need independent account tests. See [validation](VALIDATION.md#r4-server-and-transport-checks).
+
 ## Required live checks
 
 1. First validate Dropbox end to end. Use a separate app and an empty test account on an HTTPS test deployment. Install dependencies and run `npx playwright install chromium`. In an interactive terminal run the following command, substituting the test origin.

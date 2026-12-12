@@ -2,6 +2,15 @@
 
 ## Unreleased · 0.1.0 development snapshot
 
+### R4
+
+- Protected the local copy against stale results across pause, resume, disconnection, rebinding and failed attempts. Recheck queued deletions and stop sending further upload parts when an attempt expires.
+- Added file identity checks while reading from the server filesystem and a common 512 KiB request limit for both MCP transports.
+- Added Fastify tests for two signed-in replicas, SDK tests for streamed input and remote approval and a simulated Dropbox sign-in and transfer exercise.
+- Packaged Git history alongside the source ZIP. Review the [validation record](docs/VALIDATION.md) for the test environment and remaining host checks.
+
+### Earlier private snapshots
+
 - Created the private TypeScript workspace, responsive PWA source and shared Markdown storage, indexing, graph and editing packages.
 - Added local and selected-folder vaults, properties and link repair, verified archive import and export, history, planning, tasks, templates and JSON Canvas.
 - Added queued offline sync with conflict drafts, guarded migration, large-file transfer resumption and opt-in server backup destinations.

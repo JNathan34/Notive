@@ -2,7 +2,7 @@
 
 Folio is a local-first Markdown workspace. Write a note, type `[[a related idea]]`, open its backlinks, and follow your connections on a graph. Keep your vault on one device, in a folder you choose, or on a private server. Notes, attachments and canvases can leave the application as ordinary files.
 
-**Private development build · 0.1.0.** Folio is a working name. The local editor and shared logic have been exercised in Chromium. The cloud adapters still need independent account tests. Native builds, the Node service and Docker have not passed their release checks. Start with a disposable copy. See [progress](PROGRESS.md) before choosing a storage mode.
+**Private development build · 0.1.0 · R4.** Folio is a working name. The local editor and shared logic have been exercised in Chromium. The cloud adapters still need independent account tests. Native builds, the Node service and Docker have not passed their release checks. Start with a disposable copy. See [progress](PROGRESS.md) before choosing a storage mode.
 
 ![The working Folio reader, file tree and note details](docs/screenshots/reading.jpg)
 
@@ -10,9 +10,28 @@ Folio is a local-first Markdown workspace. Write a note, type `[[a related idea]
 
 If you received the one-file evaluation build, save the full code block as `folio.mjs` and run `node folio.mjs` with Node 26. Visit http://127.0.0.1:4173. The embedded ZIP is checked in memory. The local launcher has no cloud credentials, backend, MCP host or installation step. [Portable instructions](docs/PORTABLE.md) cover verification and the alternative ZIP launch.
 
+## Open the source package
+
+If you received the source script, copy its complete code block to `folio-source.mjs` in a fresh directory. Run it with Node 26. It has no external dependencies. The first command checks both embedded archives without writing. The second creates a new `Folio-R4` directory and refuses an existing one.
+
+```sh
+node folio-source.mjs --verify
+node folio-source.mjs
+```
+
+You can extract `Folio-R4/folio-source.zip` using an ordinary ZIP reader. To keep the Git history, use these commands instead.
+
+```sh
+git clone --branch main Folio-R4/folio.bundle folio
+cd folio
+git fsck --full
+```
+
+**Update from R3 before testing sync.** Export a separate backup before switching builds. R4 stops late sync results from changing a vault after a second window pauses or disconnects it. If a request already reached storage, check **Sync activity** and preview the next sync before resuming. See the [verification notes](docs/VALIDATION.md#r4-regressions).
+
 ## Try the web app
 
-Install Node 26 with npm. Extract the source into a fresh directory. From the repository root run the following commands.
+With Node 26 and npm installed, run the following commands from the extracted or cloned repository root.
 
 ```sh
 npm ci --ignore-scripts
