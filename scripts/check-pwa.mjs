@@ -15,6 +15,10 @@ import { readZip } from '../packages/storage/archive.ts'
 const channel = process.argv[2] || 'chromium'
 if (!['chromium', 'chrome', 'msedge'].includes(channel))
   throw Error('Choose chromium, chrome or msedge.')
+// Edge 159 accepts installation in headless mode but times out opening the
+// standalone app. Use the installed browser on a Windows desktop, with the
+// same separate profile and launch assertions as the other channels.
+const desktopEdge = channel === 'msedge' && process.platform === 'win32'
 const folder = await realpath(await mkdtemp(join(tmpdir(), 'notive-install-')))
 const profile = join(folder, 'browser')
 const fixture = join(folder, 'server')
@@ -93,23 +97,33 @@ async function stop() {
 async function open(offline = false) {
   ctx = await chromium.launchPersistentContext(profile, {
     channel,
-    headless: true,
+    headless: !desktopEdge,
+    ...(desktopEdge && { chromiumSandbox: true }),
     viewport: null,
     acceptDownloads: true,
-    args: ['--window-size=1370,910', '--no-default-browser-check', '--disable-background-networking'],
+    args: [
+      ...(desktopEdge ? ['--window-position=-12000,-12000', '--start-minimized'] : []),
+      '--window-size=1370,910',
+      '--no-default-browser-check',
+      '--disable-background-networking',
+    ],
   })
   ctx.setDefaultTimeout(15000)
   if (offline) await ctx.setOffline(true)
   debuggerApi = await ctx.browser().newBrowserCDPSession()
 }
 async function launch() {
+  if (desktopEdge) {
+    const state = await debuggerApi.send('PWA.getOsAppState', { manifestId })
+    assert.ok(Array.isArray(state.fileHandlers))
+  }
   const arrival = ctx.waitForEvent('page')
   const [{ targetId }, p] = await Promise.all([debuggerApi.send('PWA.launch', { manifestId }), arrival])
   await p.waitForURL(base + '/app/')
   await p.waitForFunction(() => matchMedia('(display-mode: standalone)').matches)
   await debuggerApi.send('Browser.setWindowBounds', {
     windowId: (await debuggerApi.send('Browser.getWindowForTarget', { targetId })).windowId,
-    bounds: { width: 1320, height: 865 },
+    bounds: { width: 1320, height: 865, ...(desktopEdge && { left: -12000, top: -12000 }) },
   })
   await expect.poll(() => p.evaluate(() => innerWidth)).toBeGreaterThan(990)
   return p
@@ -183,6 +197,7 @@ try {
   await debuggerApi.send('PWA.install', { manifestId, installUrlOrBundleUrl: base + '/app/' })
   installed = true
   await debuggerApi.send('PWA.changeAppUserSettings', { manifestId, displayMode: 'standalone' })
+  if (desktopEdge) await initial.goto('about:blank')
   let p = await launch()
   await initial.close()
   phase = 'owner setup and initial sync'

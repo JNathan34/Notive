@@ -4,7 +4,9 @@
 
 ## What is live
 
-The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare version `3c82a5b6-0c30-44b5-9dd5-e80c38a25e5a` published the site and app from [b14c98e](https://github.com/JNathan34/folio/commit/b14c98e03d03cc3f3064c7838efb6da118380857). All 66 asset responses matched the build. Installed Chrome 159 reopened twice offline, saved a Unicode note and recovered its bytes from the exported ZIP.
+The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `2546430b-c76a-4b3e-8380-9241b33a3ebe` from [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52). The update fixed search results when Enter is pressed before indexing finishes. Cloudflare uploaded 15 changed files and reused 51. Both Chrome 159 and Chromium 160 passed the [two-build upgrade check](#site-updates) on loopback. Verification of this revision was local only. Keep the trusted static archive and the previous deployment ID `919dfcca-ec58-4adc-80e4-db7a45fa1739` for rollback.
+
+Earlier that day, Cloudflare version `3c82a5b6-0c30-44b5-9dd5-e80c38a25e5a` published the site and app from [b14c98e](https://github.com/JNathan34/folio/commit/b14c98e03d03cc3f3064c7838efb6da118380857). All 66 asset responses matched the build. Installed Chrome 159 reopened twice offline, saved a Unicode note and recovered its bytes from the exported ZIP.
 
 **Vaults stay local.** Opening the site involves normal web requests to Cloudflare. Writing a local note does not send that note to the host. The site has no server script, provider credentials, device approval service, hosted sync or MCP. Its availability file reports `{"storage":"local"}`. The Git repository, installers and private Docker service remain separate. The public pages request no indexing. Anyone with the address can open them.
 
