@@ -43,7 +43,15 @@ done
 echo "Logical CPUs: $(nproc)"
 awk '/MemAvailable:/ {printf "Available RAM: %d MiB\n", $2 / 1024}' /proc/meminfo
 df -Ph "$RUNNER_TEMP" | tail -1 | awk '{print "Free disk: " $4}'
-export ANDROID_AVD_HOME="$RUNNER_TEMP/notive-avd"
+free_kib() { df -Pk "$1" | awk 'END{print $4}'; }
+scratch="$RUNNER_TEMP"
+# Some hosted workers have an additional temporary data disk. Leave the
+# runner's preinstalled SDKs, system packages and unrelated files intact.
+if mountpoint -q /mnt && [[ "$(free_kib /mnt)" -gt "$(free_kib "$RUNNER_TEMP")" ]]; then
+  scratch=$(sudo mktemp -d /mnt/notive-device.XXXXXXXX)
+  sudo chown "$(id -u):$(id -g)" "$scratch"
+fi
+export ANDROID_AVD_HOME="$scratch/notive-avd"
 export XDG_RUNTIME_DIR="$RUNNER_TEMP/notive-runtime"
 mkdir -m 700 -p "$ANDROID_AVD_HOME" "$XDG_RUNTIME_DIR"
 adb start-server
@@ -71,7 +79,7 @@ diagnose() {
     sed -E '/[Tt]oken|[Ss]ecret|[Pp]assword|[Cc]redential|[Jj][Ww][Tt]|[Kk]ey|[Cc]ertificate|[Aa]uthentic|[Ee]nvironment|[Hh]eader/d;
       s@https?://[^ ]+@<url>@g; s@/home/[^ /]+@<home>@g; s@/tmp/[^ ]+@<temporary>@g;
       s@[A-Za-z0-9_=-]{36,}@<redacted>@g' | cut -c1-240
-  df -Ph "$RUNNER_TEMP" | tail -1 | awk '{print "Free disk: " $4}'
+  df -Ph "$ANDROID_AVD_HOME" | tail -1 | awk '{print "Free AVD disk: " $4}'
   awk '/MemAvailable:/ {printf "Available RAM: %d MiB\n", $2 / 1024}' /proc/meminfo
 }
 boot() {
@@ -90,8 +98,10 @@ boot() {
     echo "Insufficient free space to unpack another image."
     return 1
   fi
+  if [[ ! -f "$system" ]]; then installed_for_attempt="$image"; fi
   sdk "$image" || return 1
   test -f "$system" || return 1
+  df -Ph "$ANDROID_AVD_HOME" | tail -1 | awk '{print "Free AVD disk after SDK install: " $4}'
   echo no | avd create avd --name "$name" --path "$directory" --package "$image" --device pixel_6 || return 1
   test -f "$directory/config.ini" || return 1
   # Keep the fresh guest small enough for a standard private-repository Linux runner.
@@ -105,14 +115,16 @@ hw.lcd.height=$height
 hw.lcd.density=$density
 hw.camera.front=none
 hw.camera.back=none
+hw.sdCard=no
 disk.dataPartition.size=2048M
 CONFIG
+  grep -Fx 'disk.dataPartition.size=2048M' "$directory/config.ini" || return 1
   # Compare the launcher's own inventory before waiting for a missing device.
   if ! "$emulator" -list-avds | grep -Fx "$name" >/dev/null; then
     echo "The Android launcher could not locate the new AVD."
     return 1
   fi
-  "$emulator" -avd "$name" -port "$port" -accel on -gpu "$gpu" -cores 2 -memory 2048 \
+  "$emulator" -avd "$name" -port "$port" -accel on -gpu "$gpu" -cores 2 -memory 2048 -partition-size 2048 \
     -no-window -no-snapshot -no-boot-anim -no-audio -no-metrics -feature -Vulkan \
     >"$log" 2>&1 &
   pid=$!
@@ -142,10 +154,14 @@ CONFIG
   return 1
 }
 attempt() {
+  local installed_for_attempt=''
   if boot "$@"; then return 0; fi
   stop_guest
   # Release only the disposable AVD made in our own private job directory.
   avd delete avd --name "NotiveReview${api//./_}" >/dev/null 2>&1 || true
+  if [[ "$installed_for_attempt" == "system-images;android-$api;default;x86_64" ]]; then
+    sdk --uninstall "$installed_for_attempt" || true
+  fi
   return 1
 }
 

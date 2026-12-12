@@ -31,12 +31,15 @@ export function Reader({
     for (const el of root.querySelectorAll<HTMLElement>('blockquote>p:first-child')) {
       const node = el.firstChild
       if (node?.nodeType !== Node.TEXT_NODE) continue
-      const m = /^\[!(\w+)\][+-]?\s*/.exec(node.textContent ?? '')
+      const m = /^\[!(\w+)\][+-]?[ \t]*/.exec(node.textContent ?? '')
       if (!m) continue
       el.parentElement!.classList.add('callout')
-      node.textContent = node.textContent!.slice(m[0].length)
+      const content = node.textContent!.slice(m[0].length)
+      const split = content.indexOf('\n')
+      const title = split > 0 ? content.slice(0, split).trim() : ''
+      node.textContent = split >= 0 ? content.slice(split + 1) : content
       const heading = document.createElement('strong')
-      heading.textContent = m[1].toUpperCase()
+      heading.textContent = m[1].toUpperCase() + (title ? ' · ' + title : '')
       el.prepend(heading)
     }
     root.querySelectorAll<HTMLInputElement>('input[type=checkbox]').forEach((el, i) => {

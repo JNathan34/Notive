@@ -17,7 +17,7 @@
   align-items: center;
   padding: 13px 7px;
   gap: 6px;
-  color: #bec9c3;
+  color: #d2cbea;
 }
 .rail button {
   width: 39px;
@@ -42,7 +42,7 @@
   width: 3px;
   height: 21px;
   border-radius: 0 2px 2px 0;
-  background: #9bd4b7;
+  background: #b89eff;
   content: '';
 }
 .rail button svg {
@@ -55,7 +55,7 @@
   margin: 7px 0;
 }
 .rail .mark img {
-  border: 1px solid #ffffff12;
+  border-radius: 28%;
 }
 .leftSide,
 .rightSide {
@@ -153,7 +153,7 @@
   font-size: 12px;
   background: var(--bg);
   border: 1px solid var(--line);
-  box-shadow: 0 1px 1px #12281104;
+  box-shadow: 0 1px 1px #2b116604;
 }
 .treeSearch svg {
   width: 15px;
@@ -480,8 +480,8 @@
   color: var(--ink);
   background: var(--bg);
   box-shadow:
-    0 1px 3px #122d1a18,
-    0 0 0 0.5px #122d1a10;
+    0 1px 3px #2b116618,
+    0 0 0 0.5px #2b116610;
 }
 .split .modes span {
   display: none;
@@ -1542,7 +1542,7 @@
     box-shadow: var(--shadow);
   }
   dialog.drawer::backdrop {
-    background: #080d0b61;
+    background: #0c092461;
     backdrop-filter: none;
   }
   .tree .icon {
@@ -1968,5 +1968,179 @@
   }
   .legend {
     max-width: calc(100% - 93px);
+  }
+}
+
+/* Keep the note title and save state together on compact displays. */
+@media (max-width: 760px), (max-width: 960px) and (max-height: 480px) {
+  .tabs {
+    height: 54px;
+    padding-inline: max(6px, env(safe-area-inset-left)) max(6px, env(safe-area-inset-right));
+  }
+  .tabs > .icon,
+  .mobileNav .icon {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .tab button.trim {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    height: 100%;
+    min-width: 0;
+    align-items: center;
+    overflow: hidden;
+  }
+  .tab button.trim span,
+  .tab .saveState {
+    display: block;
+    max-width: 100%;
+    flex: none;
+  }
+  .tab .saveState {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 450;
+    line-height: 1.1;
+  }
+  .noteTop {
+    height: auto;
+    min-height: 54px;
+    padding: 1px max(10px, env(safe-area-inset-right)) 1px max(10px, env(safe-area-inset-left));
+  }
+  .pane:has(.modes) .breadcrumb {
+    display: none;
+  }
+  .pane:has(.modes) .tools {
+    width: 100%;
+    gap: 2px;
+  }
+  .tools .modes {
+    margin-right: auto;
+    gap: 1px;
+  }
+  .tools button.icon,
+  .modes button {
+    height: 48px;
+    width: 48px;
+    min-width: 48px;
+  }
+  .tools button.icon svg,
+  .modes button svg {
+    height: 18px;
+    width: 18px;
+  }
+  .formatbar {
+    padding: 2px max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
+  }
+  .formatbar button {
+    height: 48px;
+    width: 48px;
+  }
+  .desk.editing:has(.cm-focused) .formatbar {
+    padding-bottom: max(2px, env(safe-area-inset-bottom));
+  }
+  .editor-host .cm-editor .cm-content,
+  .prose {
+    padding-inline: max(21px, env(safe-area-inset-left)) max(21px, env(safe-area-inset-right));
+  }
+  .readScroll {
+    scroll-padding-block: 12px 30px;
+  }
+  .mobileNav button {
+    font-size: max(11px, 0.78rem);
+  }
+  .tree .icon,
+  .tree .fileRow .icon {
+    width: 48px;
+    height: 48px;
+  }
+  .drawer .treeActions {
+    flex-wrap: wrap;
+  }
+  .tree .treeSearch {
+    min-height: 48px;
+  }
+  .graphSearch button,
+  .dialogBody .details button,
+  .menu button {
+    min-height: 48px;
+  }
+  .graphSearch {
+    max-width: calc(100% - 24px);
+  }
+  .desk .settings .setting {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .desk .settings .segments {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .desk .settings .segments button {
+    min-height: 42px;
+  }
+  .desk .settings .segments button svg {
+    flex: none;
+  }
+  .settings .field select {
+    max-width: 100%;
+  }
+}
+@media (min-width: 461px) and (max-width: 760px),
+  (min-width: 580px) and (max-width: 960px) and (max-height: 480px) {
+  .tools .modes button {
+    width: auto;
+    min-width: 78px;
+    gap: 6px;
+  }
+  .tools .modes span {
+    display: inline;
+  }
+}
+@media (pointer: coarse) {
+  .tree .fileRow .icon,
+  .treeActions .icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .fileRow .leaf {
+    min-height: 46px;
+  }
+  .drawer .tree .leaf {
+    min-height: 48px;
+  }
+  .treeActions {
+    flex-wrap: wrap;
+  }
+  .graphHead .icon,
+  .graphControls .icon,
+  .modal .icon,
+  .details button {
+    min-height: 44px;
+  }
+  .desk .settings .setting .row {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 340px) {
+  .tools .focusBtn + .icon {
+    margin-inline: 0;
+  }
+  .tabs > .icon {
+    min-width: 44px;
+    width: 44px;
+  }
+  .desk .settings .segments button {
+    padding-inline: 7px;
+  }
+  .deviceSettings {
+    padding: 14px;
+  }
+  .page {
+    padding-inline: 14px;
   }
 }

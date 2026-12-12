@@ -542,6 +542,7 @@ function Desk({
   )
   return (
     <div
+      data-native-pending={busy || failed || backing ? 'true' : undefined}
       className={
         'desk ' +
         (focusMode ? 'focus ' : '') +
@@ -571,6 +572,7 @@ function Desk({
             }}
             page={page}
             small={small}
+            saveState={syncLabel}
             extras={
               <>
                 {!small && (

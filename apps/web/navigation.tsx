@@ -191,7 +191,7 @@ export function Tree({
   const [selectedFolder, setFolder] = useState(''),
     [scroll, setScroll] = useState(0)
   const [pinned, showPins] = useState(true)
-  const rowHeight = close ? 43 : 32
+  const rowHeight = close || matchMedia('(pointer: coarse)').matches ? 50 : 32
   const { rows, starred, count } = useMemo(() => {
     const byParent = new Map<string, Entry[]>(),
       starred: Entry[] = [],
@@ -237,7 +237,7 @@ export function Tree({
       return
     }
     if (i * rowHeight < el.scrollTop || (i + 1) * rowHeight > el.scrollTop + el.clientHeight) {
-      el.scrollTop = Math.max(0, i * rowHeight - el.clientHeight * 0.4)
+      el.scrollTop = Math.max(0, (i - Math.floor((el.clientHeight * 0.4) / rowHeight)) * rowHeight)
       setScroll(el.scrollTop)
     }
   }, [focus, target, recent, rowHeight])
@@ -450,6 +450,7 @@ export function Tabs({
   info,
   page,
   small,
+  saveState,
   extras,
 }: {
   tabs: Entry[]
@@ -460,6 +461,7 @@ export function Tabs({
   info: () => void
   page: Page
   small: boolean
+  saveState: string
   extras?: ReactNode
 }) {
   const [label, Icon] = pages[page]
@@ -488,6 +490,7 @@ export function Tabs({
                   <FileText />
                 )}
                 <span className="trim">{title(f.path)}</span>
+                {small && <small className="trim saveState">{saveState}</small>}
               </button>
               <IconButton label={'Close ' + title(f.path)} onClick={() => remove(f)}>
                 <X />

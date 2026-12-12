@@ -34,7 +34,7 @@
   --shadow: 0 20px 55px #341f8014, 0 3px 10px #341f8008;
   color: var(--ink);
   background: var(--bg);
-  font-size: 14px;
+  font-size: 87.5%;
   line-height: 1.5;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;

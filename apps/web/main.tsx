@@ -66,7 +66,7 @@ function theme(p: Preferences, dark: boolean) {
       readable: 'Verdana, sans-serif',
     }[p.font],
   )
-  style.setProperty('--editorSize', p.size + 'px')
+  style.setProperty('--editorSize', p.size / 14 + 'rem')
   style.setProperty('--spacing', String(p.spacing))
   if (transitioning)
     requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.appearanceChange))

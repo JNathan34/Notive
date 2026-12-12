@@ -23,7 +23,10 @@ test -x "$tools/bin/avdmanager"
 echo "NOTIVE_ANDROID_TOOLS=$tools/bin" >> "$GITHUB_ENV"
 printf '%s\n' "$tools/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
 "$tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --version
-"$tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
-test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+if [[ "${1:-}" != device ]]; then
+  "$tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.0'
+  test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+fi
+"$tools/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'build-tools;36.0.0' 'platform-tools'
 test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
 "$ANDROID_HOME/platform-tools/adb" version
