@@ -1,4 +1,8 @@
+import 'fake-indexeddb/auto'
 import { it, expect } from 'vitest'
+import { Library } from '../packages/storage/db.ts'
+import { SyncEngine } from '../packages/sync/engine.ts'
+import { HttpProvider, serverCapabilities } from '../packages/providers/index.ts'
 import { mkdtemp, readFile, rm, writeFile, symlink, stat, link } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,43 +15,7 @@ import { readZip } from '../packages/storage/archive.ts'
 import { openRegistry } from '../packages/storage/node-sql.ts'
 import { NodeDisk } from '../packages/storage/disk.ts'
 
-const origin = 'http://localhost:4180'
-async function site() {
-  const dir = await mkdtemp(join(tmpdir(), 'folio-test-'))
-  const settings = await config({ DATA_DIR: dir, PUBLIC_ORIGIN: origin, BACKUP_INTERVAL_HOURS: '0' })
-  let app = await createServer(settings)
-  const password = id() + id()
-  const headers = { 'x-folio-client': '1', origin }
-  const setup = await app.inject({
-    method: 'POST',
-    url: api + '/setup',
-    headers,
-    payload: { username: 'owner', password, key: settings.setup },
-  })
-  expect(setup.statusCode).toBe(200)
-  const cookie = setup.cookies[0]
-  const auth = { ...headers, cookie: cookie.name + '=' + cookie.value }
-  const create = async (name: string) => {
-    const response = await app.inject({
-      method: 'POST',
-      url: api + '/vaults',
-      headers: auth,
-      payload: { name },
-    })
-    expect(response.statusCode).toBe(200)
-    return response.json<{ id: string }>().id
-  }
-  const restart = async () => {
-    await app.close()
-    app = await createServer(settings)
-    return app
-  }
-  const close = async () => {
-    await app.close()
-    await rm(dir, { recursive: true, force: true })
-  }
-  return { app, settings, auth, headers, password, create, restart, close }
-}
+import { site, origin, appTransport } from './server-fixture.ts'
 
 it('requires a setup key, rejects cross-site requests and revokes sessions across a restart', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'folio-setup-'))
@@ -209,10 +177,19 @@ it('rejects symlinks and honours create-only semantics on disk', async () => {
     await disk.install('Note.md', new Uint8Array([1]))
     await expect(disk.install('Note.md', new Uint8Array([2]))).rejects.toThrow()
     expect((await stat(join(dir, 'Note.md'))).size).toBe(1)
+    await disk.install('Empty.md', new Uint8Array())
+    expect(await disk.read('Empty.md')).toHaveLength(0)
+    expect(await disk.hash('Empty.md')).toBe(await sha(''))
+    await writeFile(join(dir, 'Original.md'), 'linked')
+    await link(join(dir, 'Original.md'), join(dir, 'Second.md'))
+    await expect(disk.hash('Original.md')).rejects.toThrow()
+    await expect(disk.read('Second.md')).rejects.toThrow()
+    await rm(join(dir, 'Second.md'))
     if (process.platform !== 'win32') {
       await symlink(join(dir, 'Note.md'), join(dir, 'Alias.md'))
       await expect(disk.scan()).rejects.toThrow()
       await expect(disk.read('Alias.md')).rejects.toThrow()
+      await expect(disk.hash('Alias.md')).rejects.toThrow()
     }
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -373,3 +350,94 @@ it('publishes the exact versioned Fastify route set with and without OIDC', asyn
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+it('syncs two separately signed-in IndexedDB replicas over the storage API, then preserves edits after revocation', async () => {
+  const s = await site()
+  const phone = new Library('phone-' + id()),
+    laptop = new Library('laptop-' + id())
+  try {
+    const root = await s.create('Work')
+    const connection = { provider: 'server' as const, origin, root, account: s.user }
+    const auth = await s.app.inject({
+      method: 'POST',
+      url: api + '/auth/login',
+      headers: s.headers,
+      payload: { username: 'owner', password: s.password },
+    })
+    expect(auth.statusCode).toBe(200)
+    const second = auth.cookies[0].name + '=' + auth.cookies[0].value
+    expect(second === s.auth.cookie).toBe(false)
+    let server = s.app
+    const device = async (db: Library, cookie: string) => {
+      const v = await db.createVault('Work', [], connection)
+      const engine = new SyncEngine(
+        db,
+        v.id,
+        new HttpProvider(
+          connection,
+          serverCapabilities,
+          appTransport(() => server, cookie),
+        ),
+      )
+      return {
+        engine,
+        v,
+        note: async () => (await db.find(v.id, 'Roadmap.md'))!,
+        run: () => engine.run({ manual: true }),
+      }
+    }
+    const a = await device(phone, s.auth.cookie),
+      b = await device(laptop, second)
+    const base = 'first\r\n\r\nmiddle\r\n\r\nend\r\n'
+    await phone.create(a.v.id, 'Roadmap', 'note', base)
+    await a.run()
+    await b.run()
+    expect((await b.note()).text).toBe(base)
+    await phone.edit(await a.note(), base.replace('first', 'today'))
+    await laptop.edit(await b.note(), base.replace('end', 'later'))
+    phone.close()
+    await phone.open()
+    server = await s.restart()
+    await b.run()
+    await a.run()
+    await b.run()
+    const merged = base.replace('first', 'today').replace('end', 'later')
+    expect((await a.note()).text).toBe(merged)
+    expect((await b.note()).text).toBe(merged)
+    const file = join(s.settings.root, root, 'Roadmap.md')
+    expect(await readFile(file, 'utf8')).toBe(merged)
+    await phone.edit(await a.note(), 'today on mobile')
+    await laptop.edit(await b.note(), 'today at my desk')
+    await a.run()
+    await b.run()
+    const [conflict] = await laptop.conflicts.toArray()
+    expect(conflict.text).toBe('today on mobile')
+    expect(conflict.local.text).toBe('today at my desk')
+    await b.engine.resolve(conflict, 'merge', 'approved by owner')
+    await b.run()
+    await a.run()
+    expect((await a.note()).text).toBe('approved by owner')
+    expect(
+      (await laptop.versions(b.v.id, conflict.id)).some((v) => v.entry.text === 'today at my desk'),
+    ).toBe(true)
+    await writeFile(file, 'changed in an external editor')
+    await a.run()
+    expect((await a.note()).text).toBe('changed in an external editor')
+    const signout = await server.inject({
+      url: api + '/auth/revoke-all',
+      method: 'POST',
+      headers: s.auth,
+      payload: {},
+    })
+    expect(signout.statusCode).toBe(200)
+    const pending = await laptop.edit(await b.note(), 'pending on laptop')
+    await expect(b.run()).rejects.toThrow()
+    expect((await laptop.dirty.get(pending.id))?.rev).toBe(pending.rev)
+    expect((await laptop.statuses.get(b.v.id))?.state).toBe('auth')
+    expect(await readFile(file, 'utf8')).toBe('changed in an external editor')
+  } finally {
+    await phone.delete()
+    await laptop.delete()
+    await s.close()
+  }
+}, 60000)

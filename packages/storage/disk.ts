@@ -102,32 +102,70 @@ export class NodeDisk implements Disk {
     await this.scan(dirs)
     return dirs
   }
-  async read(path: string) {
-    const f = await this.locate(path)
-    const handle = await fs.open(f, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  private async regular<T>(path: string, read: (handle: fs.FileHandle, size: bigint) => Promise<T>) {
+    const file = await this.locate(path)
+    const before = await fs.lstat(file, { bigint: true })
+    if (!before.isFile() || before.isSymbolicLink() || before.nlink !== 1n)
+      throw Error('Refusing an unsafe or linked file.')
+    // The path and the open handle must still identify the same regular file.
+    // Some hosts lack O_NOFOLLOW. A directory check alone cannot verify the leaf.
+    const check = (current: typeof before) => {
+      if (
+        !current.isFile() ||
+        current.nlink !== 1n ||
+        current.dev !== before.dev ||
+        current.ino !== before.ino ||
+        current.mtimeNs !== before.mtimeNs ||
+        current.ctimeNs !== before.ctimeNs ||
+        current.size !== before.size
+      )
+        throw new RequestError(412, 'File changed during read. Retry with a fresh listing.')
+    }
+    const handle = await fs.open(
+      file,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    )
     try {
-      const st = await handle.stat()
-      if (!st.isFile() || st.nlink !== 1 || st.size > 96 * 1024 * 1024)
-        throw Error('Unsupported file size or unsafe file type.')
-      return new Uint8Array(await handle.readFile())
+      check(await handle.stat({ bigint: true }))
+      const data = await read(handle, before.size)
+      check(await handle.stat({ bigint: true }))
+      check(await fs.lstat(file, { bigint: true }))
+      if ((await fs.realpath(dirname(file))) !== dirname(file))
+        throw Error('Folder identity changed during read.')
+      return data
     } finally {
       await handle.close()
     }
   }
+  async read(path: string) {
+    return this.regular(path, async (handle, size) => {
+      if (size > 96n * 1024n * 1024n)
+        throw new RequestError(413, 'File exceeds the 96 MiB device limit.')
+      const bytes = new Uint8Array(Number(size))
+      let offset = 0
+      for await (const chunk of handle.createReadStream({ autoClose: false })) {
+        if (offset + chunk.byteLength > bytes.length)
+          throw new RequestError(412, 'File grew during read.')
+        bytes.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      if (offset !== bytes.length) throw new RequestError(412, 'File was truncated during read.')
+      return bytes
+    })
+  }
   async hash(path: string) {
-    const handle = await fs.open(
-      await this.locate(path),
-      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0),
-    )
-    try {
-      const st = await handle.stat()
-      if (!st.isFile() || st.nlink !== 1) throw Error('Unsafe file type.')
+    return this.regular(path, async (handle, size) => {
       const sum = createHash('sha256')
-      for await (const chunk of handle.createReadStream({ autoClose: false })) sum.update(chunk)
+      let count = 0n
+      for await (const chunk of handle.createReadStream({ autoClose: false })) {
+        count += BigInt(chunk.byteLength)
+        if (count > size) throw new RequestError(412, 'File grew while computing its checksum.')
+        sum.update(chunk)
+      }
+      if (count !== size)
+        throw new RequestError(412, 'File was truncated while computing its checksum.')
       return sum.digest('hex')
-    } finally {
-      await handle.close()
-    }
+    })
   }
   private staging(dest: string, revision: string) {
     if (!/^[a-f0-9-]{36}$/i.test(revision)) throw Error('Invalid staging identifier.')
