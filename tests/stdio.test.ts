@@ -60,6 +60,17 @@ it('uses a real STDIO child with explicit scope, trusted approval and revision-s
     }
     const pending = await cli('--review')
     expect(pending[0].id).toBe(approvalId)
+    expect(pending[0].paths).toEqual(['Work/Architecture.md'])
+    expect(pending[0].payload).toBeUndefined()
+    const preview = await cli('--preview', approvalId)
+    expect(preview.changes).toEqual([
+      {
+        action: 'replace',
+        path: 'Work/Architecture.md',
+        before: '# First version',
+        after: '# Approved update',
+      },
+    ])
     await cli('--approve', approvalId)
     expect(await readFile(file, 'utf8')).toBe('# Approved update')
     const changes = await cli('--history')

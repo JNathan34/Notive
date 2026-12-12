@@ -174,9 +174,14 @@ function endpoints() {
   grants('GET', '', 'Read grants, pending requests and recent AI changes')
   grants('POST', '/connections', 'Grant an assistant access to selected folders', { body: grantInput })
   grants('POST', '/connections/{target}', 'Pause, resume or revoke a grant', { body: input.state })
-  grants('POST', '/requests/{target}', 'Review a proposed change as the owner', {
-    body: input.decision,
-  })
+  grants(
+    'POST',
+    '/requests/{target}',
+    'Compare a proposal, then reject it or approve the displayed version',
+    {
+      body: input.decision,
+    },
+  )
   grants('POST', '/undo/{target}', 'Undo an AI change if its revision still matches', {
     body: input.confirmation,
   })
@@ -308,7 +313,7 @@ export function openApi() {
     openapi: '3.1.2',
     info: {
       title: 'Folio private HTTP API',
-      version: '1.0.0',
+      version: '1.1.0',
       description:
         'Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration.',
     },

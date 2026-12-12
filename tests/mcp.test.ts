@@ -2,7 +2,14 @@ import { it, expect } from 'vitest'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport, createMcpHandler } from '@modelcontextprotocol/server'
 import { mcpServer } from '../apps/mcp/tools.ts'
-import { approve, reject, undo, type Audit } from '../apps/mcp/review.ts'
+import {
+  approve,
+  reject,
+  undo,
+  previewProposal,
+  proposalSummary,
+  type Audit,
+} from '../apps/mcp/review.ts'
 import { type Session, pending } from '../apps/mcp/access.ts'
 import { openRegistry } from '../packages/storage/node-sql.ts'
 import { FileVault } from '../packages/storage/files.ts'
@@ -216,6 +223,81 @@ it('serves actual Streamable HTTP initialization through the official SDK', asyn
     expect(await response.text()).toContain('folio-vault')
   } finally {
     await handler.close()
+    await close()
+  }
+})
+
+it('shows the owner both versions and refuses mismatched comparisons and stale revisions', async () => {
+  const { a, b, call, session, db, vault, grant, service, close } = await example()
+  try {
+    const notes = [a, b].map((f, i) => ({ id: f.id, expectedRevision: f.rev, text: 'New text ' + i }))
+    const ticket = await call('bulk_update_notes', { notes })
+    const token = String(ticket.approvalId)
+    const summary = proposalSummary(db, pending(db, vault)[0])
+    expect(summary.paths).toEqual([a.path, b.path])
+    expect(JSON.stringify(summary).includes('New text')).toBe(false)
+    expect(JSON.stringify(ticket).includes('Cedar')).toBe(false)
+    const report = await previewProposal(session, db, vault, token)
+    expect(report.changes[0].before).toContain('Cedar')
+    expect(report.changes[1].after).toBe('New text 1')
+    await expect(approve(session, db, vault, token, '0'.repeat(64))).rejects.toThrow()
+    grant.paused = true
+    await expect(previewProposal(session, db, vault, token)).rejects.toThrow()
+    grant.paused = false
+    await service.write(b.path, new Blob(['Changed by owner']), b, id())
+    await expect(approve(session, db, vault, token, report.digest)).rejects.toThrow()
+    expect(proposalSummary(db, pending(db, vault)[0]).paths).toEqual([a.path, null])
+    expect((await call('get_note', { id: a.id })).text).toContain('Cedar')
+  } finally {
+    await close()
+  }
+})
+it('previews both move destinations and binds approval to one request only', async () => {
+  const { a, b, call, session, db, vault, close } = await example()
+  try {
+    const notes = [a, b].map((f, i) => ({
+      id: f.id,
+      expectedRevision: f.rev,
+      path: 'Work/Set/' + i + '.md',
+    }))
+    const first = String((await call('bulk_move_notes', { notes })).approvalId)
+    const second = String((await call('bulk_move_notes', { notes })).approvalId)
+    const report = await previewProposal(session, db, vault, first)
+    expect(report.changes).toEqual(
+      [a, b].map((f, i) => ({ action: 'move', path: f.path, destination: notes[i].path })),
+    )
+    await expect(approve(session, db, vault, second, report.digest)).rejects.toThrow()
+    await approve(session, db, vault, first, report.digest)
+    expect((await call('get_note', { id: a.id })).path).toBe(notes[0].path)
+    await expect(previewProposal(session, db, vault, first)).rejects.toThrow()
+  } finally {
+    await close()
+  }
+})
+it('previews trash and recovery content without changing the live note on preview', async () => {
+  const { a, call, session, db, vault, close } = await example()
+  try {
+    const token = String((await call('trash_note', { id: a.id, expectedRevision: a.rev })).approvalId)
+    const report = await previewProposal(session, db, vault, token)
+    expect(report.changes[0].action).toBe('trash')
+    expect(report.changes[0].before).toContain('Cedar')
+    expect((await call('get_note', { id: a.id })).text).toContain('Cedar')
+    await approve(session, db, vault, token, report.digest)
+    const trash = db.one<{ rev: string }>(
+      'SELECT rev FROM files WHERE vault=? AND id=? AND deleted>0',
+      vault,
+      a.id,
+    )!
+    const recovery = String(
+      (await call('restore_deleted_note', { id: a.id, expectedRevision: trash.rev })).approvalId,
+    )
+    const preview = await previewProposal(session, db, vault, recovery)
+    expect(preview.changes).toEqual([
+      { action: 'recover', path: a.path, after: report.changes[0].before },
+    ])
+    await approve(session, db, vault, recovery, preview.digest)
+    expect((await call('list_notes')).items).toHaveLength(2)
+  } finally {
     await close()
   }
 })

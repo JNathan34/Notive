@@ -62,7 +62,10 @@ export const search = page.extend({ q: z.string().min(1).max(512) })
 export const empty = z.strictObject({})
 export const choice = z.strictObject({ provider: cloudKind, account: z.string().min(1).max(1024) })
 export const destination = choice.extend({ enabled: z.boolean() })
-export const decision = z.strictObject({ action: z.enum(['approve', 'reject']) })
+export const decision = z.union([
+  z.strictObject({ action: z.enum(['preview', 'reject']) }),
+  z.strictObject({ action: z.literal('approve'), digest: z.string().regex(/^[a-f0-9]{64}$/) }),
+])
 export const state = z.strictObject({ action: z.enum(['pause', 'resume', 'revoke']) })
 
 export const confirmation = z.strictObject({ confirm: z.literal(true) })

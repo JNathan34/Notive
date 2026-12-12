@@ -37,3 +37,38 @@
   cursor: pointer;
   font-size: 14px;
 }
+
+.proposalPaths {
+  padding-inline-start: 19px;
+  margin-block: 10px;
+}
+.proposalChanges section {
+  border-block-start: 1px solid var(--line);
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.proposalChanges h3 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.proposalPath {
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.proposalColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 14px;
+}
+.proposalText {
+  font-size: 13px;
+  min-width: 0;
+}
+.proposalText pre.diff {
+  margin: 6px 0 0;
+  max-height: min(36vh, 380px);
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}

@@ -80,7 +80,7 @@ Prefix all routes in this table with `/vaults/:key`, where `key` is the server v
 | GET `/ai`                                  | Endpoint, issuer, connections, at most 100 review records and 50 recent AI changes.                         |
 | POST `/ai/connections`                     | `name`, `subject`, `client`, `folders`, `permissions` and `days`. [Grant validation](../apps/mcp/grants.ts) |
 | POST `/ai/connections/:target`             | `action` of `pause`, `resume` or `revoke`.                                                                  |
-| POST `/ai/requests/:target`                | Owner `action` of `approve` or `reject`.                                                                    |
+| POST `/ai/requests/:target`                | Owner `action` of `preview`, `reject` or `approve`. Approval requires the preview's `digest`.                                                                    |
 | POST `/ai/undo/:target`                    | `confirm` set to true, subject to revision checks.                                                          |
 
 ## Common storage protocol
@@ -114,3 +114,11 @@ The same vault prefixes accept files of 4–96 MiB through these additional rout
 4. Stopping a transfer retains the browser's queued changes. The same owner, account, vault, operation and revision can resume within one hour. Expired sessions return 409 and a fresh session can be created. Temporary encrypted bytes are removed on success, detected corruption, account removal, matching provider disconnection or expiry cleanup. SQLite free pages and cold snapshots may retain old ciphertext.
 
 See [the client](../packages/providers/upload.ts) and [the staging service](../apps/server/uploads.ts). The server reserves at most 192 MiB per account owner and 1 GiB across owners. It admits at most two concurrent final assemblies. Files are still buffered for publication. Provider-side sessions are separate and may restart after a failure.
+
+## Owner review in private API 1.1.0
+
+R5 changes the pre-release approval contract. Update both applications together. The base remains `/api/v1`. The queue at `GET /vaults/:key/ai` returns server-resolved `paths` for each request. A null path means the requested revision is no longer available. The queue does not return raw proposed bodies. Audit rows include `canUndo` from the file registry. Undo performs a fresh revision check against the actual file.
+
+1. Use the owner's session, same-origin rules and client header for `POST /vaults/:key/ai/requests/:target`. Send `{"action":"preview"}`. The server verifies the current grant, scope, tool and revisions. It returns `changes` and a SHA-256 `digest`. Each item has `action` and `path`, plus `destination`, `before` or `after` where applicable. Treat these as untrusted text. The comparison budget counts original bytes and replacement UTF-16 code units together up to 4,194,304. Ask for smaller changes if it is exceeded.
+2. Present the complete comparison. Only after the owner explicitly approves, send `{"action":"approve","digest":"<returned digest>"}`. The server recomputes the comparison and checks the requested revisions again. The digest binds the review to the proposal and does not grant permission. A missing digest fails validation. On a mismatch or stale revision, check history before requesting a new proposal.
+3. Send `{"action":"reject"}` to decline a pending proposal without applying it. MCP credentials do not authorize these routes.

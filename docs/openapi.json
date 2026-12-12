@@ -2,7 +2,7 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Folio private HTTP API",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration."
   },
   "servers": [
@@ -2627,7 +2627,7 @@
     },
     "/vaults/{key}/ai/requests/{target}": {
       "post": {
-        "summary": "Review a proposed change as the owner",
+        "summary": "Compare a proposal, then reject it or approve the displayed version",
         "tags": ["AI Connections"],
         "operationId": "post_vaults_key_ai_requests_target",
         "parameters": [
@@ -2660,15 +2660,34 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "action": {
-                    "type": "string",
-                    "enum": ["approve", "reject"]
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": ["preview", "reject"]
+                      }
+                    },
+                    "required": ["action"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "const": "approve"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      }
+                    },
+                    "required": ["action", "digest"],
+                    "additionalProperties": false
                   }
-                },
-                "required": ["action"],
-                "additionalProperties": false
+                ]
               }
             }
           }

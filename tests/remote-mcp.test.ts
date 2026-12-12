@@ -122,14 +122,30 @@ it('carries SDK requests through the HTTP API, scoped grants, approval, audit, u
     const before = await owner(ai)
     expect(before.requests[0].id).toBe(ticket.approvalId)
     expect(before.log).toHaveLength(0)
-    expect((await owner(ai + '/requests/' + ticket.approvalId, { action: 'approve' })).status).toBe(
-      'approved',
-    )
+    const url = ai + '/requests/' + ticket.approvalId
+    expect(before.requests[0].paths).toEqual(['Work/Plan.md'])
+    expect(before.requests[0].payload).toBeUndefined()
+    const review = await owner(url, { action: 'preview' })
+    expect(review.changes).toEqual([
+      { action: 'replace', path: 'Work/Plan.md', before: 'Owner draft', after: 'Assistant revision' },
+    ])
+    for (const [payload, status] of [
+      [{ action: 'approve' }, 400],
+      [{ action: 'approve', digest: '0'.repeat(64) }, 409],
+    ] as const) {
+      expect((await app.inject({ method: 'POST', url, headers: auth, payload })).statusCode).toBe(
+        status,
+      )
+    }
+    expect((await owner(notes + '/' + allowed.id)).text).toBe('Owner draft')
+    expect((await owner(url, { action: 'approve', digest: review.digest })).status).toBe('approved')
     expect((await owner(notes + '/' + allowed.id)).text).toBe('Assistant revision')
     const after = await owner(ai)
     expect(after.requests).toHaveLength(0)
     expect(after.log).toHaveLength(1)
+    expect(after.log[0].canUndo).toBe(true)
     await owner(ai + '/undo/' + after.log[0].id, { confirm: true })
+    expect((await owner(ai)).log[0].canUndo).toBe(false)
     expect((await owner(notes + '/' + allowed.id)).text).toBe('Owner draft')
     await owner(ai + '/connections/' + grant.id, { action: 'revoke' })
     expect((await challenge(access)).statusCode).toBe(403)

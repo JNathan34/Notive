@@ -68,12 +68,13 @@ Stop the client first. Use the same root, client name, folder list and permissio
 
 ```sh
 node apps/mcp/main.ts --root /absolute/vault --folder Projects --client Codex --permissions read,search,edit --review
+node apps/mcp/main.ts --root /absolute/vault --folder Projects --client Codex --permissions read,search,edit --preview REQUEST_ID
 node apps/mcp/main.ts --root /absolute/vault --folder Projects --client Codex --permissions read,search,edit --approve REQUEST_ID
 node apps/mcp/main.ts --root /absolute/vault --folder Projects --client Codex --permissions read,search,edit --history
 node apps/mcp/main.ts --root /absolute/vault --folder Projects --client Codex --permissions read,search,edit --undo AUDIT_ID
 ```
 
-Use `--reject REQUEST_ID` to decline instead. Approval rechecks the grant and revisions. Undo refuses stale changes. It trashes newly created files and restores a prior file version when possible. Folder creation has no automatic undo. A failed multi-file update can be partially applied. Check history before retrying.
+The list shows affected paths. `--preview` shows exact Markdown and destinations. Read this privately before deciding. A local `--approve` command is an explicit owner action. Use `--reject REQUEST_ID` to decline instead. Approval rechecks the grant and revisions. Undo refuses stale changes. It trashes newly created files and restores a prior file version when possible. Folder creation has no automatic undo. A failed multi-file update can be partially applied. Check history before retrying.
 
 ## Remote access
 
@@ -84,6 +85,12 @@ Use `--reject REQUEST_ID` to decline instead. Approval rechecks the grant and re
 5. Select **Authorise client**. Obtain the exact subject and client ID from the trusted issuer. Enter a descriptive name, permitted relative directories, minimum permissions and an expiry. Default grants last 30 days with read and search. Each vault needs a separate grant. Avoid granting the whole vault. Never paste access tokens into this form.
 6. Configure a compatible Streamable HTTP client using the copied resource URL and the registration from the issuer. For **ChatGPT** see [connection requirements](https://developers.openai.com/plugins/deploy/connect-chatgpt). A reachable HTTPS endpoint or supported secure tunnel may be necessary. A private LAN address by itself does not give an external service a route. For remote Codex or Claude clients follow their linked client documentation and verify their authorization and registration support.
 7. Repeat the read and denial checks. Test a disposable append only after granting it. In **AI Connections** review the change log, undo that append, pause the grant, and verify loss of access. Revoke to remove access and cancel pending proposals. Sync after approvals to bring the server file changes onto the current device.
+
+### Reviewing a remote request
+
+In **AI Connections**, choose **Refresh** and **Review changes**. Check the client name, every path and move destination and both versions of the Markdown. Content in this view is inert. Choose **Cancel** to leave the request pending, **Reject** to refuse it or **Approve changes** to apply the comparison. Only the authenticated owner sees the comparison. If another device changes the note, fetch a new proposal. After an approved change, use **Undo** while the recorded revision is current. The [owner review API](API.md#owner-review-in-private-api-110) describes checks and limits.
+
+![A real approval window with a synthetic SDK proposal](screenshots/review.jpg)
 
 ## Tool contract
 

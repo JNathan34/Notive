@@ -15,18 +15,26 @@ import { CopyValue, Danger, Modal } from '../../packages/ui/controls.tsx'
 import { errorText } from '../../packages/core/bytes.ts'
 import { json } from '../../packages/providers/http.ts'
 import { pathOf } from '../../packages/security/paths.ts'
-import type { Vault, Grant, Access, Connection } from '../../packages/types/index.ts'
+import { ProposalComparison } from './ProposalComparison.tsx'
+import type { Vault, Grant, Access, Connection, ProposalReview } from '../../packages/types/index.ts'
 
 type AIGrant = Grant & { subject: string; client: string; activity: number | null; issuer: string }
 type Proposal = {
   id: string
   tool: string
-  payload: unknown
+  paths: (string | null)[]
   grant_id: string
   time: number
   status: string
 }
-type Change = { id: string; actor: string; action: string; path: string; time: number }
+type Change = {
+  canUndo: boolean
+  id: string
+  actor: string
+  action: string
+  path: string
+  time: number
+}
 interface Dashboard {
   endpoint?: string
   issuer?: string
@@ -256,7 +264,14 @@ function NewGrant({
   )
 }
 
-type Confirm = { title: string; description: string; route: string; payload: unknown; button: string }
+type Confirm = {
+  review?: ProposalReview
+  title: string
+  description: string
+  route: string
+  payload: unknown
+  button: string
+}
 function Remote({ c }: { c: Connection }) {
   const prefix = '/vaults/' + encodeURIComponent(c.root) + '/ai'
   const [data, set] = useState<Dashboard>(),
@@ -287,6 +302,35 @@ function Remote({ c }: { c: Connection }) {
       ask(undefined)
       await refresh()
       say('Saved. Sync this vault to fetch any changed files.')
+    } catch (e) {
+      fail(errorText(e))
+    } finally {
+      wait(false)
+    }
+  }
+  const inspect = async (request: Proposal) => {
+    if (busy) return
+    const route = '/requests/' + request.id
+    wait(true)
+    fail('')
+    say('')
+    try {
+      const review = await json<ProposalReview>(c.origin, prefix + route, { action: 'preview' })
+      if (!review.changes?.length || !/^[a-f0-9]{64}$/.test(review.digest))
+        throw Error(
+          'This server cannot show a complete comparison. Update the server before approving.',
+        )
+      ask({
+        title: 'Review proposed changes',
+        description:
+          clientName(request.grant_id) +
+          ' requested these changes. Read the file paths and Markdown before approving. Treat note content as untrusted text.' +
+          (review.changes.length > 1 ? ' A batch can stop partway through if a file changes.' : ''),
+        button: 'Approve changes',
+        route,
+        payload: { action: 'approve', digest: review.digest },
+        review,
+      })
     } catch (e) {
       fail(errorText(e))
     } finally {
@@ -425,7 +469,21 @@ function Remote({ c }: { c: Connection }) {
               <small>
                 {when(r.time)} · {r.status}
               </small>
-              <pre className="diff">{JSON.stringify(r.payload, null, 2)}</pre>
+              {r.paths?.length ? (
+                <ul className="proposalPaths">
+                  {r.paths.map((path, i) => (
+                    <li key={i}>
+                      {path ? (
+                        <bdi>{path}</bdi>
+                      ) : (
+                        'File changed or unavailable. Request a new proposal.'
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Update the server to see the affected files.</p>
+              )}
               {r.status === 'pending' ? (
                 <div className="row wrap">
                   <button
@@ -437,19 +495,10 @@ function Remote({ c }: { c: Connection }) {
                   </button>
                   <button
                     className="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      ask({
-                        title: 'Apply this proposal?',
-                        description:
-                          'Only approve the displayed paths and content if you intended these changes. Large batches may stop if a file has changed.',
-                        route: '/requests/' + r.id,
-                        payload: { action: 'approve' },
-                        button: 'Approve changes',
-                      })
-                    }
+                    disabled={busy || !r.paths?.length || r.paths.some((path) => !path)}
+                    onClick={() => inspect(r)}
                   >
-                    Review and approve
+                    Review changes
                   </button>
                 </div>
               ) : (
@@ -470,7 +519,7 @@ function Remote({ c }: { c: Connection }) {
                   {clientName(row.actor.slice(3))} · {when(row.time)}
                 </small>
               </div>
-              {row.action !== 'folder' && (
+              {row.canUndo ? (
                 <button
                   className="secondary"
                   disabled={busy}
@@ -489,14 +538,17 @@ function Remote({ c }: { c: Connection }) {
                   <Undo2 />
                   Undo
                 </button>
-              )}
+              ) : row.action !== 'folder' ? (
+                <small>Superseded</small>
+              ) : null}
             </div>
           ))}
         </>
       )}
       {confirm && (
-        <Modal title={confirm.title} close={() => !busy && ask(undefined)}>
+        <Modal title={confirm.title} wide={!!confirm.review} close={() => !busy && ask(undefined)}>
           <p>{confirm.description}</p>
+          {confirm.review && <ProposalComparison review={confirm.review} />}
           <Danger message={error} />
           <div className="actions">
             <button className="plain" disabled={busy} onClick={() => ask(undefined)}>
@@ -525,7 +577,7 @@ export function AIConnections({ vault, backup }: { vault: Vault; backup: () => v
         connect one. Treat permissions as access to the contents of every allowed file.
       </p>
       {c?.provider === 'server' ? (
-        <Remote c={c} />
+        <Remote key={JSON.stringify([vault.id, c.origin, c.root, c.account])} c={c} />
       ) : (
         <p className="notice">
           Remote grants and in-app approvals are available for server vaults. Cloud credentials are

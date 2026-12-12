@@ -11,11 +11,11 @@ import { FileVault } from '../../packages/storage/files.ts'
 import { Catalogues } from '../../packages/search/catalogue.ts'
 import { sha, id } from '../../packages/core/bytes.ts'
 import { mcpServer } from './tools.ts'
-import { approve, reject, undo, type Audit } from './review.ts'
+import { approve, reject, undo, proposalSummary, previewProposal, type Audit } from './review.ts'
 import { grants, folders, pending, type Session } from './access.ts'
 
 const help =
-  'Usage: node apps/mcp/main.ts --root /absolute/vault --folder Projects [--folder Another] [--permissions read,search] [--client name]. Use --all-folders to select the whole vault. Stop the client before using --review, --history, --approve ID, --reject ID or --undo ID with the same scope.'
+  'Usage: node apps/mcp/main.ts --root /absolute/vault --folder Projects [--folder Another] [--permissions read,search] [--client name]. Use --all-folders to select the whole vault. Stop the client before using --review, --preview ID, --history, --approve ID, --reject ID or --undo ID with the same scope.'
 function contains(parent: string, child: string) {
   const r = relative(parent, child)
   return !isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)
@@ -31,6 +31,7 @@ async function start() {
       client: { type: 'string', default: 'local' },
       help: { type: 'boolean' },
       review: { type: 'boolean' },
+      preview: { type: 'string' },
       history: { type: 'boolean' },
       approve: { type: 'string' },
       reject: { type: 'string' },
@@ -94,15 +95,24 @@ async function start() {
       bindings: [{ name: basename(root), service, current: () => grant }],
       indices: new Catalogues(),
     }
-    const actions = [args.review, args.history, args.approve, args.reject, args.undo].filter(Boolean)
+    const actions = [
+      args.review,
+      args.preview,
+      args.history,
+      args.approve,
+      args.reject,
+      args.undo,
+    ].filter(Boolean)
     if (actions.length > 1) throw Error('Choose one review action.')
     const print = (value: unknown) => console.log(JSON.stringify(value, null, 2))
     if (args.review)
       return print(
         pending(db, vault)
           .filter((p) => p.grant_id === grantId)
-          .map((p) => ({ ...p, payload: JSON.parse(p.payload) })),
+          .map((p) => proposalSummary(db, p)),
       )
+    if (args.preview)
+      return print(await previewProposal(session, db, vault, z.uuid().parse(args.preview)))
     if (args.history)
       return print(
         db.all<Audit>(

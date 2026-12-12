@@ -1,10 +1,10 @@
 import { z } from 'zod'
-import { id, decode, kindOf } from '../../packages/core/bytes.ts'
+import { id, decode, kindOf, sha } from '../../packages/core/bytes.ts'
 import { fold, notePath, join } from '../../packages/security/paths.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { active, denied, propose, scoped, type Context, type Proposal, type Session } from './access.ts'
 import { changes, type Change } from './inputs.ts'
-import type { Access, RemoteFile } from '../../packages/types/index.ts'
+import type { Access, RemoteFile, ProposalReview, ReviewFile } from '../../packages/types/index.ts'
 import type { FileVault } from '../../packages/storage/files.ts'
 import type { Registry } from '../../packages/storage/registry.ts'
 
@@ -17,7 +17,12 @@ export const changeAccess: Record<Change, Access> = {
   bulk_update_notes: 'edit',
   bulk_move_notes: 'organise',
 }
-type Plan = { label: string; apply: () => Promise<unknown> }
+type Plan = {
+  label: string
+  change: ReviewFile
+  source?: RemoteFile
+  apply: () => Promise<unknown>
+}
 export async function prepare(ctx: Context, tool: Change, input: unknown) {
   const args = changes[tool].parse(input)
   const service = ctx.service,
@@ -46,15 +51,22 @@ export async function prepare(ctx: Context, tool: Change, input: unknown) {
       if (!prior) throw denied()
       const old = await service.version(a.id, prior.prior)
       ctx.check(old.path)
+      const text = decode(new Uint8Array(await old.blob.arrayBuffer()))
       planned.push({
         label: 'Restore ' + row.path,
-        apply: async () => ctx.write(row.path, decode(new Uint8Array(await old.blob.arrayBuffer()))),
+        change: { action: 'recover', path: row.path, after: text },
+        apply: () => ctx.write(row.path, text),
       })
       continue
     }
     const file = ctx.note(a.id, a.expectedRevision)
     if ('text' in a) {
-      planned.push({ label: 'Replace ' + file.path, apply: () => ctx.write(file.path, a.text, file) })
+      planned.push({
+        label: 'Replace ' + file.path,
+        change: { action: 'replace', path: file.path, after: a.text },
+        source: file,
+        apply: () => ctx.write(file.path, a.text, file),
+      })
     } else if ('versionId' in a) {
       ctx.check(file.path, 'read')
       const version = await service.version(file.id, z.uuid().parse(a.versionId))
@@ -62,11 +74,15 @@ export async function prepare(ctx: Context, tool: Change, input: unknown) {
       const text = decode(new Uint8Array(await version.blob.arrayBuffer()))
       planned.push({
         label: 'Restore version of ' + file.path,
+        change: { action: 'restore', path: file.path, after: text },
+        source: file,
         apply: () => ctx.write(file.path, text, file),
       })
     } else if (tool === 'trash_note') {
       planned.push({
         label: 'Trash ' + file.path,
+        change: { action: 'trash', path: file.path },
+        source: file,
         apply: async () => {
           await service.trash(file, id())
           return { trashed: file.id }
@@ -83,6 +99,7 @@ export async function prepare(ctx: Context, tool: Change, input: unknown) {
       paths.add(fold(path))
       planned.push({
         label: 'Move ' + file.path + ' → ' + path,
+        change: { action: 'move', path: file.path, destination: path },
         apply: async () => ctx.info(await service.move(file, path, id())),
       })
     }
@@ -99,7 +116,25 @@ export function reject(db: Registry, vault: string, token: string) {
   db.run("UPDATE approvals SET status='rejected',payload='{}' WHERE id=? AND vault=?", token, vault)
   return { status: 'rejected' }
 }
-export async function approve(session: Session, db: Registry, vault: string, token: string) {
+// List names from the owner's registry without sending note bodies or trusting client labels.
+export function proposalSummary(db: Registry, proposal: Proposal) {
+  const { payload, ...metadata } = proposal
+  if (!Object.hasOwn(changes, proposal.tool)) throw denied()
+  const args = changes[proposal.tool as Change].parse(JSON.parse(payload))
+  const items = 'notes' in args ? args.notes : [args]
+  const paths = items.map(
+    (a) =>
+      db.one<{ path: string }>(
+        'SELECT path FROM files WHERE vault=? AND id=? AND rev=?',
+        proposal.vault,
+        a.id,
+        a.expectedRevision,
+      )?.path ?? null,
+  )
+  return { ...metadata, paths }
+}
+
+async function checkedPlan(session: Session, db: Registry, vault: string, token: string) {
   const row = db.one<Proposal>(
     "SELECT * FROM approvals WHERE id=? AND vault=? AND status='pending'",
     token,
@@ -113,8 +148,62 @@ export async function approve(session: Session, db: Registry, vault: string, tok
   const args = changes[tool].parse(JSON.parse(row.payload))
   if (args.vaultId && args.vaultId !== vault) throw denied()
   const plan = await prepare(ctx, tool, args)
+  return { plan, ctx, row }
+}
+
+async function describePlan({
+  plan,
+  ctx,
+  row,
+}: Awaited<ReturnType<typeof checkedPlan>>): Promise<ProposalReview> {
+  const changes: ReviewFile[] = []
+  let remaining = 4 * 1024 * 1024
+  for (const step of plan) {
+    remaining -= (step.source?.size ?? 0) + (step.change.after?.length ?? 0)
+    if (remaining < 0)
+      throw new RequestError(
+        413,
+        'This proposal is too large to review. Request smaller changes or edit the note directly.',
+      )
+    changes.push(step.source ? { ...step.change, before: await ctx.text(step.source) } : step.change)
+  }
+  // Bind the comparison to the exact request, owner scope, revisions and displayed content.
+  const digest = await sha(
+    JSON.stringify([row.vault, row.grant_id, row.id, row.tool, row.payload, changes]),
+  )
+  active(ctx.binding, ctx.access)
+  return { changes, digest }
+}
+
+export async function previewProposal(session: Session, db: Registry, vault: string, token: string) {
+  return describePlan(await checkedPlan(session, db, vault, token))
+}
+
+export async function approve(
+  session: Session,
+  db: Registry,
+  vault: string,
+  token: string,
+  reviewed?: string,
+) {
+  const prepared = await checkedPlan(session, db, vault, token)
+  const { plan, ctx, row } = prepared
+  if (reviewed !== undefined && (await describePlan(prepared)).digest !== reviewed)
+    throw new RequestError(
+      409,
+      'The review no longer matches. Reopen the proposal and check every change.',
+    )
   db.tx(() => {
-    if (!db.one("SELECT id FROM approvals WHERE id=? AND status='pending'", token))
+    if (
+      !db.one(
+        "SELECT id FROM approvals WHERE id=? AND vault=? AND grant_id=? AND payload=? AND status='pending' AND time>=?",
+        token,
+        vault,
+        row.grant_id,
+        row.payload,
+        Date.now() - 86400000,
+      )
+    )
       throw new RequestError(409, 'Already reviewed.')
     db.run("UPDATE approvals SET status='executing' WHERE id=?", token)
   })

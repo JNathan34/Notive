@@ -179,3 +179,13 @@ export interface Hit {
   score: number
   terms: string[]
 }
+
+/** Owner-only projection of a single proposed file operation. Never returned to MCP clients. */
+export type ReviewFile = {
+  action: 'replace' | 'restore' | 'recover' | 'move' | 'trash'
+  path: string
+  destination?: string
+  before?: string
+  after?: string
+}
+export type ProposalReview = { changes: ReviewFile[]; digest: string }

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { verifier, mcpScope, protectedResource } from '../../packages/security/access-token.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { pending } from '../mcp/access.ts'
-import { approve, reject, undo, type Audit } from '../mcp/review.ts'
+import { approve, reject, undo, previewProposal, proposalSummary, type Audit } from '../mcp/review.ts'
 import { GrantBook } from '../mcp/grants.ts'
 import { mcpServer } from '../mcp/tools.ts'
 import { api, type Sessions, invalid } from './auth.ts'
@@ -31,7 +31,7 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
       key,
       Date.now() - 86400000,
     )
-    const requests = pending(db, key).map((r) => ({ ...r, payload: JSON.parse(r.payload) }))
+    const requests = pending(db, key).map((r) => proposalSummary(db, r))
     const log = db.all<Audit>(
       "SELECT * FROM audits WHERE vault=? AND actor LIKE 'ai:%' ORDER BY time DESC LIMIT 50",
       key,
@@ -41,7 +41,20 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
       issuer: config?.issuer,
       connections: book.list(user, key),
       requests,
-      log,
+      log: log.map((row) => ({
+        ...row,
+        canUndo:
+          row.action !== 'folder' &&
+          !!row.file &&
+          !!db.one(
+            'SELECT id FROM files WHERE vault=? AND id=? AND rev=? AND path=? AND (COALESCE(deleted,0)>0)=?',
+            key,
+            row.file,
+            row.rev,
+            row.path,
+            row.action === 'trash' ? 1 : 0,
+          ),
+      })),
     }
   })
   app.post(base + '/connections', async (req) => {
@@ -55,8 +68,8 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
   })
   app.post(base + '/requests/:target', async (req) => {
     const { key, user, service, target } = await owner(req)
-    const { action } = decision.parse(req.body)
-    if (action === 'reject') return reject(db, key, target)
+    const request = decision.parse(req.body)
+    if (request.action === 'reject') return reject(db, key, target)
     const session = book.review(user, service, conf.origin)
     const row = db.one<{ grant_id: string }>(
       'SELECT grant_id FROM approvals WHERE id=? AND vault=?',
@@ -69,7 +82,9 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
       !book.list(user, key).some((g) => g.id === row?.grant_id && g.issuer === config.issuer)
     )
       throw invalid(403)
-    return approve(session, db, key, target)
+    return request.action === 'approve'
+      ? approve(session, db, key, target, request.digest)
+      : previewProposal(session, db, key, target)
   })
   app.post(base + '/undo/:target', async (req) => {
     const { service, target } = await owner(req)
