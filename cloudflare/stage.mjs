@@ -17,8 +17,10 @@ await mkdir(working, { recursive: true })
 if ((await realpath(working)) !== working) throw Error('Refusing a linked Workers directory.')
 const directory = resolve(working, 'public')
 const release = resolve(working, 'release')
+const siteOnly = resolve(working, 'site-only')
 async function clean(folder) {
-  if (folder !== directory && folder !== release) throw Error('Unexpected staging directory')
+  if (folder !== directory && folder !== release && folder !== siteOnly)
+    throw Error('Unexpected staging directory')
   const old = await lstat(folder).catch((e) => {
     if (e.code !== 'ENOENT') throw e
   })
@@ -57,6 +59,7 @@ await collect(web, directory)
 await collect(site, join(directory, 'welcome'))
 await clean(directory)
 await clean(release)
+await clean(siteOnly)
 for (const [from, to] of entries) {
   await mkdir(resolve(to, '..'), { recursive: true })
   await copyFile(from, to)
@@ -97,3 +100,23 @@ const build = {
   routes: [{ pattern: url.hostname, custom_domain: true }],
 }
 await writeFile(join(working, 'notive.json'), JSON.stringify(build, null, 2) + '\n')
+// Zero-compute preview. No script, token key, user records or provider bindings.
+const { cp } = await import('node:fs/promises')
+await cp(release, siteOnly, { recursive: true, filter: (src) => src !== join(release, 'pair') })
+await writeFile(join(release, 'availability.json'), JSON.stringify({ storage: 'broker' }) + '\n')
+await writeFile(join(siteOnly, 'availability.json'), JSON.stringify({ storage: 'local' }) + '\n')
+const staticConfig = {
+  $schema: build.$schema,
+  name: build.name,
+  compatibility_date: cfg.compatibility_date,
+  workers_dev: false,
+  preview_urls: false,
+  upload_source_maps: false,
+  routes: build.routes,
+  assets: {
+    directory: './site-only',
+    html_handling: 'auto-trailing-slash',
+    not_found_handling: 'none',
+  },
+}
+await writeFile(join(working, 'site-only.json'), JSON.stringify(staticConfig, null, 2) + '\n')

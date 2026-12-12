@@ -32,6 +32,23 @@ interface Location {
   id: string
   name: string
 }
+// Check the public deployment manifest only when a user opens a hosted
+// provider. Local notes and their metadata are never part of this request.
+async function hostedProvider(origin: string, provider: Remote) {
+  const response = await fetch(safeOrigin(origin) + '/availability.json', {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined)
+  if (response?.ok && response.headers.get('Content-Type')?.includes('application/json')) {
+    const availability = await response.json().catch(() => null)
+    if (availability?.storage === 'local') return false
+  }
+  const info = await json<Setup>(origin, '/setup')
+  return !info.cloudOnly || !Array.isArray(info.available) || info.available.includes(provider)
+}
 export function Connect({
   kind,
   choose,
@@ -67,17 +84,22 @@ export function Connect({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const [unavailable, setUnavailable] = useState(false)
+  const [checking, setChecking] = useState(false)
   useEffect(() => {
     let active = true
     setUnavailable(false)
+    setChecking(false)
     if (!resume && kind !== 'server' && origin === hosted && !custom) {
-      void json<Setup>(origin, '/setup')
-        .then((info) => {
-          if (active && info.cloudOnly && Array.isArray(info.available))
-            setUnavailable(!info.available.includes(kind))
+      setChecking(true)
+      void hostedProvider(origin, kind)
+        .then((available) => {
+          if (active) setUnavailable(!available)
         })
         .catch(() => {
           /* Let the explicit connection attempt offer a retry. */
+        })
+        .finally(() => {
+          if (active) setChecking(false)
         })
     }
     return () => {
@@ -235,6 +257,7 @@ export function Connect({
     })
   const submit = () =>
     run(async () => {
+      if (checking || unavailable) return
       if (locations) return chooseRoot()
       if (!signIn) {
         if (location.origin === origin && document.querySelector('meta[name="folio-local"]'))
@@ -481,19 +504,21 @@ export function Connect({
               {unavailable ? 'Got it' : 'Cancel'}
             </button>
             {!unavailable && (
-              <button disabled={busy} className="primary">
+              <button disabled={busy || checking} className="primary">
                 {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
-                {busy
-                  ? 'Connecting…'
-                  : locations
-                    ? 'Create vault'
-                    : signIn
-                      ? setup.needsSetup
-                        ? 'Create administrator'
-                        : 'Sign in'
-                      : kind === 'server'
-                        ? 'Connect'
-                        : 'Continue to ' + providerNames[kind]}
+                {checking
+                  ? 'Checking availability…'
+                  : busy
+                    ? 'Connecting…'
+                    : locations
+                      ? 'Create vault'
+                      : signIn
+                        ? setup.needsSetup
+                          ? 'Create administrator'
+                          : 'Sign in'
+                        : kind === 'server'
+                          ? 'Connect'
+                          : 'Continue to ' + providerNames[kind]}
               </button>
             )}
           </div>

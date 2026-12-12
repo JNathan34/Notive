@@ -43,7 +43,13 @@ try {
     { stdio: 'ignore', windowsHide: true },
   )
   assert.equal(result.status, 0, 'OpenSSL is needed for ephemeral loopback TLS.')
-  mf = await runtime(false, { ACCESS_MODE: 'public', TOKEN_KEY: randomBytes(32).toString('base64') })
+  const assetsOnly = process.argv.includes('--site-only')
+  mf = await runtime(
+    false,
+    { ACCESS_MODE: 'public', TOKEN_KEY: randomBytes(32).toString('base64') },
+    undefined,
+    { assetsOnly },
+  )
   server = createServer(
     { key: await readFile(serverKey), cert: await readFile(cert) },
     async (req, res) => {
@@ -142,6 +148,10 @@ try {
     await button(p.getByRole('dialog'), 'Got it').click()
   }
   await button(p, 'Self-hosted server').click()
+  assert.equal(
+    visited.some((path) => path.startsWith('/api/')),
+    !assetsOnly,
+  )
   await expect(p.getByLabel('Server address')).toHaveValue('')
   await button(p.getByRole('dialog'), 'Cancel').click()
   await button(p, 'Create a local vault').click()

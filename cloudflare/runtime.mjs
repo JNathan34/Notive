@@ -23,8 +23,10 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
       { className: class_name, useSQLite: true },
     ]),
   )
-  const live = vars.ACCESS_MODE === 'public' && testing.preview !== true
-  const assets = live ? resolve(root, '.wrangler/release') : dir
+  const live = vars.ACCESS_MODE === 'public'
+  const assets = live
+    ? resolve(root, testing.assetsOnly ? '.wrangler/site-only' : '.wrangler/release')
+    : dir
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       name: config.name,
@@ -44,7 +46,10 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
         directory: assets,
         binding: 'ASSETS',
         run_worker_first: !live,
-        routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: !live },
+        routerConfig: {
+          has_user_worker: !testing.assetsOnly,
+          invoke_user_worker_ahead_of_assets: !live,
+        },
         assetConfig: {
           html_handling: live ? 'auto-trailing-slash' : 'none',
           not_found_handling: 'none',
@@ -60,7 +65,6 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
           headers: Object.fromEntries(result.headers),
         })
       },
-      ...testing,
     }),
   )
   try {
