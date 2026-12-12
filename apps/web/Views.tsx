@@ -1,7 +1,7 @@
 import { About } from './About.tsx'
 import { BrowserStorage } from './Availability.tsx'
 import { nativeShell } from '../../packages/providers/shell.ts'
-import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react'
 import {
   Search,
   FileText,
@@ -43,6 +43,58 @@ import { errorText, mediaType } from '../../packages/core/bytes.ts'
 import { OfflineFiles } from './Offline.tsx'
 import { saveOne, type Action } from './FileActions.tsx'
 import type { Page } from './navigation.tsx'
+
+// A projection can still describe the last query during the worker debounce.
+// Retain an early Enter only while this field and this exact query are current.
+export function SearchInput({
+  query,
+  set,
+  result,
+  open,
+  command,
+}: {
+  query: string
+  set: (value: string) => void
+  result?: Projection
+  open: (id: string) => void
+  command?: () => void
+}) {
+  const pending = useRef<HTMLInputElement | null>(null)
+  const submit = () => {
+    if (command && !query) command()
+    else if (result?.hits[0]) open(result.hits[0].id)
+    else if (result && !result.error) command?.()
+  }
+  useEffect(() => {
+    const field = pending.current
+    if (!field || !result) return
+    pending.current = null
+    if (document.activeElement === field && field.value === query) submit()
+  }, [result, query])
+  return (
+    <input
+      autoFocus={!command}
+      data-focus={command ? true : undefined}
+      type={command ? 'text' : 'search'}
+      aria-label={command ? 'Search or jump to' : 'Search notes'}
+      value={query}
+      placeholder={command ? 'Find a note or command…' : 'Search notes, tags and attachments'}
+      onChange={(e) => {
+        pending.current = null
+        set(e.target.value)
+      }}
+      onBlur={() => {
+        pending.current = null
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.repeat) return
+        e.preventDefault()
+        if (result || (command && !query)) submit()
+        else pending.current = e.currentTarget
+      }}
+    />
+  )
+}
 
 export function SearchResults({
   hits,
@@ -111,17 +163,7 @@ export function Find({
       <h1>Search</h1>
       <div className="row searchField">
         <Search />
-        <input
-          autoFocus
-          type="search"
-          aria-label="Search notes"
-          value={q}
-          placeholder="Search notes, tags and attachments"
-          onChange={(e) => set(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && result?.hits[0]) open(result.hits[0].id)
-          }}
-        />
+        <SearchInput query={q} set={set} result={result} open={open} />
         <IconButton
           label="Save search"
           disabled={!q}

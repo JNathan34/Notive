@@ -18,6 +18,7 @@ export type Projection = {
   tags: string[]
   tasks: (Task & { id: string })[]
   hits: Hit[]
+  query?: string
   graph?: Network
   error?: string
 }
@@ -70,7 +71,7 @@ export class Projector {
     }
     const tags = this.saved?.tags ?? [...l.tagMembers.keys()].sort()
     this.saved = { details: r.details, summary, tags }
-    const result: Projection = { summary, tags, tasks, hits: [] }
+    const result: Projection = { summary, tags, tasks, hits: [], query: r.query }
     try {
       if (r.query !== undefined) result.hits = this.index.find(r.query)
       if (r.graph) result.graph = layout(this.index, id, r.graph)

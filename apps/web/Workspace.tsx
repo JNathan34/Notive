@@ -38,7 +38,17 @@ import { periodNote, type Period } from '../../packages/core/planning.ts'
 import { Properties } from './Properties.tsx'
 import { RepairLink, type Repair } from './RepairLink.tsx'
 import { FileActions, type Action } from './FileActions.tsx'
-import { Find, Home, SettingsView, Tasks, Calendar, Trash, Info, SearchResults } from './Views.tsx'
+import {
+  Find,
+  Home,
+  SettingsView,
+  Tasks,
+  Calendar,
+  Trash,
+  Info,
+  SearchInput,
+  SearchResults,
+} from './Views.tsx'
 import { TransferReview } from './Transfer.tsx'
 import { useSync, SyncView } from './Sync.tsx'
 const AIConnections = lazy(() =>
@@ -174,6 +184,7 @@ function Desk({
     right || dialog === 'details',
     error,
   )
+  const searchResult = data?.query === query ? data : undefined
   const summary = data?.summary.id === active ? data.summary : undefined
   const pending = useData(() => db.dirty.where('vault').equals(v.id).count(), [v.id], error)
   const sync = useSync(v, pending ?? 0, error)
@@ -649,7 +660,7 @@ function Desk({
           {page === 'search' && (
             <Find
               vault={v}
-              result={data}
+              result={searchResult}
               q={query}
               set={search}
               open={visit}
@@ -796,18 +807,12 @@ function Desk({
 
       {dialog === 'palette' && (
         <Modal title="Search & commands" close={close} wide>
-          <input
-            data-focus
-            aria-label="Search or jump to"
-            placeholder="Find a note or command…"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                if (query && data?.hits[0]) visit(data.hits[0].id)
-                else commands[0]?.run()
-              }
-            }}
+          <SearchInput
+            query={query}
+            set={search}
+            result={searchResult}
+            open={visit}
+            command={() => commands[0]?.run()}
           />
           {!!commands.length && (
             <div className="menu">
@@ -820,10 +825,10 @@ function Desk({
             </div>
           )}
           <SearchResults
-            hits={data?.hits?.slice(0, 10)}
+            hits={searchResult?.hits.slice(0, 10)}
             query={query}
             open={visit}
-            error={data?.error}
+            error={searchResult?.error}
           />
         </Modal>
       )}

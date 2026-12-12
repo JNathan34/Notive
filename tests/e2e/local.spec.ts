@@ -200,6 +200,40 @@ test('a device folder continues to sync without a network', async ({ page, conte
   }
 })
 
+test('search and the command palette wait for the typed query before opening a note', async ({
+  page,
+}) => {
+  await createVault(page, 'Quick searches')
+  await note(page, 'Meadow', 'Nearby [[Getting started]]')
+  await button(page, 'Search').click()
+  const find = page.getByLabel('Search notes', { exact: true })
+  await find.fill('file:Meadow')
+  const hits = page.locator('main .hits')
+  await expect(hits.locator('b')).toHaveText(['Meadow'])
+  // Submit before the worker has finished. The previous hit includes the new
+  // title in its snippet, but a file filter must only match its own path.
+  await find.fill('file:"Getting started"')
+  await find.press('Enter')
+  await expect(page.locator('.breadcrumb')).toContainText('Getting started')
+
+  await page.keyboard.press('Control+k')
+  const palette = dialog(page).getByLabel('Search or jump to', { exact: true })
+  await palette.fill('file:"Getting started"')
+  await expect(dialog(page).locator('.hits b')).toHaveText(['Getting started'])
+  await palette.fill('file:Meadow')
+  await palette.press('Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.locator('.breadcrumb')).toContainText('Meadow')
+
+  await button(page, 'Search').click()
+  await find.fill('file:Meadow')
+  await expect(hits.locator('b')).toHaveText(['Meadow'])
+  await find.fill('file:Absent')
+  await find.press('Enter')
+  await expect(hits).toContainText('No matches.')
+  await expect(hits.locator('button')).toHaveCount(0)
+})
+
 test('reports a lost database and restores the independently exported notes and backlinks', async ({
   page,
   context,
