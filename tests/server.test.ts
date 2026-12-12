@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import { Library } from '../packages/storage/db.ts'
 import { SyncEngine } from '../packages/sync/engine.ts'
 import { HttpProvider, serverCapabilities } from '../packages/providers/index.ts'
@@ -9,13 +9,62 @@ import { join } from 'node:path'
 import { config } from '../apps/server/config.ts'
 import { operationKeys } from '../apps/server/openapi.ts'
 import { createServer } from '../apps/server/app.ts'
-import { api } from '../apps/server/auth.ts'
+import { api, Sessions } from '../apps/server/auth.ts'
 import { id, sha } from '../packages/core/bytes.ts'
 import { readZip } from '../packages/storage/archive.ts'
 import { openRegistry } from '../packages/storage/node-sql.ts'
 import { NodeDisk } from '../packages/storage/disk.ts'
 
 import { site, origin, appTransport } from './server-fixture.ts'
+
+it('keeps an in-flight login bound to the password revision the server verified', async () => {
+  const s = await site()
+  const next = id() + id()
+  const login = (password: string) =>
+    s.app.inject({
+      url: api + '/auth/login',
+      method: 'POST',
+      headers: s.headers,
+      payload: { username: 'owner', password },
+    })
+  const status = (cookie: string) =>
+    s.app.inject({
+      url: api + '/status',
+      headers: { ...s.headers, cookie },
+    })
+  // Pause once at issuance. The second request still uses the actual route, Argon2 and SQLite.
+  const open = Sessions.prototype.open
+  let rotated = 0
+  let replacement = ''
+  const handoff = vi.spyOn(Sessions.prototype, 'open').mockImplementationOnce(async function (
+    this: Sessions,
+    ...args: Parameters<Sessions['open']>
+  ) {
+    const changed = await s.app.inject({
+      url: api + '/auth/password',
+      method: 'POST',
+      headers: s.auth,
+      payload: { account: s.user, password: s.password, next },
+    })
+    rotated = changed.statusCode
+    const cookie = changed.cookies[0]
+    if (cookie) replacement = cookie.name + '=' + cookie.value
+    return open.call(this, ...args)
+  })
+  try {
+    const pending = await login(s.password)
+    expect(rotated).toBe(200)
+    expect(pending.statusCode).toBe(401)
+    expect(pending.cookies.length).toBe(0)
+    expect((await status(s.auth.cookie)).statusCode).toBe(401)
+    expect((await status(replacement)).statusCode).toBe(200)
+    expect((await login(s.password)).statusCode).toBe(401)
+    expect((await login(next)).statusCode).toBe(200)
+  } finally {
+    handoff.mockRestore()
+    await s.close()
+  }
+})
 
 it('requires a setup key, rejects cross-site requests and revokes sessions across a restart', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'folio-setup-'))

@@ -44,7 +44,7 @@ export class Sessions extends SessionCore<Config> {
         if (!this.needsSetup()) throw invalid(403)
         db.run('INSERT INTO users VALUES (?,?,?,?)', user, input.username, p, Date.now())
       })
-      await this.open(req, reply, user)
+      await this.open(req, reply, user, p)
       return this.describe(user)
     })
     app.post(api + '/auth/login', limits, async (req, reply) => {
@@ -55,7 +55,7 @@ export class Sessions extends SessionCore<Config> {
       )
       if (!(await verifyPassword(password, row?.password)) || !row)
         throw new RequestError(401, 'Check your username and password.')
-      await this.open(req, reply, row.id)
+      await this.open(req, reply, row.id, row.password)
       return this.describe(row.id)
     })
     app.post(api + '/auth/password', limits, async (req, reply) => {
@@ -78,7 +78,7 @@ export class Sessions extends SessionCore<Config> {
         db.run('DELETE FROM sessions WHERE user=?', user)
         db.run('DELETE FROM auth_states WHERE user=?', user)
       })
-      await this.open(req, reply, user)
+      await this.open(req, reply, user, p)
       return { ok: true }
     })
     app.post(api + '/auth/delete', limits, async (req, reply) => {

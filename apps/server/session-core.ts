@@ -1,5 +1,4 @@
-import { randomBytes } from 'node:crypto'
-import { sha } from '../../packages/core/bytes.ts'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Registry } from '../../packages/storage/registry.ts'
 import type { Config } from './config.ts'
 import { accountInfo } from './accounts.ts'
@@ -8,6 +7,7 @@ import { deviceDigest, nativeOrigins } from './device.ts'
 import type { ServiceRequest, ServiceReply, ServiceRoutes } from './service.ts'
 
 export const random = () => randomBytes(32).toString('base64url')
+const cookieDigest = (value: string) => createHash('sha256').update(value).digest('hex')
 
 export type SessionConfig = Pick<
   Config,
@@ -43,7 +43,7 @@ export class SessionCore<C extends SessionConfig = SessionConfig> {
     if (req.headers.authorization) throw invalid(403)
     const raw = req.cookies[this.cookie]
     if (!raw || raw.length > 100) return
-    return sha(raw)
+    return cookieDigest(raw)
   }
   async current(req: ServiceRequest) {
     const digest = await this.digest(req)
@@ -59,11 +59,18 @@ export class SessionCore<C extends SessionConfig = SessionConfig> {
     if (!user) throw invalid()
     return user
   }
-  async open(req: ServiceRequest, reply: ServiceReply, user: string) {
+  async open(req: ServiceRequest, reply: ServiceReply, user: string, verifiedPassword?: string) {
+    // Keep the last identity check and session write together, including for federated sign-in.
     const token = random(),
-      digest = await sha(token),
-      old = await sha(req.cookies[this.cookie] ?? '')
+      digest = cookieDigest(token),
+      old = cookieDigest(req.cookies[this.cookie] ?? '')
     this.db.tx(() => {
+      // Password verification is asynchronous. Rotation can complete while a login is pending.
+      if (
+        verifiedPassword !== undefined &&
+        !this.db.one('SELECT id FROM users WHERE id=? AND password=?', user, verifiedPassword)
+      )
+        throw invalid()
       this.db.run('DELETE FROM sessions WHERE digest=? OR expires<=?', old, Date.now())
       this.db.run(
         'INSERT INTO sessions VALUES (?,?,?,?)',
