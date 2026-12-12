@@ -2,6 +2,23 @@
 
 This build targets a single private server and one local administrator. The server runs separately from the devices that edit a vault. It uses ordinary files under one directory per vault and SQLite for identities, metadata, version history, permissions and recovery. Browser users can work offline, then reconnect. Keep this personal server separate from the [shared Cloudflare website](CLOUDFLARE.md). Use synthetic data for the first restore and upgrade drill. The [Linux AMD64 and ARM64 runs](https://github.com/JNathan34/folio/actions/runs/49007780403) used real Docker. A particular NAS still needs its own filesystem and restore checks.
 
+## Start a supplied private image
+
+Use this path on a fresh Linux Docker host with Compose 2.24.4 or newer. The private handoff includes `Docker/amd64` for x64 and `Docker/arm64` for 64-bit Arm. Each directory has its own compressed Docker image, a loopback-only Compose file, a cold backup helper and a separate [ZimaOS template](#zimaos). The review configuration disables image pulls, uses the project `notive-review` and requires no account credentials to start.
+
+1. Check `docker info --format '{{.Architecture}}'`, `docker compose ls`, `docker image ls`, `docker volume ls` and `ss -lnt`. Stop on an existing project, image tag or volumes with those names, or a listener on port 4180. Use a clean shell with no Compose overrides or unrelated `.env`.
+2. Compare the archive with the [trusted checksums](review-0.1.0.sha256). In the matching folder run the commands below. On Arm, change `amd64` to `arm64` in the filename.
+3. Follow the owner setup in the next section. Skip the source build. Keep the same directory and project for starts, stops and [backups](#backup-and-restore-drill).
+
+```sh
+docker image load -i Notive-0.1.0-linux-amd64.tar.gz
+docker compose config --quiet
+docker compose up -d --no-build --pull never --wait
+docker compose ps
+```
+
+The supplied files use fixed local settings and the image tag for that review. To serve another device or add a provider, plan a private HTTPS installation first. For a NAS, the supplied template uses `notive-review-nas`, the same local image, and the proposed folder `/DATA/AppData/notive-review`. Check the actual NAS path and use new directories. It is an alternative to the named-volume setup.
+
 ## Local evaluation with Docker Compose
 
 Use a current Docker installation with the Compose plugin and BuildKit. Use a fresh source directory. No published image is required. The example binds only to the host loopback address. Check `docker compose ls`, `docker volume ls`, existing images and listening ports first. The default project is `folio` for compatibility. An existing deployment with that name may have data. Select a fresh project name with `COMPOSE_PROJECT_NAME`, a unique `FOLIO_IMAGE` tag and a free loopback port for any independent installation. Keep these settings for all commands in that installation.

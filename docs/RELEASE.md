@@ -4,17 +4,17 @@
 
 ## Private delivery
 
-| Package                                         | Use                                                  | Evidence and limitations                                                                                                                                                                                              |
-| ----------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser and PWA                                 | [Install](GUIDE.md#install-and-open-offline)         | Chrome 159 installed the live app. Two offline restarts, a Unicode edit and ZIP bytes passed. Chrome and Chromium also passed the local update and reconnect exercise. Edge headless standalone launch is unverified. |
-| `Notive_0.1.0_x64-setup.exe`                    | [Windows](../apps/desktop/README.md)                 | Unsigned NSIS. Windows 11 x64, WebView2, restart, folder and credential checks passed. Default-browser dispatch, real desktop clipboard and physical display changes remain open.                                     |
-| `Notive_0.1.0_arm64-setup.exe`                  | [Windows on Arm](../apps/desktop/BUILD.md)           | Unsigned NSIS. Cross-built application and matching WebView loader inspected. Owner deferred execution.                                                                                                               |
-| `Notive-0.1.0-review.apk`                       | [Android](MOBILE.md)                                 | Test key and separate application ID. Earlier API 36 emulator pass, subsequent local build. Check exact evidence below. No Samsung or Pixel hardware run.                                                             |
-| `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)       | Unsigned release bundle. The review APK is the installable file.                                                                                                                                                      |
-| `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                              | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                                      |
-| Private Docker source                           | [Run a server](HOSTING.md)                           | Linux AMD64 and ARM64. Build locally. Protect the four volumes and the keys.                                                                                                                                          |
-| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration) | Dropbox App Folder, limited Google Drive and OneDrive app storage have simulated checks. Personal and organisational Microsoft accounts need independent real checks.                                                 |
-| MCP                                             | [Client setup](MCP.md)                               | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                          |
+| Package                                         | Use                                                  | Evidence and limitations                                                                                                                                                                                                                |
+| ----------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browser and PWA                                 | [Install](GUIDE.md#install-and-open-offline)         | Chrome 159 installed the earlier live build and verified Unicode ZIP bytes. On the latest build, Edge 159, Chrome 159 and Chromium 160 passed standalone installation, two cold offline starts, recovery, update and reconnect locally. |
+| `Notive_0.1.0_x64-setup.exe`                    | [Windows](../apps/desktop/README.md)                 | Unsigned NSIS. Windows 11 x64, WebView2, restart, folder and credential checks passed. Default-browser dispatch, real desktop clipboard and physical display changes remain open.                                                       |
+| `Notive_0.1.0_arm64-setup.exe`                  | [Windows on Arm](../apps/desktop/BUILD.md)           | Unsigned NSIS. Cross-built application and matching WebView loader inspected. Owner deferred execution.                                                                                                                                 |
+| `Notive-0.1.0-review.apk`                       | [Android](MOBILE.md)                                 | Test key and separate application ID. Earlier API 36 emulator pass, subsequent local build. Check exact evidence below. No Samsung or Pixel hardware run.                                                                               |
+| `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)       | Unsigned release bundle. The review APK is the installable file.                                                                                                                                                                        |
+| `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                              | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                                                        |
+| Private Docker source                           | [Run a server](HOSTING.md)                           | Linux AMD64 and ARM64. Build locally. Protect the four volumes and the keys.                                                                                                                                                            |
+| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration) | Dropbox App Folder, limited Google Drive and OneDrive app storage have simulated checks. Personal and organisational Microsoft accounts need independent real checks.                                                                   |
+| MCP                                             | [Client setup](MCP.md)                               | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                                            |
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact seven private packages. Rebuilds can differ, particularly for native installers. From the review folder with the three platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
 
@@ -44,6 +44,22 @@ bash scripts/verify-hosted.sh
 For a local guest running entirely in CPU emulation, also set `NOTIVE_EMULATED_LINUX=yes` if necessary. This gives the future-schema startup check 120 seconds in place of its normal 25 seconds. It still requires the application's failed startup diagnostic, exit code 1 and an unchanged future schema. The guest must be disposable.
 
 The first drill checks startup, non-root privileges, byte fidelity, restart, cold recovery, a reconstructed v4 database, refusal of an unknown schema and rollback. The second creates a separate local TLS stack, validates the redirect and certificate across recreation, checks the origin policy and confirms a dummy callback value is absent from logs. It uses a local CA without installing trust on the host.
+
+## Prepare private Docker files
+
+Use a clean source archive and build the runtime on each target architecture. Use a new tag and a new output directory. The example below uses a 12-character Git revision and AMD64. Substitute `arm64` on 64-bit Arm. Run the [server drill](#server-drill) in a disposable guest before preparing the handoff. Verify the architecture, image user, saved archive digest and a fresh [local start](HOSTING.md#start-a-supplied-private-image) before sharing.
+
+```sh
+rev=$(git rev-parse --short=12 HEAD)
+arch=amd64
+tag="localhost/notive:0.1.0-$rev-$arch"
+docker image tag folio-vault:local "$tag"
+node deploy/offline.ts "$arch" "$rev" "$arch"
+docker compose -f "$arch/compose.yaml" config --quiet
+docker compose -f "$arch/deploy/casaos.yaml" config --quiet
+```
+
+Save just that tag using Docker's image save command and gzip in a fresh private directory. Use `Notive-0.1.0-linux-amd64.tar.gz` or `Notive-0.1.0-linux-arm64.tar.gz`. Keep all volumes, test data, secrets and local configuration out of the package. [Template checks](../tests/offline-compose.test.ts) cover both architectures and refusal to overwrite an existing directory.
 
 ## Release process
 
