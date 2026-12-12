@@ -42,4 +42,5 @@ check_case navigationAndKeyStore
 check_case createOffline
 device shell am force-stop "$app"
 check_case reopenOffline
+check_case cancelledSaveAndBrowserHandoff
 echo 'The disposable review installation was retained.'

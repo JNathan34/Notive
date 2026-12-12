@@ -2,7 +2,11 @@ package io.github.jnathan34.folio;
 
 import static org.junit.Assert.*;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
 import android.util.AtomicFile;
 import android.webkit.WebView;
@@ -14,13 +18,14 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/** Only run on a fresh disposable emulator with the independent .review package. */
+/** Only run on a fresh disposable test target with the independent .review package. */
 @RunWith(AndroidJUnit4.class)
 public class DeviceChecks {
     private static final String HOST = "https://notive.localhost";
@@ -128,6 +133,47 @@ public class DeviceChecks {
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
             activity.recreate();
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+        }
+    }
+
+    @Test public void cancelledSaveAndBrowserHandoff() throws Exception {
+        // Exercise real host calls but intercept the external activities. No document
+        // is published and no pairing website or external account is contacted.
+        Instrumentation instrument = InstrumentationRegistry.getInstrumentation();
+        Context context = instrument.getTargetContext();
+        assertEquals("io.github.jnathan34.folio.review", context.getPackageName());
+        IntentFilter choose = new IntentFilter(Intent.ACTION_CREATE_DOCUMENT);
+        choose.addCategory(Intent.CATEGORY_OPENABLE);
+        choose.addDataType("*/*");
+        IntentFilter visit = new IntentFilter(Intent.ACTION_VIEW);
+        visit.addCategory(Intent.CATEGORY_BROWSABLE);
+        visit.addDataScheme("https");
+        Instrumentation.ActivityMonitor picker = instrument.addMonitor(choose,
+                new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+        Instrumentation.ActivityMonitor browser = instrument.addMonitor(visit, null, true);
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            evaluate(activity, "(async()=>{const m=window.NotiveMobile;"
+                    + "for(const size of [393217,0]){try{"
+                    + "await m.save(new Blob([new Uint8Array(size)]),'Notebook 早.md');return;"
+                    + "}catch(error){if(error.name!=='AbortError')return}}"
+                    + "window.pickerCancelled=true})()");
+            waitFor(activity, "window.pickerCancelled === true");
+            assertEquals(2, picker.getHits());
+            File staging = new File(context.getCacheDir(), "notive-export");
+            String[] remains = staging.list();
+            assertNotNull(remains);
+            assertEquals(0, remains.length);
+            evaluate(activity, "(async()=>{const origin='https://browser.example';"
+                    + "const link=origin+'/pair/#'+'t'.repeat(43);"
+                    + "try{await Capacitor.nativePromise('VaultDevice','openExternal',{url:link+'?query'});return}"
+                    + "catch{} await window.NotiveMobile.openExternal(link);window.pairOpened=true})()");
+            waitFor(activity, "window.pairOpened === true");
+            assertEquals(1, browser.getHits());
+            assertEquals("\"" + HOST + "/\"", evaluate(activity, "location.href"));
+        } finally {
+            instrument.removeMonitor(browser);
+            instrument.removeMonitor(picker);
         }
     }
 }
