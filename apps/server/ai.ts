@@ -10,8 +10,7 @@ import { mcpServer } from '../mcp/tools.ts'
 import { api, type Sessions, invalid } from './auth.ts'
 import type { Vaults } from './vaults.ts'
 
-const decision = z.strictObject({ action: z.enum(['approve', 'reject']) })
-const state = z.strictObject({ action: z.enum(['pause', 'resume', 'revoke']) })
+import { decision, state, confirmation } from './inputs.ts'
 const params = z.object({ key: z.uuid(), target: z.uuid().optional() })
 export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vaults) {
   const { conf, db } = sessions,
@@ -73,7 +72,7 @@ export function aiRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vault
   })
   app.post(base + '/undo/:target', async (req) => {
     const { service, target } = await owner(req)
-    z.strictObject({ confirm: z.literal(true) }).parse(req.body)
+    confirmation.parse(req.body)
     return undo(service, target)
   })
   if (!config) return

@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile, symlink, stat, link } from 'node:fs/p
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config } from '../apps/server/config.ts'
+import { operationKeys } from '../apps/server/openapi.ts'
 import { createServer } from '../apps/server/app.ts'
 import { api } from '../apps/server/auth.ts'
 import { id, sha } from '../packages/core/bytes.ts'
@@ -342,3 +343,33 @@ it('resumes staged bytes across a server restart, checks vault ownership and pub
     await s.close()
   }
 }, 60000)
+
+it('publishes the exact versioned Fastify route set with and without OIDC', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'folio-contract-'))
+  try {
+    const settings = await config({
+      DATA_DIR: dir,
+      PUBLIC_ORIGIN: 'https://folio.example',
+      BACKUP_INTERVAL_HOURS: '0',
+    })
+    for (const enabled of [false, true]) {
+      const oidc = enabled
+        ? { issuer: 'https://issuer.example', clientId: id(), clientSecret: id() }
+        : undefined
+      const registered: string[] = []
+      const server = await createServer({ ...settings, oidc }, (method, path) =>
+        registered.push(method + ' ' + path),
+      )
+      try {
+        const expected = operationKeys().filter(
+          (op) => enabled || !op.includes('/auth/oidc/') || op.endsWith('/unlink'),
+        )
+        expect(registered.sort()).toEqual(expected)
+      } finally {
+        await server.close()
+      }
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

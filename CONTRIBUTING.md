@@ -17,6 +17,7 @@ Use a dedicated test profile. The Vite server is at http://127.0.0.1:5173 and pr
 
 ```sh
 npm run lint
+npm run openapi -- --check
 npm run typecheck
 npm test
 npm run build

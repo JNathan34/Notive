@@ -5,12 +5,11 @@ import type { Sessions } from './auth.ts'
 import { sha } from '../../packages/core/bytes.ts'
 import { seal, unseal } from '../../packages/security/secrets.ts'
 import { RequestError } from '../../packages/providers/http.ts'
+import { start, unlink } from './inputs.ts'
 import { api, invalid } from './protocol.ts'
 
 const base = api + '/auth/oidc'
 const cookie = '__Host-folio-oidc'
-const link = z.strictObject({ mode: z.literal('link'), password: z.string().min(1).max(1024) })
-const start = z.union([link, z.strictObject({ mode: z.literal('login') })])
 const proof = z.strictObject({
   verifier: z.string(),
   nonce: z.string(),
@@ -48,10 +47,7 @@ export function oidcRoutes(
   }
   // Allow removal even after the administrator turned discovery off.
   app.post(base + '/unlink', limit, async (req, reply) => {
-    const user = await password(
-      req,
-      z.strictObject({ password: z.string().min(1).max(1024) }).parse(req.body).password,
-    )
+    const user = await password(req, unlink.parse(req.body).password)
     db.tx(() => {
       db.run('DELETE FROM oidc_identities WHERE user=?', user)
       db.run('DELETE FROM sessions WHERE user=?', user)

@@ -1,12 +1,12 @@
 import { argon2, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { z } from 'zod'
+import { login, first, changePassword } from './inputs.ts'
 import { id, sha } from '../../packages/core/bytes.ts'
 import type { Registry } from '../../packages/storage/registry.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import type { Config } from './config.ts'
 
-import { accountInfo, removeAccount, removal, username, newPassword } from './accounts.ts'
+import { accountInfo, removeAccount, removal } from './accounts.ts'
 import { invalid, api } from './protocol.ts'
 export { invalid, api }
 export const random = () => randomBytes(32).toString('base64url')
@@ -30,8 +30,6 @@ export async function verifyPassword(value: string, encoded?: string | null) {
   const actual = await passwordHash(value, salt || random())
   return algorithm === 'argon2id-v1' && !!encoded && same(actual, encoded)
 }
-const login = z.strictObject({ username, password: z.string().min(1).max(1024) })
-const first = login.extend({ key: z.string().max(200), password: newPassword })
 export class Sessions {
   db: Registry
   conf: Config
@@ -142,9 +140,7 @@ export class Sessions {
     })
     app.post(api + '/auth/password', limits, async (req, reply) => {
       const user = await this.require(req)
-      const input = z
-        .strictObject({ account: z.uuid(), password: z.string().max(1024), next: newPassword })
-        .parse(req.body)
+      const input = changePassword.parse(req.body)
       const row = db.one<{ password: string | null }>('SELECT password FROM users WHERE id=?', user)
       if (
         input.account !== user ||

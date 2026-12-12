@@ -42,6 +42,7 @@ Use a maintained Node 26 release with npm. The repository uses [Node's built-in 
 | [marked-footnote](https://www.npmjs.com/package/marked-footnote/v/1.4.0)                                 | 1.4.0          | MIT                     | Application |
 | [node-diff3](https://www.npmjs.com/package/node-diff3/v/4.0.0)                                           | 4.0.0          | MIT                     | Application |
 | [oauth4webapi](https://www.npmjs.com/package/oauth4webapi/v/3.8.9)                                       | 3.8.9          | MIT                     | Application |
+| [pdfjs-dist](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438)                                         | 6.5.438        | Apache-2.0              | Application |
 | [react](https://www.npmjs.com/package/react/v/19.3.1)                                                    | 19.3.1         | MIT                     | Application |
 | [react-dom](https://www.npmjs.com/package/react-dom/v/19.3.1)                                            | 19.3.1         | MIT                     | Application |
 | [yaml](https://www.npmjs.com/package/yaml/v/2.9.1)                                                       | 2.9.1          | ISC                     | Application |
@@ -52,6 +53,7 @@ Use a maintained Node 26 release with npm. The repository uses [Node's built-in 
 | [@types/node](https://www.npmjs.com/package/@types/node/v/26.6.12)                                       | 26.6.12        | MIT                     | Development |
 | [@types/react](https://www.npmjs.com/package/@types/react/v/19.3.3)                                      | 19.3.3         | MIT                     | Development |
 | [@types/react-dom](https://www.npmjs.com/package/@types/react-dom/v/19.3.0)                              | 19.3.0         | MIT                     | Development |
+| [axe-core](https://www.npmjs.com/package/axe-core/v/4.14.1)                                              | 4.14.1         | MPL-2.0                 | Development |
 | [fake-indexeddb](https://www.npmjs.com/package/fake-indexeddb/v/6.2.9)                                   | 6.2.9          | Apache-2.0              | Development |
 | [prettier](https://www.npmjs.com/package/prettier/v/3.10.2)                                              | 3.10.2         | MIT                     | Development |
 | [typescript](https://www.npmjs.com/package/typescript/v/7.0.2)                                           | 7.0.2          | Apache-2.0              | Development |

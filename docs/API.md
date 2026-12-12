@@ -2,6 +2,14 @@
 
 This is the private interface used by the Folio web app. Source of truth for inputs is the Zod schemas in [server modules](../apps/server). Breaking wire changes require a new versioned prefix, migration notes, client tests and an explicit compatibility period. Paths below are relative to `/api/v1`. Use HTTPS off loopback. Never place credentials in query parameters.
 
+## Machine-readable contract
+
+Open [openapi.json](openapi.json) for the 63 versioned operations, including the two optional identity-provider redirects. The 61 operations registered without OIDC still include unlinking an identity after a local password check. Each operator should configure at most the origins required for their clients.
+
+[The generator](../apps/server/openapi.ts) uses [Zod input conversion](https://zod.dev/json-schema#io) with the [runtime validators](../apps/server/inputs.ts) and emits [OpenAPI 3.1.2](https://spec.openapis.org/oas/v3.1.2.html). Use `npm run openapi -- --write` to regenerate after an intentional change. Use `npm run openapi -- --check` to compare the checked-in document with the current model. The Node integration test captures [Fastify route registrations](https://fastify.dev/docs/latest/Reference/Hooks/#onroute) with and without OIDC and compares the method and path sets.
+
+The schema describes inputs before normalization. Path containment, account binding, scopes, revision pairs, cursor validity, quotas, recent authentication and approvals require runtime checks. Some status, audit, backup, account and AI results have an open object schema. Expect additional fields. The optional callback routes validate state and consume redirects in a browser. The MCP protocol and unversioned monitoring routes are separate. A provider can reject operations not supported by its reported capabilities.
+
 ## Calling convention
 
 Use a browser session with `credentials: "include"` and `X-Folio-Client: 1`. Every app API request, including GET, requires that header except redirect callbacks and CORS preflights. Requests with an Origin must match the configured allowlist. Every private route checks authentication and then ownership. Send JSON as `application/json` unless exchanging file bytes. Route-specific validation rejects unknown input fields on mutation objects. Do not interpret an inaccessible resource as a deletion.

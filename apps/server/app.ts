@@ -26,7 +26,10 @@ const version = '0.1.0'
 const publicRoutes = new Set([api + '/setup', api + '/auth/login', api + '/auth/oidc/authorize'])
 const storageCallback = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/callback$/
 const storageStart = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/authorize$/
-export async function createServer(config: Config) {
+export async function createServer(
+  config: Config,
+  observeRoute?: (method: string, path: string) => void,
+) {
   const app = Fastify({
     logger: false,
     trustProxy: config.proxies.length ? config.proxies : false,
@@ -35,6 +38,13 @@ export async function createServer(config: Config) {
     connectionTimeout: 165000,
     routerOptions: { maxParamLength: 1024 },
   })
+  if (observeRoute)
+    app.addHook('onRoute', (route) => {
+      const methods = Array.isArray(route.method) ? route.method : [route.method]
+      for (const method of methods)
+        if (route.url.startsWith(api + '/') && method !== 'HEAD' && method !== 'OPTIONS')
+          observeRoute(method, route.url)
+    })
   const path = join(config.state, 'folio.sqlite')
   if (existsSync(path) && (await lstat(path)).isSymbolicLink()) throw Error('Unsafe database path.')
   const db = openRegistry(path)

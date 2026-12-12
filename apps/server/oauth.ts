@@ -37,7 +37,7 @@ const servers: Record<Cloud, oauth.AuthorizationServer> = {
   },
 }
 const bindingCookie = 'folio-oauth-binding'
-export const cloudKind = z.enum(['google', 'onedrive', 'dropbox'])
+import { cloudKind, cloudFolder, consent } from './inputs.ts'
 interface Encrypted {
   account: string
   encrypted: string
@@ -147,13 +147,7 @@ export class Broker {
         'Sign in to your self-hosted server first, then connect cloud storage.',
       )
     const { server, client, redirect } = this.params(kind)
-    const input = z
-      .strictObject({
-        returnOrigin: z.string(),
-        renew: z.boolean().optional(),
-        purpose: z.enum(['vault', 'backup']).default('vault'),
-      })
-      .parse(req.body)
+    const input = consent.parse(req.body)
     if (input.returnOrigin !== conf.origin)
       throw new RequestError(400, 'Connect cloud storage on the server’s own public origin.')
     if (input.purpose === 'backup' && !user) throw invalid()
@@ -387,7 +381,7 @@ export class Broker {
       }
     })
     app.post(prefix + '/vaults', async (req) => {
-      const { name } = z.strictObject({ name: z.string().min(1).max(180) }).parse(req.body)
+      const { name } = cloudFolder.parse(req.body)
       if (/^Folio Backups [a-f0-9-]{36}$/i.test(name))
         throw new RequestError(400, 'Choose a different vault name.')
       return this.account(kind(req), await this.sessions.require(req)).create(name)

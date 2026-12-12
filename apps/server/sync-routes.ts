@@ -3,54 +3,13 @@ import { chunkBytes } from '../../packages/providers/upload.ts'
 import { z } from 'zod'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { sha } from '../../packages/core/bytes.ts'
-import { pathOf } from '../../packages/security/paths.ts'
 import type { Provider } from '../../packages/providers/index.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { api, type Sessions } from './auth.ts'
-import { cloudKind, type Broker } from './oauth.ts'
+import type { Broker } from './oauth.ts'
 import type { Vaults } from './vaults.ts'
 
-export const validPath = z
-  .string()
-  .min(1)
-  .max(1024)
-  .transform((value, ctx) => {
-    try {
-      return pathOf(value)
-    } catch {
-      ctx.addIssue({ code: 'custom', message: 'Unsupported file path.' })
-      return z.NEVER
-    }
-  })
-const opaque = z
-  .string()
-  .min(1)
-  .max(1024)
-  .regex(/^[^\p{Cc}]+$/u)
-const op = z.string().regex(/^[\w-]{1,160}$/)
-export const revision = z.object({
-  id: opaque,
-  path: validPath,
-  rev: opaque,
-  size: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-  modified: z.number().finite(),
-  hash: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .optional(),
-})
-const body = z.strictObject({ file: revision })
-const change = body.extend({ operation: op })
-const query = z.strictObject({
-  path: validPath,
-  operation: op,
-  id: opaque.optional(),
-  rev: opaque.optional(),
-})
-const listing = z.strictObject({
-  cursor: z.string().max(8192).optional(),
-  page: z.string().max(512).optional(),
-})
+import { cloudKind, opaque, body, change, query, listing, move, folder, partIndex } from './inputs.ts'
 const params = z.object({ kind: cloudKind.optional(), key: opaque })
 export function syncRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vaults, broker: Broker) {
   const transfers = new Uploads(sessions.db, sessions.conf.key)
@@ -97,9 +56,7 @@ export function syncRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vau
       return transfers.begin(o, req.body)
     })
     app.put(prefix + '/transfers/:token/:part', { bodyLimit: chunkBytes }, async (req) => {
-      const { token, part } = uploadPath
-        .extend({ part: z.coerce.number().int().min(0).max(47) })
-        .parse(req.params)
+      const { token, part } = uploadPath.extend({ part: partIndex }).parse(req.params)
       const digest = req.headers['x-content-sha256']
       if (!Buffer.isBuffer(req.body) || typeof digest !== 'string')
         throw new RequestError(400, 'Missing upload data or checksum.')
@@ -148,7 +105,7 @@ export function syncRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vau
       return (await get(req)).write(path, new Blob([new Uint8Array(req.body)]), expected, operation)
     })
     app.post(prefix + '/sync/move', async (req) => {
-      const { file, path, operation } = change.extend({ path: validPath }).parse(req.body)
+      const { file, path, operation } = move.parse(req.body)
       return (await get(req)).move(file, path, operation)
     })
     app.post(prefix + '/sync/trash', async (req) => {
@@ -160,7 +117,7 @@ export function syncRoutes(app: FastifyInstance, sessions: Sessions, vaults: Vau
       return { ok: true }
     })
     app.post(prefix + '/folders', async (req) => {
-      const { path } = z.strictObject({ path: validPath }).parse(req.body)
+      const { path } = folder.parse(req.body)
       const p = await get(req)
       if (!p.folder) throw new RequestError(405, 'This provider cannot create empty folders.')
       await p.folder(path)

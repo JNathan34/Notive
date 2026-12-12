@@ -7,7 +7,7 @@ import { sha } from '../../packages/core/bytes.ts'
 import { fold } from '../../packages/security/paths.ts'
 import type { Sessions } from './auth.ts'
 import type { Broker } from './oauth.ts'
-import { cloudKind } from './oauth.ts'
+import { choice, destination } from './inputs.ts'
 import { api } from './protocol.ts'
 import type { Backups } from './backups.ts'
 
@@ -30,7 +30,6 @@ interface Source {
   created: number
 }
 const limit = 96 * 1024 * 1024
-const choice = z.strictObject({ provider: cloudKind, account: z.string().min(1).max(1024) })
 const operation = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
 
 export class CloudBackup {
@@ -248,7 +247,7 @@ export class CloudBackup {
     })
     app.post(prefix + '/destinations', operation, async (req) => {
       const { user, key } = await vault(req)
-      const { provider, account, enabled } = choice.extend({ enabled: z.boolean() }).parse(req.body)
+      const { provider, account, enabled } = destination.parse(req.body)
       return this.configure(user, key, provider, account, enabled)
     })
     app.post(prefix + '/:target/copy', operation, async (req) => {

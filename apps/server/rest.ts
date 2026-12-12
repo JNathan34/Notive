@@ -1,49 +1,19 @@
 import { z } from 'zod'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { id, kindOf } from '../../packages/core/bytes.ts'
-import { notePath, foldersOf, segment } from '../../packages/security/paths.ts'
+import { page, named, createNote, replaceNote, search, empty } from './inputs.ts'
+import { foldersOf } from '../../packages/security/paths.ts'
 import { Catalogues, describe, noteText } from '../../packages/search/catalogue.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { api, type Sessions } from './auth.ts'
 import type { Vaults } from './vaults.ts'
 import type { Backups } from './backups.ts'
 
-const page = z.strictObject({
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).max(1000000).default(0),
-})
-const named = z.strictObject({
-  name: z
-    .string()
-    .trim()
-    .min(1)
-    .max(180)
-    .transform((value, ctx) => {
-      try {
-        return segment(value)
-      } catch {
-        ctx.addIssue({ code: 'custom', message: 'Invalid vault name.' })
-        return z.NEVER
-      }
-    }),
-})
-const validNote = z
-  .string()
-  .max(1024)
-  .transform((value, ctx) => {
-    try {
-      return notePath(value)
-    } catch {
-      ctx.addIssue({ code: 'custom', message: 'Invalid note name.' })
-      return z.NEVER
-    }
-  })
 const params = z.object({ key: z.uuid(), target: z.uuid().optional() })
 export const pageOf = <T>(rows: T[], q: { limit: number; offset: number }) => ({
   items: rows.slice(q.offset, q.offset + q.limit),
   nextOffset: rows.length > q.offset + q.limit ? q.offset + q.limit : null,
 })
-const note = z.string().max(1000000)
 const limit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
 
 export function rest(app: FastifyInstance, sessions: Sessions, vaults: Vaults, backups: Backups) {
@@ -114,20 +84,18 @@ export function rest(app: FastifyInstance, sessions: Sessions, vaults: Vaults, b
   })
   app.post(prefix + '/notes', async (req) => {
     const { key, service } = await open(req)
-    const { path, text } = z.strictObject({ path: validNote, text: note }).parse(req.body)
+    const { path, text } = createNote.parse(req.body)
     return describe(key, await service.write(path, new Blob([text]), undefined, id()))
   })
   app.put(prefix + '/notes/:target', async (req) => {
     const { f, service, key } = await select(req)
-    const { expectedRevision, text } = z
-      .strictObject({ expectedRevision: z.uuid(), text: note })
-      .parse(req.body)
+    const { expectedRevision, text } = replaceNote.parse(req.body)
     if (f.rev !== expectedRevision)
       throw new RequestError(412, 'Revision changed. Fetch the note again.')
     return describe(key, await service.write(f.path, new Blob([text]), f, id()))
   })
   app.get(prefix + '/search', async (req) => {
-    const q = page.extend({ q: z.string().min(1).max(512) }).parse(req.query)
+    const q = search.parse(req.query)
     const { key, service, user } = await open(req),
       { files } = await service.list()
     return catalogues.get(key, user).query(service, files, (index) => {
@@ -168,7 +136,7 @@ export function rest(app: FastifyInstance, sessions: Sessions, vaults: Vaults, b
   })
   app.post(prefix + '/backups', limit, async (req) => {
     const { user, key } = await open(req)
-    z.strictObject({}).parse(req.body)
+    empty.parse(req.body)
     return backups.create(user, key)
   })
   app.get(prefix + '/backups/:target', async (req, reply) => {
