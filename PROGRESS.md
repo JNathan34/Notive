@@ -12,6 +12,8 @@
 
 ### Local integration follow-up
 
+- The [Android release bundle](mobile/scripts/check-bundle.mjs) passed bundletool validation and APK selection for six synthetic device specifications from API 26 to 37. All 40 packaged asset digests matched each time. API 25 was refused. The manual Android workflow includes the same local check. No additional hosted workflow was run.
+
 - Both private Windows installers and the Android and portable packages were rebuilt from `82f57ec`. [Offline Compose preparation](deploy/offline.ts) derives separate AMD64 and ARM64 recipes with local tags, loopback binding and no registry pulls. The two additional [packaging tests](tests/offline-compose.test.ts) brought the local suite to 195 passing tests in 36 files. Formatting, strict types, the HTTP contract, documentation links and actionlint passed locally.
 
 - Edge 159.0.4402.55 timed out on `PWA.launch` in headless mode even after reporting a successful install. The [installed-app check](scripts/check-pwa.mjs) now uses desktop Edge on Windows. Two local exercises passed in isolated Edge profiles. Chrome and Chromium passed again. All three used a real standalone window, stopped the Node server during offline work and independently matched the saved bytes after the update.

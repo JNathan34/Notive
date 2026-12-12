@@ -1,0 +1,17 @@
+// Use the same bundletool and transitive dependencies as the Android build.
+// Only invoked explicitly by check-bundle.mjs after assembling the unsigned AAB.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register('notiveBundleToolClasspath') {
+        doLast {
+            def files = root.buildscript.configurations.classpath.files
+            assert files.find { it.name.startsWith('bundletool-') }
+            def cp = files.collect { it.absolutePath.replace('\\', '/') }.join(File.pathSeparator)
+            assert !cp.contains('"') && !cp.contains('\n') && !cp.contains('\r')
+            new File(System.getenv('NOTIVE_BUNDLE_ARGS')).setText(
+                '--class-path\n"' + cp + '"\ncom.android.tools.build.bundletool.BundleToolMain\n',
+                'UTF-8'
+            )
+        }
+    }
+}

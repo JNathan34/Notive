@@ -67,7 +67,10 @@ cd mobile/android
 bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:bundleRelease
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
 node ../scripts/verify-android.mjs --current
+node ../scripts/check-bundle.mjs
 ```
+
+The [bundle check](../mobile/scripts/check-bundle.mjs) uses the [build tool classpath](../mobile/scripts/bundle-classpath.gradle) from the completed Gradle build. Run it after the first build has populated the Gradle cache. It runs offline, uses a temporary Android home, validates the unsigned AAB, selects APK splits for synthetic hardware profiles, compares every bundled web asset and checks the release activity, SDK and backup and cleartext settings. It also requires API 25 to be rejected. Temporary splits are unsigned and are discarded. To install on a device, use the review APK.
 
 | Output under `mobile/android/app/build/outputs/`  | Purpose                                                     |
 | ------------------------------------------------- | ----------------------------------------------------------- |
@@ -95,6 +98,8 @@ On Android 10 and later, the emulator also runs `documentRoundTrip`. This test s
 The [Android emulator run](https://github.com/JNathan34/folio/actions/runs/49007802946) tested commit `69757d568053510f068f15b9fd9fb8e029f9fa4c` on Android API 36 with WebView 133. It verified the absence of an active route, an offline keyboard edit, a forced process stop and a successful reopen. Activity recreation, navigation restrictions, Android Keystore session separation, export cancellation and the browser intent also passed. The test intercepted external activities. No provider account was used. The four original store captures and offline screenshot in the handoff come from this run.
 
 The local review package uses [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52). Its [checksum](review-0.1.0.sha256) is in the private handoff. Android Build Tools 36.0.0 verified that the review APK, its instrumentation companion and the preceding private APK share the same test signing certificate. A clean offline Gradle build produced both APKs and the unsigned bundle. Five JVM tests and 14 mobile project tests passed. Verification matched all 38 editor and runtime assets in the review APK and bundle. Android lint reported no errors and one warning about the generated `config.xml` resource. Local browser checks covered editing, backup, restore, attachment bytes and simulated account flows.
+
+Bundletool 1.18.3 validated the unsigned bundle and chose the expected APK variants for API 26, 29, 33, 35, 36 and 37, covering 32-bit Arm, ARM64 and x86-64, seven locales and densities from 240 to 480 dpi. The 38 runtime assets and two Capacitor configuration files matched byte for byte in each selected base. Unsupported API 25 was refused. These checks cover package selection only.
 
 The newer Android theme and document round-trip checks still need an emulator run. Physical Galaxy and Pixel testing, live account access, release signing and store review remain pending.
 
