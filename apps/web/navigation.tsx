@@ -465,12 +465,30 @@ export function Tabs({
   extras?: ReactNode
 }) {
   const [label, Icon] = pages[page]
+  const strip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const scroller = strip.current
+    const selected = scroller?.querySelector<HTMLElement>('.tab.current')
+    if (!scroller || !selected || small) return
+    // Only scroll the file strip. The editor and its text selection must stay put.
+    const reveal = () => {
+      const viewport = scroller.getBoundingClientRect()
+      const tab = selected.getBoundingClientRect()
+      if (tab.left < viewport.left) scroller.scrollLeft += tab.left - viewport.left
+      else if (tab.right > viewport.right) scroller.scrollLeft += tab.right - viewport.right
+    }
+    reveal()
+    const observer = new ResizeObserver(reveal)
+    observer.observe(scroller)
+    observer.observe(selected)
+    return () => observer.disconnect()
+  }, [active, page, small, tabs.length])
   return (
     <header className="tabs">
       <IconButton label="Toggle files" onClick={panel}>
         <PanelLeft />
       </IconButton>
-      <div className="tabScroll">
+      <div className="tabScroll" ref={strip}>
         {page !== 'files' && (
           <div className="tab current">
             <Icon />
@@ -481,7 +499,12 @@ export function Tabs({
           .filter((f) => !small || (page === 'files' && f.id === active))
           .map((f) => (
             <div key={f.id} className={'tab ' + (page === 'files' && active === f.id ? 'current' : '')}>
-              <button className="trim" title={f.path} onClick={() => choose(f)}>
+              <button
+                className="trim"
+                title={f.path}
+                aria-current={page === 'files' && active === f.id ? 'page' : undefined}
+                onClick={() => choose(f)}
+              >
                 {f.kind === 'canvas' ? (
                   <LayoutDashboard />
                 ) : f.kind === 'asset' ? (

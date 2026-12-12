@@ -386,3 +386,31 @@ test('browses incoming and outgoing links, then reveals and opens a node with th
   await page.keyboard.press('Enter')
   await expect(page.locator('.breadcrumb')).toContainText('Alpine peat')
 })
+
+test('selecting a note reveals its full tab without moving the page', async ({ page }) => {
+  await createVault(page)
+  await page.setViewportSize({ width: 1120, height: 780 })
+  for (const name of ['Boardwalk', 'Estuary', 'Foreshore', 'Tree line', 'Woodland']) {
+    await note(page, name + ' count in October', 'Observed on a clear day')
+  }
+  const strip = page.locator('.tabScroll')
+  const active = strip.locator('.tab.current')
+  await expect(active).toContainText('Woodland')
+  const fullyVisible = () =>
+    active.evaluate((tab) => {
+      const bounds = tab.getBoundingClientRect(),
+        viewport = tab.parentElement!.getBoundingClientRect()
+      return (
+        bounds.left >= viewport.left - 1 && bounds.right <= viewport.right + 1 && window.scrollY === 0
+      )
+    })
+  expect(await strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  await expect.poll(fullyVisible).toBe(true)
+  await button(page, 'Graph').click()
+  await expect(active).toContainText('Graph')
+  await expect.poll(fullyVisible).toBe(true)
+  await strip.getByRole('button', { name: 'Woodland count in October', exact: true }).click()
+  await expect(active.getByRole('button').first()).toHaveAttribute('aria-current', 'page')
+  await page.setViewportSize({ width: 1000, height: 740 })
+  await expect.poll(fullyVisible).toBe(true)
+})
