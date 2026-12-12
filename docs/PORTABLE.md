@@ -1,33 +1,46 @@
-# Folio portable local build
+# Notive portable edition
 
-This private development build contains a precompiled local web app, an offline cache manifest, bundled fonts and a small Node HTTP server. It can be tried with no package installation. It uses the same application source as the full repository, bundled with esbuild-wasm for this preview.
+For an ordinary installation open the [web app](https://notive.plexpoint.uk/app/), wait for **Ready offline** and use the browser's install command. The Windows and Android installers also include the app. These paths require no Node installation. The optional portable package below is for running a separate local copy on a computer with Node.js 26.
 
-## Open the one-file build
+## Start from a trusted private delivery
 
-Save the complete launcher code block as `folio.mjs` using a plain text editor. With Node 26 installed, run `node folio.mjs --verify` to check the ZIP checksum and decode the assets without opening a port. Run `node folio.mjs` to perform the same check and serve Folio at http://127.0.0.1:4173. That file contains the precompiled build and starts the loopback server in memory. It does not write project files to disk. Use the same browser profile on future visits.
+1. Compare the download with the SHA-256 list provided by the owner. In PowerShell use `Get-FileHash .\Notive-0.1.0.mjs`. The embedded digest catches a damaged archive. It cannot establish the authenticity of the surrounding program.
+2. Choose **one** of the options below. Use an unused browser profile for testing. Before upgrading an old Folio copy in place, open it and export each vault to a separate drive.
+3. Visit <http://127.0.0.1:4173/> and wait for **Ready offline**. Read the [local guide](http://127.0.0.1:4173/welcome/help/) while the server runs. Use **Create a local vault** or import a copy of a ZIP or folder. For a disposable example use the [sample notebook](http://127.0.0.1:4173/welcome/media/Field-atlas.zip).
+4. Edit a note, switch to **Read** and wait for saving to finish. Try `[[An idea]]` and follow the link to write a second note. Open Graph to see their connection. Use Ctrl+K to find notes or commands.
+5. Choose **Export vault**, keep a copy elsewhere and practise importing into a fresh vault. Compare important files and attachments before replacing a previous backup. Close the browser and stop the server with Ctrl+C.
 
-Open http://127.0.0.1:4173/folio-local.zip to save the original portable ZIP and http://127.0.0.1:4173/THIRD-PARTY-NOTICES.txt for the bundled software notices. This download contains the application only. Use **Export vault** in the workspace to save your own notes. The launcher validates embedded bytes against its included checksum. Only run code obtained from a trusted source.
+### One-file launcher
 
-## Get the source from a combined package
+Run these in the folder containing the file.
 
-The combined R5 file includes the full repository. Run `node folio.mjs --source` from a fresh directory to write the source ZIP and Git bundle inside `Folio-R5`. This mode exits without listening. The `--verify` flag alone checks all three embedded archives without writing. Each output uses a new name and no network transfer. The smaller launchers produced by `scripts/make-launcher.ts` carry the application only. See [source setup](../README.md#open-the-source-package).
+```sh
+node Notive-0.1.0.mjs --verify
+node Notive-0.1.0.mjs
+```
 
-## Open the extracted build
+The first command verifies the archive without starting a server. The second decodes it in memory and listens only on loopback. It offers the embedded [app ZIP](http://127.0.0.1:4173/Notive-local.zip), the legacy `/folio-local.zip` alias and the [notices](http://127.0.0.1:4173/THIRD-PARTY-NOTICES.txt). These downloads contain only software and example material. Use **Export vault** for your own files.
 
-1. Install Node 26 if necessary.
-2. Extract the full ZIP to a fresh directory on your computer.
-3. Open a terminal in that directory. Run `node scripts/serve.mjs`.
-4. Visit http://127.0.0.1:4173 in a current browser. Choose **Create a local vault**. To try an existing vault, import a separate folder or ZIP. Originals are never modified during import.
-5. Create a note and try typing `[[An idea]]`. Open it in reading mode, click the link and create the second note. Graph shows the connection. Use Ctrl K or Command K to find notes and commands.
-6. Export a ZIP after creating or editing important notes. Keep an independent copy away from this computer.
-7. Stop the local server with Ctrl C when finished. Return to the same address and browser profile next time.
+### Extracted ZIP
 
-## Data and access
+Extract `Notive-0.1.0-local.zip` to a fresh directory. From that directory run `node scripts/serve.mjs`. There is no dependency install or build step. The instructions and notices are in the extracted root. The extracted server does not serve the enclosing ZIP.
 
-Local notes are browser data for exactly this origin. They do not reside inside the downloaded project or the app cache. Clearing the browser, changing profiles or changing ports can remove or hide them. The ZIP contains ordinary Markdown and attachments. No account, cloud or AI subscription is needed.
+## Where your notes live
 
-This launcher binds to loopback only. It does not provide provider sign-in, an OAuth broker, remote storage, authentication or an MCP process. Use the separate source archive for the full server and MCP modules. Connecting to an existing server can require explicit cross-origin permission and browser support for cookies. Prefer opening the app on the server's own HTTPS origin.
+The same browser profile, scheme, host and port reopen the same browser database. Using localhost, a different port or a new profile can make an existing vault appear absent. If 4173 is in use, stop your earlier preview or set `FOLIO_PREVIEW_PORT` to a free port between 1024 and 65535 and record the address. Never serve untrusted software on the same origin. Clearing site data can permanently erase a local vault. Browser storage persistence reduces eviction risk but cannot replace an independent export. See [recovery](GUIDE.md).
 
-## Verification
+This distribution contains the offline app, fonts, help pages, sample vault and notices. There is no remote API, stored provider credential, account service or MCP process. To use a private server, open its HTTPS origin. The previous combined R5 `folio.mjs` included a historical source extractor. It is unchanged. The new launcher carries the web distribution only. Get [current source](../README.md) separately.
 
-This is an experimental private build. The application and shared modules were exercised in Chromium. The Node launcher and installed service worker still need verification on a Node host. Use only disposable data until you have verified backup and restore in your environment. The source project includes a launcher generator. From that root, use `node scripts/make-launcher.ts path/to/folio-local.zip folio.mjs` on a trusted portable package. It requires a new output name and does not overwrite an existing file. The archive contains SHA256SUMS and third-party notices. No permanent licence is selected.
+## Build and verify
+
+With a clean Node 26 checkout, install the locked dependencies, build the production site and app, then package and test both forms.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npx --no-install playwright install chromium
+npm run pack:local
+npm run check:portable
+```
+
+Both package commands accept `-- path/to/fresh-directory` and otherwise use `.private-build/Portable`. A different file at the destination stops packaging. Matching output can be rechecked. A fixed ZIP date, stable path order and dedicated service worker cache keep the portable copy reproducible for a given build. The test verifies both checksum manifests, extracts in a fresh temporary directory, checks the launcher and both loopback servers, rejects wrong hostnames, API and write requests, checks the sample and downloads, then reloads offline in Chromium. To wrap an existing trusted archive use `node scripts/make-launcher.ts path/to/archive.zip new-launcher.mjs` with a fresh output name.

@@ -30,6 +30,8 @@
     "openapi": "node scripts/openapi.ts",
     "benchmark": "node scripts/benchmark.ts",
     "preview": "node scripts/serve.mjs",
+    "pack:local": "node scripts/pack-review.ts",
+    "check:portable": "node scripts/check-portable.ts",
     "check:workers": "npm --prefix cloudflare run verify"
   },
   "dependencies": {

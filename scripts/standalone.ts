@@ -5,6 +5,7 @@ import { sha } from '../packages/core/bytes.ts'
 
 export type Section = [path: string, offset: number, length: number, method: 0 | 8, size: number]
 const prefix = 'apps/web/dist/'
+const website = 'apps/site/dist/'
 const notes = ['START-HERE.txt', 'THIRD-PARTY-NOTICES.txt']
 export async function sections(zip: Uint8Array<ArrayBuffer>) {
   const reader = new ZipReader(new Uint8ArrayReader(zip), { useWebWorkers: false })
@@ -18,12 +19,17 @@ export async function sections(zip: Uint8Array<ArrayBuffer>) {
       if (entry.directory) continue
       const path = filename.startsWith(prefix)
         ? filename.slice(prefix.length)
-        : notes.includes(filename)
-          ? filename
-          : undefined
+        : filename.startsWith(website)
+          ? 'welcome/' + filename.slice(website.length)
+          : notes.includes(filename)
+            ? filename
+            : undefined
       if (!path) continue
       if (
-        !/^[a-zA-Z0-9_./-]+$/.test(path) ||
+        !/^[a-zA-Z0-9_./-]+\.(?:html|css|m?js|json|webmanifest|svg|ico|png|jpe?g|webp|woff2?|ttf|wasm|txt|zip)$/.test(
+          path,
+        ) ||
+        (path.endsWith('.zip') && path !== 'welcome/media/Field-atlas.zip') ||
         path.split('/').some((s) => !s || s.startsWith('.')) ||
         seen.has(path) ||
         entry.encrypted
@@ -59,8 +65,8 @@ export async function launcher(
   const lines = base64.match(/.{1,128}/g)
   if (!lines || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw Error('Invalid encoded archive.')
   return [
-    '// Folio local build. Save this complete block as folio.mjs and run node folio.mjs.',
-    '// Verification only: node folio.mjs --verify. No file-system writes or package installation.',
+    '// Notive portable build. Run node Notive.mjs with Node 26.',
+    '// Use node Notive.mjs --verify to check the archive without starting the local server.',
     serverSource,
     'const expected = ' + JSON.stringify(expected),
     'const sections = ' + JSON.stringify(rows),

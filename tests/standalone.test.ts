@@ -26,4 +26,12 @@ it('rejects incomplete packages and never serves hidden or escaping paths', asyn
   await expect(sections(await samplePackage(true))).rejects.toThrow()
   await expect(sections(await samplePackage(false, 'apps/web/dist/.env'))).rejects.toThrow()
   await expect(sections(await samplePackage(false, 'apps/web/dist/../outside.js'))).rejects.toThrow()
+  await expect(sections(await samplePackage(false, 'apps/site/dist/.env'))).rejects.toThrow()
+  await expect(sections(await samplePackage(false, 'apps/site/dist/local.key'))).rejects.toThrow()
+  await expect(sections(await samplePackage(false, 'apps/web/dist/Notive-local.zip'))).rejects.toThrow()
+})
+it('serves the packaged guide separately from the app', async () => {
+  const index = await sections(await samplePackage(false, 'apps/site/dist/help/index.html'))
+  expect(index.map(([p]) => p)).toContain('/welcome/help/index.html')
+  expect(index.map(([p]) => p)).toContain('/index.html')
 })

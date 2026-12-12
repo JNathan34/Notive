@@ -4,7 +4,7 @@ const checksum = Array.from(
   new Uint8Array(await crypto.subtle.digest('SHA-256', archive)),
   n => n.toString(16).padStart(2, '0'),
 ).join('')
-if (checksum !== expected) throw Error('Incomplete copy. Copy the entire Folio code block again.')
+if (checksum !== expected) throw Error('Incomplete copy. Obtain the full Notive launcher again.')
 const bundle = new Map()
 for (const [path, offset, length, method, size] of sections) {
   const input = archive.subarray(offset, offset + length)
@@ -15,10 +15,11 @@ for (const [path, offset, length, method, size] of sections) {
   bundle.set(path, value)
 }
 bundle.set('/folio-local.zip', archive)
+bundle.set('/Notive-local.zip', archive)
 console.log('Verified local archive ' + checksum)
 if (process.argv.includes('--verify')) {
   console.log('Application files ready. No server started.')
 } else {
   serve(path => bundle.get(path))
-  console.log('The /folio-local.zip and /THIRD-PARTY-NOTICES.txt paths contain the original package and notices.')
+  console.log('Open /welcome/ for the guide, /Notive-local.zip for the package or /THIRD-PARTY-NOTICES.txt for notices.')
 }
