@@ -16,3 +16,7 @@ mobile/**/build
 mobile/ios/**/Pods
 mobile/**/public
 mobile/**/DerivedData
+
+mobile/android/app/src/main/assets/capacitor*.json
+mobile/ios/App/App/capacitor.config.json
+mobile/ios/App/CapApp-SPM/symlinks

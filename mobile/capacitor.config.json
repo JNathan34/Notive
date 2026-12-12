@@ -1,0 +1,39 @@
+{
+  "appId": "io.github.jnathan34.folio",
+  "appName": "Notive",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "zoomEnabled": true,
+  "backgroundColor": "#F8F8FF",
+  "server": {
+    "hostname": "notive.localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "allowNavigation": [],
+    "cleartext": false,
+    "errorPath": "upgrade.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "useLegacyBridge": false,
+    "minWebViewVersion": 120,
+    "resolveServiceWorkerRequests": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    },
+    "CapacitorCookies": {
+      "disabled": true
+    },
+    "CapacitorHttp": {
+      "disabled": true
+    }
+  }
+}

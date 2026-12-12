@@ -1,0 +1,133 @@
+package io.github.jnathan34.folio;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.net.Uri;
+import android.util.AtomicFile;
+import android.webkit.WebView;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/** Only run on a fresh disposable emulator with the independent .review package. */
+@RunWith(AndroidJUnit4.class)
+public class DeviceChecks {
+    private static final String HOST = "https://notive.localhost";
+    private static final String LABEL = "Offline notebook 早";
+    private static final String EDIT = "Saved without a network 456";
+
+    @Test public void navigationAndKeyStore() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("io.github.jnathan34.folio.review", context.getPackageName());
+        assertTrue(MainActivity.localDocument(Uri.parse(HOST + "/")));
+        for (String bad : new String[]{HOST + ".evil/", HOST + "@host/", HOST + ":443/",
+                HOST + "/_capacitor_file_/private", HOST + "/?session=foo", "file:///index.html",
+                "data:text/html,untrusted", "javascript:alert(1)", "intent://external"})
+            assertFalse(MainActivity.localDocument(Uri.parse(bad)));
+
+        String first = "https://one.example", second = "https://two.example";
+        SessionStore store = new SessionStore(context);
+        String synthetic = UUID.randomUUID().toString();
+        try {
+            store.set(first, synthetic);
+            assertEquals(synthetic, new SessionStore(context).get(first));
+            assertNull(store.get(second));
+            byte[] encrypted = store.file(first).readFully();
+            assertFalse(new String(encrypted, StandardCharsets.UTF_8).contains(synthetic));
+            AtomicFile other = store.file(second);
+            FileOutputStream output = other.startWrite();
+            output.write(encrypted);
+            other.finishWrite(output);
+            boolean rejected = false;
+            try { store.get(second); }
+            catch (Exception expected) { rejected = true; }
+            assertTrue(rejected);
+        } finally {
+            store.set(first, null);
+            store.set(second, null);
+        }
+        assertNull(store.get(first));
+    }
+
+    private String evaluate(ActivityScenario<MainActivity> activity, String expression) throws Exception {
+        ArrayBlockingQueue<String> result = new ArrayBlockingQueue<>(1);
+        activity.onActivity(instance -> {
+            WebView view = instance.getBridge().getWebView();
+            view.evaluateJavascript(expression, value -> result.offer(value == null ? "undefined" : value));
+        });
+        String value = result.poll(15, TimeUnit.SECONDS);
+        assertNotNull("The Android WebView did not answer.", value);
+        return value;
+    }
+
+    private void waitFor(ActivityScenario<MainActivity> activity, String expression) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        do {
+            if ("true".equals(evaluate(activity, "Boolean(" + expression + ")"))) return;
+            Thread.sleep(300);
+        } while (System.nanoTime() < deadline);
+        fail("Timed out waiting for " + expression);
+    }
+
+    private void click(ActivityScenario<MainActivity> activity, String label) throws Exception {
+        String find = "Array.from(document.querySelectorAll('button')).find(b => b.getClientRects().length && "
+                + "!b.disabled && (b.getAttribute('aria-label') === '" + label + "' || b.textContent.trim() === '" + label + "'))";
+        waitFor(activity, find);
+        evaluate(activity, find + ".click()");
+    }
+
+    @Test public void createOffline() throws Exception {
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+            waitFor(activity, "window.NotiveMobile?.platform === 'android' && window.isSecureContext && crypto.subtle");
+            assertEquals("false", evaluate(activity, "navigator.onLine"));
+            activity.onActivity(instance -> {
+                assertNull(instance.getBridge().getPlugin("CapacitorHttp"));
+                assertNull(instance.getBridge().getPlugin("CapacitorCookies"));
+                assertTrue(instance.getBridge().getPlugin("WebView").getInstance() instanceof MainActivity.BundledAssets);
+            });
+            evaluate(activity, "(async()=>{const m=window.NotiveMobile, host='https://bridge.example';"
+                    + "const value=crypto.randomUUID();await m.setSession(host,value);"
+                    + "const read=await m.getSession(host);await m.setSession(host,null);"
+                    + "const missing=await m.getSession(host);"
+                    + "window.sessionCheck=read===value && missing===null;})().catch(()=>{window.sessionCheck=false})");
+            waitFor(activity, "window.sessionCheck === true");
+            click(activity, "Create a local vault");
+            waitFor(activity, "document.querySelector('dialog input[data-focus]')");
+            evaluate(activity, "(() => {const input=document.querySelector('dialog input[data-focus]');"
+                    + "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'" + LABEL + "');"
+                    + "input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+            click(activity, "Create vault");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            click(activity, "Edit");
+            waitFor(activity, "document.querySelector('.cm-content')");
+            evaluate(activity, "(() => {const editor=document.querySelector('.cm-content'); editor.focus();"
+                    + "const selection=window.getSelection(); selection.selectAllChildren(editor); selection.collapseToEnd();"
+                    + "document.execCommand('insertText', false, ' " + EDIT + "');})()");
+            waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
+            click(activity, "Read");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            waitFor(activity, "document.documentElement.scrollWidth <= innerWidth");
+        }
+    }
+
+    @Test public void reopenOffline() throws Exception {
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            activity.recreate();
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+        }
+    }
+}
