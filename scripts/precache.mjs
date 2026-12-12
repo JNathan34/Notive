@@ -1,7 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, relative, resolve, sep } from 'node:path'
-const base = resolve('apps/web/dist')
+const base = resolve(import.meta.dirname, '../apps/web/dist')
 const paths = []
 async function list(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -12,14 +12,26 @@ async function list(dir) {
   }
 }
 await list(base)
-const template = await readFile('apps/web/sw.js', 'utf8')
-const hash = createHash('sha256').update(template)
-for (const path of paths.sort()) hash.update(path).update(await readFile(join(base, path)))
-const version = hash.digest('hex').slice(0, 18)
-await writeFile(
-  join(base, 'sw.js'),
-  template
-    .replace('__VERSION__', version)
-    .replace('/*FILES*/', paths.map((p) => JSON.stringify('/' + p)).join(',')),
-)
-console.log(`Offline shell ${version}, ${paths.length} public assets`)
+export async function precache(target, { homepage = false, protectedReview = false } = {}) {
+  const source = await readFile(new URL('../apps/web/sw.js', import.meta.url), 'utf8')
+  const template = protectedReview
+    ? source.replace('const protectedReview = false', 'const protectedReview = true')
+    : source
+  if (protectedReview && source === template) throw Error('Missing review cache policy')
+  const hash = createHash('sha256').update(template)
+  const files = []
+  for (const path of paths.sort()) {
+    const key = homepage && path === 'index.html' ? '/app/' : '/' + path
+    files.push(key)
+    hash.update(key).update(await readFile(join(base, path)))
+  }
+  const version = hash.digest('hex').slice(0, 18)
+  await writeFile(
+    target,
+    template
+      .replace('__VERSION__', version)
+      .replace('/*FILES*/', files.map((p) => JSON.stringify(p)).join(',')),
+  )
+  console.log('Offline shell ' + version + ', ' + files.length + ' public assets')
+}
+if (import.meta.main) await precache(join(base, 'sw.js'))

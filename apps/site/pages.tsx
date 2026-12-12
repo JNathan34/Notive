@@ -73,8 +73,8 @@ const destinations = {
   ],
   terms: [
     'terms',
-    'Private preview terms',
-    'Proposed terms for the private Notive review. Pending owner and legal review.',
+    'Preview terms',
+    'Proposed terms for the Notive preview. Pending owner and legal review.',
   ],
   support: [
     'support',
@@ -185,7 +185,7 @@ function Footer() {
           </nav>
         </div>
         <div className="endline">
-          <span>Notive · Private preview</span>
+          <span>Notive · Web preview</span>
           <a href="#top">Back to top ↑</a>
         </div>
       </div>
@@ -577,8 +577,8 @@ function DownloadPage() {
           </p>
           <p>
             Use the APK for testing. The AAB is an unsigned submission bundle and cannot be opened as an
-            app. This preview has no Google Play listing. Real Galaxy and Pixel hardware checks are
-            pending.
+            app. The Android 16 emulator reopened an offline edit after a restart. Physical Galaxy and
+            Pixel tests are still pending. There’s no Google Play listing.
           </p>
           <p>
             Use <b>Import an existing vault → Choose ZIP</b> to keep folder paths intact. To save a copy
@@ -752,7 +752,11 @@ function Storage() {
           </p>
         </Module>
         <Module icon={Cloud} title="Connect your own storage" id="providers">
-          <Label>Private preview · live checks pending</Label>
+          <Label>Cloud sign-in pending</Label>
+          <p>
+            The web preview works locally. Provider sign-in is off until account checks are complete.
+            When enabled, the hosted connection will handle files up to 16 MiB each.
+          </p>
           <p>
             On a configured service, choose a provider and sign in on its official page. Review the
             account and permissions. Choose an existing app vault or create a new one, let sync finish,
@@ -907,15 +911,16 @@ function Privacy() {
           </>
         }
       >
-        This describes the private preview. The owner must review it, name the service operator and
-        publish contact and retention details before any public launch.
+        This draft describes the web preview and private app builds. Operator contact and retention
+        details still need owner and legal review. Use sample files while testing.
       </Intro>
       <div className="document">
         <Module icon={Laptop} title="On this device">
           <p>
             Local vaults use this app’s or browser’s storage. Notes, attachments, indexes, settings and
             recovery copies can remain on the device. Opening the website sends web requests to its
-            host. A local vault does not upload your notes automatically.
+            host. Cloudflare serves the hosted preview and processes network details such as IP
+            addresses and request paths. Creating a local vault does not upload your notes.
           </p>
           <p>
             The site serves its own fonts, artwork and screenshots. It can save a display preference in
@@ -969,7 +974,7 @@ function Terms() {
     <div className="inner wrap">
       <Intro
         icon={FileText}
-        caption="Private preview terms"
+        caption="Preview terms"
         title={
           <>
             Before you <em>begin.</em>
@@ -998,8 +1003,8 @@ function Terms() {
             to connect. A private server may have its own rules.
           </p>
           <p>
-            Service availability and retention depend on the operator. Ask the person who invited you
-            before using this preview for sensitive or irreplaceable information.
+            Ask your operator about retention and backups. Keep sensitive and irreplaceable information
+            out of this preview.
           </p>
         </Module>
         <More to="privacy" text="Check where your data goes" />

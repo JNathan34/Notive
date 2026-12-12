@@ -2,6 +2,7 @@
 // vault paths intentionally survive a brand change. See docs/BRANDING.md.
 export const brand = {
   name: 'Notive',
+  hostedOrigin: 'https://notive.plexpoint.uk',
   logo: '/mark-light.png',
   darkLogo: '/mark-dark.png',
   accent: '#6a3ff3',

@@ -6,6 +6,7 @@ import { nativeShell, providerLogin } from '../../packages/providers/shell.ts'
 import { AttachmentPolicy } from './Offline.tsx'
 import { db } from '../../packages/storage/db.ts'
 import { Modal, Danger } from '../../packages/ui/controls.tsx'
+import { brand } from '../../packages/ui/brand.ts'
 import { safeOrigin } from '../../packages/security/paths.ts'
 import { accountTransport, json } from '../../packages/providers/http.ts'
 import { errorText } from '../../packages/core/bytes.ts'
@@ -24,6 +25,8 @@ interface Setup {
   available: Remote[]
   linked?: Remote[]
   hosted: boolean
+  cloudOnly?: boolean
+  maxFileBytes?: number
 }
 interface Location {
   id: string
@@ -48,9 +51,13 @@ export function Connect({
     matchMedia('(pointer: coarse)').matches ? 'large' : 'all',
   )
   const native = nativeShell()
-  const preset =
-    native && kind !== 'server' ? ((import.meta.env.VITE_HOSTED_ORIGIN || '') as string) : ''
-  const [origin, setOrigin] = useState(initial ?? (native ? preset : location.origin))
+  const hosted = (import.meta.env.VITE_HOSTED_ORIGIN ?? brand.hostedOrigin) as string
+  const preset = native && kind !== 'server' ? hosted : ''
+  const [custom, setCustom] = useState(false)
+  const [origin, setOrigin] = useState(
+    initial ??
+      (native ? preset : kind === 'server' && location.origin === hosted ? '' : location.origin),
+  )
   const [pair, setPair] = useState<{
     challenge: Awaited<ReturnType<typeof startDevice>>
     renew: boolean
@@ -59,6 +66,24 @@ export function Connect({
   const [setup, setSetup] = useState<Setup>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [unavailable, setUnavailable] = useState(false)
+  useEffect(() => {
+    let active = true
+    setUnavailable(false)
+    if (!resume && kind !== 'server' && origin === hosted && !custom) {
+      void json<Setup>(origin, '/setup')
+        .then((info) => {
+          if (active && info.cloudOnly && Array.isArray(info.available))
+            setUnavailable(!info.available.includes(kind))
+        })
+        .catch(() => {
+          /* Let the explicit connection attempt offer a retry. */
+        })
+    }
+    return () => {
+      active = false
+    }
+  }, [kind, resume, origin, hosted, custom])
   const [name, setName] = useState('My vault'),
     [user, setUser] = useState(''),
     [password, setPassword] = useState(''),
@@ -86,6 +111,13 @@ export function Connect({
     if (!Array.isArray(info.available) || typeof info.needsSetup !== 'boolean')
       throw Error('This address is not a compatible Notive server.')
     setSetup(info)
+    if (kind === 'server' && info.cloudOnly)
+      throw Error('Enter the address of your own Notive server. This address is for cloud connections.')
+    if (kind !== 'server' && info.hosted && !info.available.includes(kind))
+      throw Error(
+        providerNames[kind] +
+          ' sign-in is not available here yet. You can keep working locally and connect later.',
+      )
     if (native && kind !== 'server' && !info.available.includes(kind))
       throw Error(
         providerNames[kind] + ' is not enabled on this server. Local vaults are still available.',
@@ -188,6 +220,7 @@ export function Connect({
   const signIn =
     !native &&
     setup &&
+    !setup.cloudOnly &&
     !setup.user &&
     (kind === 'server' || (!setup.hosted && setup.available.includes(kind)))
   const sso = () =>
@@ -278,7 +311,7 @@ export function Connect({
             </>
           ) : !signIn ? (
             <>
-              {(kind === 'server' || (native && !preset && !initial)) && (
+              {(kind === 'server' || (native && (!preset || custom) && !initial)) && (
                 <>
                   <p>
                     {native
@@ -294,25 +327,59 @@ export function Connect({
                       required
                       disabled={busy}
                       value={origin}
-                      onChange={(e) => setOrigin(e.target.value)}
+                      onChange={(e) => {
+                        setOrigin(e.target.value)
+                        setSetup(undefined)
+                        setError('')
+                      }}
                     />
                   </label>
                 </>
               )}
               {kind !== 'server' && (
                 <>
-                  <p>
-                    {providerNames[kind]} will store your Markdown and attachments in an app folder.
-                    This device keeps a working copy.
-                    {kind === 'google' &&
-                      ' Only files shared with or created by this app are visible. To bring in an existing folder, import it first.'}
-                  </p>
-                  <p>
-                    The configured server handles sign-in, stores encrypted provider tokens and
-                    processes files during sync. Large uploads use encrypted temporary chunks that
-                    expire after one hour. Your files are readable by the storage provider.
-                    Disconnecting leaves cloud notes intact.
-                  </p>
+                  {unavailable ? (
+                    <p role="status">
+                      {providerNames[kind]} sign-in is not available yet. Create a local vault or import
+                      a ZIP now. You can connect your storage later without starting over.
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        {providerNames[kind]} will store your Markdown and attachments in an app folder.
+                        This device keeps a working copy.
+                        {kind === 'google' &&
+                          ' Only files shared with or created by this app are visible. To bring in an existing folder, import it first.'}
+                      </p>
+                      <p>
+                        {origin === hosted ? 'Notive’s hosted service' : 'Your server'} handles sign-in,
+                        stores encrypted provider tokens and processes files during sync. Large uploads
+                        use encrypted temporary chunks that expire after one hour. Your files are
+                        readable by the storage provider. Disconnecting leaves cloud notes intact.
+                      </p>
+                      {origin === hosted && (
+                        <p>
+                          The hosted service accepts files up to 16 MiB each. You can keep larger files
+                          locally.
+                        </p>
+                      )}
+                    </>
+                  )}
+                  {native && !!preset && !initial && (
+                    <button
+                      type="button"
+                      className="plain"
+                      disabled={busy}
+                      onClick={() => {
+                        setCustom(!custom)
+                        setOrigin(custom ? preset : '')
+                        setSetup(undefined)
+                        setError('')
+                      }}
+                    >
+                      {custom ? 'Use Notive’s hosted service' : 'Use my own server'}
+                    </button>
+                  )}
                 </>
               )}
             </>
@@ -405,23 +472,30 @@ export function Connect({
             </button>
           )}
           <div className="actions">
-            <button type="button" disabled={busy} className="plain" onClick={close}>
-              Cancel
+            <button
+              type="button"
+              disabled={busy}
+              className={unavailable ? 'primary' : 'plain'}
+              onClick={close}
+            >
+              {unavailable ? 'Got it' : 'Cancel'}
             </button>
-            <button disabled={busy} className="primary">
-              {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
-              {busy
-                ? 'Connecting…'
-                : locations
-                  ? 'Create vault'
-                  : signIn
-                    ? setup.needsSetup
-                      ? 'Create administrator'
-                      : 'Sign in'
-                    : kind === 'server'
-                      ? 'Connect'
-                      : 'Continue to ' + providerNames[kind]}
-            </button>
+            {!unavailable && (
+              <button disabled={busy} className="primary">
+                {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
+                {busy
+                  ? 'Connecting…'
+                  : locations
+                    ? 'Create vault'
+                    : signIn
+                      ? setup.needsSetup
+                        ? 'Create administrator'
+                        : 'Sign in'
+                      : kind === 'server'
+                        ? 'Connect'
+                        : 'Continue to ' + providerNames[kind]}
+              </button>
+            )}
           </div>
         </form>
       )}
