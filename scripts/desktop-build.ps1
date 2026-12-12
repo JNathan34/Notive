@@ -4,6 +4,9 @@ param(
     [ValidateSet('x64', 'arm64')]
     [string]$Architecture,
 
+    [ValidateNotNullOrEmpty()]
+    [string]$ReviewNotices,
+
     [Parameter(Mandatory, ParameterSetName = 'Signed')]
     [ValidatePattern('^[a-fA-F0-9]{40}$')]
     [string]$CertificateThumbprint,
@@ -20,6 +23,7 @@ if (-not $IsWindows) { throw 'Run this build on Windows.' }
 $sign = $PSCmdlet.ParameterSetName -eq 'Signed'
 $desktop = Join-Path $PSScriptRoot '../apps/desktop'
 $previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
+if ($ReviewNotices) { $ReviewNotices = (Resolve-Path -LiteralPath $ReviewNotices).Path }
 Push-Location -LiteralPath $desktop
 try {
     $rust = rustc -vV
@@ -79,13 +83,28 @@ try {
     if ($env:CARGO_HOME) { $rustFlags += "--remap-path-prefix=$env:CARGO_HOME=/build/cargo" }
     $rustFlags += "--remap-path-prefix=$workspaceRoot=/build/notive"
     $env:CARGO_ENCODED_RUSTFLAGS = $rustFlags -join [char]31
+    $resources = @{}
+    if ($ReviewNotices) {
+        if ($target -notin 'x86_64-pc-windows-gnu', 'aarch64-pc-windows-gnullvm') {
+            throw 'The supplied review notices cover the Windows GNU and GNU-LLVM builds only.'
+        }
+        $resources = & (Join-Path $PSScriptRoot 'desktop-notices.ps1') -Directory $ReviewNotices
+    }
     if ($target -eq 'aarch64-pc-windows-gnullvm') {
         # Tauri 2.13 copies the ARM64 loader to target but only auto-bundles
         # it for *-windows-gnu. Map this built resource at packaging time.
+        $resources["target/$target/release/WebView2Loader.dll"] = 'WebView2Loader.dll'
+    }
+    if ($resources.Count) {
         & node $cli build @flags '--no-bundle' '--' '--locked'
-        $loader = "target/$target/release/WebView2Loader.dll"
-        $resource = @{ bundle = @{ resources = @{ $loader = 'WebView2Loader.dll' } } } | ConvertTo-Json -Depth 4 -Compress
+        $resource = @{ bundle = @{ resources = $resources } } | ConvertTo-Json -Depth 4 -Compress
         & node $cli bundle @flags '--bundles' 'nsis' '--config' $resource
+        $template = Get-Content -LiteralPath (Join-Path $release "nsis/$Architecture/installer.nsi") -Raw
+        foreach ($destination in $resources.Values) {
+            if (-not $template.Contains('"/oname=' + $destination.Replace('/', '\') + '"')) {
+                throw "The NSIS installer omitted $destination."
+            }
+        }
     } else {
         & node $cli build @flags '--bundles' 'nsis' '--' '--locked'
     }

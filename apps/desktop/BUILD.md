@@ -54,6 +54,35 @@ pwsh -File scripts/desktop-build.ps1 -Architecture arm64
 
 Tauri 2.13 stages the native ARM64 WebView2 DLL when compiling with GNU-LLVM. Its default NSIS step omits that DLL on this target. The script separates building and bundling and maps the loader explicitly. Running `tauri build` directly for this target produces an incomplete installer. Both architectures keep the application manifest, including Common Controls v6, long-path awareness and per-monitor scaling. The GNU linker workaround in `build.rs` removes MinGW’s conflicting fallback manifest for this binary only.
 
+## Include the 0.1.0 Windows review notices
+
+Use the GNU and LLVM environment above. Copy the three companion files from the private Windows review package into `Windows` beside the checkout. Keep their names and bytes intact. The optional `-ReviewNotices` switch accepts a directory containing these files.
+
+- `THIRD-PARTY-NOTICES.txt` indexes licence texts for the Windows Cargo graphs, installer, loader and compiler components.
+- `RUST-DEPENDENCIES.csv` lists every Cargo.lock entry with target scope, licence declaration, registry source and available checksum.
+- `Rust-standard-library-notices.html` is the Rust 1.100.1 toolchain’s original `COPYRIGHT-library.html`.
+
+Run both commands from the repository root. The app’s web notices remain in Settings → About. The three additional files install under `%LOCALAPPDATA%\Notive\Notices`.
+
+```powershell
+$notices = (Resolve-Path -LiteralPath '../Windows').Path
+pwsh -File scripts/desktop-build.ps1 -Architecture x64 -ReviewNotices $notices
+pwsh -File scripts/desktop-build.ps1 -Architecture arm64 -ReviewNotices $notices
+```
+
+The [notice helper](../../scripts/desktop-notices.ps1) checks the application version, Cargo.lock hash and all three SHA-256 digests before staging copies under the ignored Rust target directory. The build runs `tauri build --no-bundle -- --locked`, then `tauri bundle --bundles nsis --config <JSON>`. The configuration maps each file to `Notices/<filename>` through `bundle.resources`. ARM64 adds its loader to that same map. The build checks the generated installer instructions. To verify installed bytes after a test installation, run the following in the same shell. For ARM64 inspection from x64, point `$payload` at a fresh directory containing the installer files extracted with 7-Zip.
+
+```powershell
+$payload = Join-Path $env:LOCALAPPDATA 'Notive'
+foreach ($name in 'THIRD-PARTY-NOTICES.txt','RUST-DEPENDENCIES.csv','Rust-standard-library-notices.html') {
+    $expected = (Get-FileHash -LiteralPath (Join-Path $notices $name) -ErrorAction Stop).Hash
+    $actual = (Get-FileHash -LiteralPath (Join-Path $payload "Notices/$name") -ErrorAction Stop).Hash
+    if ($actual -ne $expected) { throw "Notice mismatch for $name." }
+}
+```
+
+The manual MSVC workflow builds test installers without this GNU-specific review pack. Before distributing another version or changing toolchains, refresh the inventory for the actual targets. Check source archives against Cargo.lock, collect their licence texts, include the exact Microsoft WebView2 SDK, NSIS and runtime notices, and review the resulting files before updating the pinned hashes.
+
 ## Checks and acceptance
 
 Run from the repository root after building. The [manual workflow](../../.github/workflows/desktop.yml) selects `x64`, `arm64` or `both`, validates on matching hosts and retains private artifacts for five days. It uses a SHA-256-verified cargo-audit 0.23.0 binary. Review the runner quota before dispatch.
