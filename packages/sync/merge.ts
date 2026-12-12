@@ -22,6 +22,20 @@ export function mergeParts(base: string, mine: string, theirs: string): Part[] {
       : { mine: flatten(r.conflict.a), theirs: flatten(r.conflict.b), base: flatten(r.conflict.o) },
   )
 }
+export type SectionChoice = 'mine' | 'theirs' | 'both'
+export function selectSections(parts: Part[], selected: Record<number, SectionChoice>, local: string) {
+  return parts
+    .map((p, i) => {
+      if ('text' in p) return p.text
+      if (selected[i] === 'theirs') return p.theirs
+      if (selected[i] !== 'both') return p.mine
+      // Distinct final paragraphs may both lack a trailing newline.
+      const separator =
+        p.mine && p.theirs && !/[\r\n]$/.test(p.mine) && !/^[\r\n]/.test(p.theirs) ? ending(local) : ''
+      return p.mine + separator + p.theirs
+    })
+    .join('')
+}
 export function mergeText(base: string, mine: string, theirs: string) {
   const parts = mergeParts(base, mine, theirs)
   const conflict = parts.some((p) => 'mine' in p)

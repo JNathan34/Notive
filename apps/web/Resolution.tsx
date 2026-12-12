@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { db } from '../../packages/storage/db.ts'
-import { mergeParts } from '../../packages/sync/merge.ts'
+import { mergeParts, selectSections, type SectionChoice } from '../../packages/sync/merge.ts'
 import type { Conflict } from '../../packages/types/index.ts'
 import { Modal } from '../../packages/ui/controls.tsx'
 import { id, errorText } from '../../packages/core/bytes.ts'
@@ -12,22 +12,11 @@ interface Props {
   resolve: (type: 'mine' | 'theirs' | 'merge', text?: string) => Promise<void>
   close: () => void
 }
-type Choice = 'mine' | 'theirs' | 'both'
 export function Resolution({ c, stale, resolve, close }: Props) {
   const [session] = useState(id)
-  const [selected, pick] = useState<Record<number, Choice>>({})
+  const [selected, pick] = useState<Record<number, SectionChoice>>({})
   const parts = useMemo(() => mergeParts(c.base?.text ?? '', c.local.text, c.text ?? ''), [c])
-  const proposed = parts
-    .map((p, i) =>
-      'text' in p
-        ? p.text
-        : selected[i] === 'theirs'
-          ? p.theirs
-          : selected[i] === 'both'
-            ? p.mine + p.theirs
-            : p.mine,
-    )
-    .join('')
+  const proposed = selectSections(parts, selected, c.local.text)
   const [custom, edit] = useState<string>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -44,8 +33,8 @@ export function Resolution({ c, stale, resolve, close }: Props) {
     [c.id, c.time],
     setError,
   )
-  const update = (text: string) => {
-    edit(text)
+  const update = (text: string, manual = true) => {
+    if (manual) edit(text)
     change('saving')
     setError('')
     const write = pending.current.then(() => db.saveMergeDraft(c, session, text))
@@ -120,7 +109,11 @@ export function Resolution({ c, stale, resolve, close }: Props) {
                     <button
                       key={k}
                       disabled={busy || custom !== undefined}
-                      onClick={() => pick({ ...selected, [i]: k })}
+                      onClick={() => {
+                        const next = { ...selected, [i]: k }
+                        pick(next)
+                        update(selectSections(parts, next, c.local.text), false)
+                      }}
                       aria-pressed={(selected[i] ?? 'mine') === k}
                       className={(selected[i] ?? 'mine') === k ? 'selected' : ''}
                     >
@@ -144,6 +137,27 @@ export function Resolution({ c, stale, resolve, close }: Props) {
               onChange={(e) => update(e.target.value)}
             />
           </label>
+          {custom === undefined && saving && (
+            <div className="row wrap">
+              <small role="status">
+                {saving === 'saving'
+                  ? 'Saving section choices…'
+                  : saving === 'saved'
+                    ? 'Saved as a draft. Choose Save merge to apply.'
+                    : 'Copy your text before leaving. The draft could not be saved.'}
+              </small>
+              {saving === 'failed' && (
+                <>
+                  <button className="secondary" onClick={() => update(proposed, false)}>
+                    Retry save
+                  </button>
+                  <button className="plain" onClick={close}>
+                    Discard unsaved draft and close
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {custom !== undefined ? (
             <div className="row wrap">
               <small role="status">
@@ -163,7 +177,14 @@ export function Resolution({ c, stale, resolve, close }: Props) {
                   </button>
                 </>
               ) : (
-                <button className="plain" disabled={blocked} onClick={() => edit(undefined)}>
+                <button
+                  className="plain"
+                  disabled={blocked}
+                  onClick={() => {
+                    edit(undefined)
+                    change(undefined)
+                  }}
+                >
                   Return to section choices
                 </button>
               )}

@@ -323,7 +323,7 @@ export function SyncView({
         engine && (
           <>
             <p>
-              {c.account} ·{' '}
+              {c.provider === 'server' ? new URL(c.origin).host : c.account} ·{' '}
               {online
                 ? busy
                   ? 'Synchronising'

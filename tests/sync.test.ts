@@ -5,7 +5,7 @@ import { exportZip } from '../packages/storage/archive.ts'
 import { SyncEngine } from '../packages/sync/engine.ts'
 import { HttpProvider, serverCapabilities } from '../packages/providers/index.ts'
 import { MemoryProvider } from '../packages/testing/provider.ts'
-import { mergeText, retryDelay } from '../packages/sync/merge.ts'
+import { mergeText, retryDelay, selectSections } from '../packages/sync/merge.ts'
 import type { Vault } from '../packages/types/index.ts'
 import { sha } from '../packages/core/bytes.ts'
 import { planSync } from '../packages/sync/plan.ts'
@@ -567,3 +567,13 @@ it('requires the original root and starts with a full scan after an abandoned op
     expect(state?.attempt).toBeUndefined()
     expect(state?.cursor).toBe('c1')
   }))
+
+it('keeps distinct final paragraphs and preserves the local line convention for section choices', () => {
+  const parts = [{ text: 'Header\r\n' }, { mine: 'First', theirs: 'Second', base: 'Initial' }]
+  expect(selectSections(parts, { 1: 'both' }, 'Header\r\nFirst')).toBe('Header\r\nFirst\r\nSecond')
+  expect(selectSections(parts, { 1: 'theirs' }, 'Header\r\nFirst')).toBe('Header\r\nSecond')
+  expect(selectSections([{ mine: 'A\n', theirs: 'B\n', base: '' }], { 0: 'both' }, 'A\n')).toBe(
+    'A\nB\n',
+  )
+  expect(selectSections([{ mine: '', theirs: 'B', base: '' }], { 0: 'both' }, '')).toBe('B')
+})

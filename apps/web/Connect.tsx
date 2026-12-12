@@ -199,8 +199,10 @@ export function Connect({
         {locations ? (
           <>
             <p>
-              Connected as {account}. Select a vault or create an empty folder. Existing files stay
-              intact.
+              {kind === 'server'
+                ? 'Connected to ' + new URL(origin).host + (user ? ' as ' + user : '')
+                : 'Connected as ' + account}
+              . Select a vault or create an empty folder. Existing files stay intact.
             </p>
             <AttachmentPolicy value={mode} choose={policy} />
             <div className="menu">
