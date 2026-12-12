@@ -9,7 +9,7 @@ it('migrates SQLite once, guards against newer formats and checks revision guard
     disk = new TestDisk()
   try {
     const other = new Registry(db.sql)
-    expect(other.one<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(5)
+    expect(other.one<{ user_version: number }>('PRAGMA user_version')?.user_version).toBe(6)
     const v = new FileVault('vault', 'user', db, disk)
     const a = await v.write('A.md', new Blob(['a']), undefined, 'one')
     const same = await v.write('A.md', new Blob(['a']), undefined, 'one')

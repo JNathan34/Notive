@@ -53,6 +53,9 @@ CREATE TABLE upload_parts (
  token TEXT NOT NULL REFERENCES uploads(token) ON DELETE CASCADE, part INTEGER NOT NULL,
  iv BLOB NOT NULL, encrypted BLOB NOT NULL, PRIMARY KEY(token,part)
 );`,
+  `CREATE TABLE login_recovery (
+ fingerprint TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE
+);`,
 ]
 export class Registry {
   sql: SQL

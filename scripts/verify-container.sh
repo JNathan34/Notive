@@ -43,11 +43,11 @@ bash deploy/volumes.sh save "$scratch/cold.tar"
 export COMPOSE_PROJECT_NAME=$runid-recovery
 bash deploy/volumes.sh restore "$scratch/cold.tar"
 if bash deploy/volumes.sh restore "$scratch/cold.tar"; then echo 'Overwrote a nonempty volume.'; exit 1; fi
-# Reconstruct a v4 fixture without staged transfers and run the real forward migration.
+# Reconstruct a v4 fixture without staged transfers or login recovery and exercise the forward migration.
 docker compose run --rm --no-deps -T vault node --input-type=module -e '
   import { DatabaseSync } from "node:sqlite"
   const db = new DatabaseSync("/data/state/folio.sqlite")
-  db.exec("BEGIN; DROP TABLE upload_parts; DROP TABLE uploads; PRAGMA user_version=4; COMMIT;")
+  db.exec("BEGIN; DROP TABLE login_recovery; DROP TABLE upload_parts; DROP TABLE uploads; PRAGMA user_version=4; COMMIT;")
   db.close()
 '
 boot

@@ -1036,6 +1036,7 @@
         "summary": "Remove tokens and disable matching backup jobs",
         "tags": ["Storage accounts"],
         "operationId": "post_cloud_kind_disconnect",
+        "description": "Removing the last hosted login revokes sessions. A hashed identity permits recovery after fresh consent with the same account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/AppClient"
@@ -1081,9 +1082,12 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "signedOut": {
+                      "type": "boolean"
                     }
                   },
-                  "required": ["ok"]
+                  "required": ["ok", "signedOut"]
                 }
               }
             }

@@ -94,5 +94,12 @@ export async function json<T>(
   )
   if (!r.headers.get('Content-Type')?.includes('application/json'))
     throw Error('No compatible server at this address. Open the server edition to connect storage.')
-  return r.json() as Promise<T>
+  const data = await r.json()
+  if (
+    nativeShell() &&
+    /^\/cloud\/(google|dropbox|onedrive)\/disconnect$/.test(route) &&
+    data?.signedOut === true
+  )
+    await storeSession(safeOrigin(origin), null)
+  return data as T
 }

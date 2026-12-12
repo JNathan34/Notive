@@ -275,3 +275,20 @@ it('sends every missed edit, recovers after a journal gap and isolates the next 
     expect(p.run({ ...query, ...empty, query: 'change' }).hits).toHaveLength(0)
     expect(p.index.links.entries.size).toBe(0)
   }))
+
+it('rechecks the storage destination and changes made during a disconnect request', () =>
+  database(async (db) => {
+    const c = {
+      provider: 'server' as const,
+      root: 'vault',
+      account: 'a',
+      origin: 'https://vault.example',
+    }
+    const v = await db.createVault('Team', [], c)
+    await db.checkDetach(v.id, c)
+    await expect(db.detach(v.id, { ...c, root: 'other' })).rejects.toThrow(/connection changed/)
+    const local = await db.create(v.id, 'New entry')
+    await expect(db.detach(v.id, c)).rejects.toThrow(/Unsynced/)
+    expect((await db.vault(v.id)).connection).toEqual(c)
+    expect(await db.dirty.get(local.id)).toBeTruthy()
+  }))

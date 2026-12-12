@@ -596,16 +596,22 @@ export class Library extends Dexie {
       )
     })
   }
-  async detach(vault: string) {
+  async checkDetach(vault: string, expected?: Connection) {
+    const v = await this.vault(vault)
+    if (expected && JSON.stringify(expected) !== JSON.stringify(v.connection))
+      throw Error('The storage connection changed. Review it before disconnecting.')
+    if (
+      (await this.dirty.where('vault').equals(vault).count()) ||
+      (await this.conflicts.where('vault').equals(vault).count())
+    )
+      throw Error('Unsynced changes remain. Sync or export your working copy before disconnecting.')
+    if ((await this.entries(vault)).some((f) => f.deferred && !f.deleted))
+      throw Error('Save all online-only attachments for offline use before disconnecting.')
+    return v
+  }
+  async detach(vault: string, expected?: Connection) {
     await this.transaction('rw', this.tablesForWrite(), async () => {
-      const v = await this.vault(vault)
-      if (
-        (await this.dirty.where('vault').equals(vault).count()) ||
-        (await this.conflicts.where('vault').equals(vault).count())
-      )
-        throw Error('Unsynced changes remain. Sync or export your working copy before disconnecting.')
-      if ((await this.entries(vault)).some((f) => f.deferred && !f.deleted))
-        throw Error('Save all online-only attachments for offline use before disconnecting.')
+      const v = await this.checkDetach(vault, expected)
       if (v.connection?.provider === 'directory') {
         await this.directories.delete(v.connection.root)
         await this.directoryFiles.where('root').equals(v.connection.root).delete()

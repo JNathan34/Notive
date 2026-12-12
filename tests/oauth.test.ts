@@ -122,6 +122,12 @@ async function harness(kind: Cloud, scopes?: string) {
     access,
     refresh,
     clientSecret,
+    signOut: () => {
+      current = undefined
+    },
+    signIn: (user: string) => {
+      current = user
+    },
     stats: () => ({ used, current, renewals }),
     changeIdentity: () => {
       identityAccount = id()
@@ -247,6 +253,53 @@ it('does not relink a disconnected account during an in-flight code exchange', a
     })
     expect(await h.finish(state)).toContain('connection_error')
     expect(h.db.one('SELECT * FROM cloud')).toBeUndefined()
+  } finally {
+    h.db.close()
+  }
+})
+
+it('keeps server vaults reachable only by the original login after removing the last hosted provider token', async () => {
+  const h = await harness('dropbox')
+  try {
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    const owner = h.stats().current!
+    const original = await h.invoke('authorize', { body: { returnOrigin: origin } })
+    const vault = id()
+    h.db.run('INSERT INTO vaults VALUES (?,?,?,?)', vault, owner, 'Work', Date.now())
+    h.db.run('INSERT INTO sessions VALUES (?,?,?,?)', id(), owner, Date.now() + 60000, Date.now())
+    await h.invoke('disconnect')
+    expect(h.db.one('SELECT * FROM cloud')).toBeUndefined()
+    expect(h.db.one('SELECT user FROM sessions WHERE user=?', owner)).toBeUndefined()
+    const recovery = h.db.one<{ user: string; fingerprint: string }>('SELECT * FROM login_recovery')
+    expect(recovery?.user).toBe(owner)
+    expect(recovery?.fingerprint).toMatch(/^[a-f0-9]{64}$/)
+    expect(JSON.stringify(recovery)).not.toContain(h.account)
+    const other = id()
+    h.db.run('INSERT INTO users VALUES (?,?,?,?)', other, 'other', 'password-hash', Date.now())
+    h.signIn(other)
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connection_error')
+    expect(h.db.one('SELECT * FROM cloud')).toBeUndefined()
+    h.signOut()
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    expect(h.stats().current).toBe(owner)
+    expect(await h.invoke('authorize', { body: { returnOrigin: origin } })).toEqual(original)
+    expect(h.db.one('SELECT id FROM vaults WHERE owner=?', owner)).toEqual({ id: vault })
+    expect(h.db.one('SELECT * FROM login_recovery')).toBeUndefined()
+  } finally {
+    h.db.close()
+  }
+})
+it('does not treat a disconnected secondary provider as a way back into the account', async () => {
+  const h = await harness('dropbox')
+  try {
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    const owner = h.stats().current!
+    h.db.run('INSERT INTO cloud VALUES (?,?,?,?)', owner, 'google', id(), 'unused')
+    await h.invoke('disconnect')
+    expect(h.db.one('SELECT * FROM login_recovery')).toBeUndefined()
+    h.signOut()
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    expect(h.stats().current).not.toBe(owner)
   } finally {
     h.db.close()
   }

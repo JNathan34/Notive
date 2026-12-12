@@ -10,6 +10,8 @@
 
 ## How a user connects
 
+Disconnect can keep a local-only copy, or remove the server’s stored provider tokens when no other vault on that device uses the same account. Removing tokens stops matching backup jobs. If that was a hosted account’s sole login, the server signs out all sessions and keeps a SHA-256 fingerprint of the provider type and account ID. A fresh sign-in with the same provider account can recover the server account and vaults. The fingerprint cannot call the provider. Disconnecting a secondary provider removes that login path. To delete your account, use Account before disconnecting or return with the same login, review any server vault transfers and confirm deletion.
+
 Local vaults work without an account. On a configured hosted site, choose the storage provider, sign in on its official screen and review access. Select an existing app vault or create an empty one. Wait for the initial sync, then choose the **same account and vault** on your next device. Each device keeps a working copy. There are no developer keys for ordinary users to enter.
 
 On a private installation, sign in to your server first. Its operator must have set up the provider. A missing connection option, a consent error or a restricted organisation account may need the operator's help. Keep your local copy while resolving access.

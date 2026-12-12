@@ -115,6 +115,12 @@ export async function identity(
     .object({ parentReference: z.object({ driveId: z.string().min(1) }) })
     .parse(await resp.json()).parentReference.driveId
 }
+// A hosted account with no password needs a stable way back to its server vaults.
+// This lookup confers no access. It is checked only after a fresh provider identity proof.
+const loginFingerprint = (kind: Cloud, account: string) =>
+  createHash('sha256')
+    .update(JSON.stringify(['hosted-login', kind, account]))
+    .digest('hex')
 export class Broker {
   sessions: Sessions
   refreshing = new Map<string, Promise<string>>()
@@ -278,7 +284,12 @@ export class Broker {
       kind,
       owner,
     )
-    const user = row.user ?? existing?.user ?? id()
+    const fingerprint = loginFingerprint(kind, owner)
+    const recovery = () =>
+      db.one<{ user: string }>('SELECT user FROM login_recovery WHERE fingerprint=?', fingerprint)?.user
+    const recovered = recovery()
+    const user = row.user ?? existing?.user ?? recovered ?? id()
+    if (recovered && recovered !== user) throw invalid(403)
     const before = this.find(kind, user)
     if ((existing && existing.user !== user) || (before && before.account !== owner)) throw invalid(403)
     if (
@@ -300,13 +311,16 @@ export class Broker {
           digest,
           Date.now(),
         ) ||
+        recovery() !== recovered ||
         this.find(kind, user)?.encrypted !== before?.encrypted ||
         db.one<Encrypted>('SELECT * FROM cloud WHERE provider=? AND account=?', kind, owner)?.user !==
           existing?.user
       )
         throw invalid(403)
       db.run('DELETE FROM auth_states WHERE digest=?', digest)
-      if (!existing && !row.user)
+      if (recovered)
+        db.run('DELETE FROM login_recovery WHERE fingerprint=? AND user=?', fingerprint, user)
+      if (!existing && !row.user && !recovered)
         db.run('INSERT INTO users VALUES (?,?,NULL,?)', user, 'oauth-' + user, Date.now())
       db.run(
         'INSERT INTO cloud VALUES (?,?,?,?) ON CONFLICT(user,provider) DO UPDATE SET encrypted=excluded.encrypted WHERE account=excluded.account',
@@ -417,8 +431,8 @@ export class Broker {
       const user = await this.sessions.require(req)
       const db = this.sessions.db,
         provider = kind(req)
-      this.boundAccount(provider, user, req)
-      db.tx(() => {
+      const bound = this.boundAccount(provider, user, req)
+      const signedOut = db.tx(() => {
         db.run(
           'UPDATE backup_targets SET enabled=0 WHERE provider=? AND vault IN (SELECT id FROM vaults WHERE owner=?)',
           provider,
@@ -427,8 +441,17 @@ export class Broker {
         db.run('DELETE FROM auth_states WHERE user=? AND provider=?', user, provider)
         db.run('DELETE FROM uploads WHERE user=? AND provider=?', user, provider)
         db.run('DELETE FROM cloud WHERE user=? AND provider=?', user, provider)
+        if (
+          db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user) ||
+          db.one('SELECT user FROM cloud WHERE user=?', user)
+        )
+          return false
+        db.run('INSERT INTO login_recovery VALUES (?,?)', loginFingerprint(provider, bound), user)
+        db.run('DELETE FROM auth_states WHERE user=?', user)
+        db.run('DELETE FROM sessions WHERE user=?', user)
+        return true
       })
-      return { ok: true }
+      return { ok: true, signedOut }
     })
     app.get(prefix + '/vaults', async (req) => {
       const user = await this.sessions.require(req),

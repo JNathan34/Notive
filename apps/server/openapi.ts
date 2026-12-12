@@ -161,7 +161,10 @@ function endpoints() {
     anonymous: true,
     transfer: 'redirect',
   })
-  cloud('POST', '/disconnect', 'Remove tokens and disable matching backup jobs', { response: ok })
+  cloud('POST', '/disconnect', 'Remove tokens and disable matching backup jobs', {
+    response: ok.extend({ signedOut: z.boolean() }),
+    note: 'Removing the last hosted login revokes sessions. A hashed identity permits recovery after fresh consent with the same account.',
+  })
   cloud('GET', '/vaults', 'List accessible application vaults', { response: collection })
   cloud('POST', '/vaults', 'Create an empty provider vault', {
     body: input.cloudFolder,

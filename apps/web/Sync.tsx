@@ -17,7 +17,7 @@ import { Resolution } from './Resolution.tsx'
 import type { Plan } from '../../packages/sync/plan.ts'
 import { AttachmentPolicy, OfflineFiles } from './Offline.tsx'
 import type { Conflict, Entry, Remote, Vault } from '../../packages/types/index.ts'
-import { Modal } from '../../packages/ui/controls.tsx'
+import { Danger, Modal } from '../../packages/ui/controls.tsx'
 import { errorText } from '../../packages/core/bytes.ts'
 import { useData } from './hooks.ts'
 import { providerNames } from './Connect.tsx'
@@ -241,6 +241,9 @@ export function SyncView({
   const { engine, status, online, plan, review, busy, run } = state
   const [chosen, set] = useState<Conflict>(),
     [disconnect, confirm] = useState(false),
+    [forget, setForget] = useState(true),
+    [detaching, waitForDetach] = useState(false),
+    [disconnectError, detachFailed] = useState(''),
     [health, check] = useState<Health>()
   const conflicts =
     useData(() => db.conflicts.where('vault').equals(v.id).toArray(), [v.id], error) ?? []
@@ -267,27 +270,39 @@ export function SyncView({
     }
   }
   const detach = async () => {
-    if (!c) return
-    await flush()
-    if (pending || conflicts.length) throw Error('Resolve pending changes before disconnecting.')
-    const shared = (await db.vaults.toArray()).some(
-      (x) =>
-        x.id !== v.id &&
-        x.connection?.provider === c.provider &&
-        x.connection.origin === c.origin &&
-        x.connection.account === c.account,
-    )
-    await engine?.pause(true)
-    await db.detach(v.id)
-    if (c.provider === 'directory' && isNativeRoot(c.root)) await releaseNative(c.root)
-    confirm(false)
-    if (!shared && c.provider !== 'server' && c.provider !== 'directory')
-      await json(
-        c.origin,
-        '/cloud/' + c.provider + '/disconnect',
-        {},
-        accountTransport(c.provider, c.account, undefined, c.linkId),
+    if (!c || detaching) return
+    waitForDetach(true)
+    detachFailed('')
+    try {
+      await flush()
+      if (pending || conflicts.length) throw Error('Resolve pending changes before disconnecting.')
+      await engine?.pause(true)
+      await db.checkDetach(v.id, c)
+      const shared = (await db.vaults.toArray()).some(
+        (x) =>
+          x.id !== v.id &&
+          x.connection?.provider === c.provider &&
+          x.connection.origin === c.origin &&
+          x.connection.account === c.account,
       )
+      if (forget && !shared && c.provider !== 'server' && c.provider !== 'directory') {
+        const result = await json<{ ok: boolean; signedOut?: boolean }>(
+          c.origin,
+          '/cloud/' + c.provider + '/disconnect',
+          {},
+          accountTransport(c.provider, c.account, undefined, c.linkId),
+        )
+        if (!result.ok) throw Error('The server did not confirm credential removal.')
+        if (result.signedOut) await ended()
+      }
+      await db.detach(v.id, c)
+      if (c.provider === 'directory' && isNativeRoot(c.root)) await releaseNative(c.root)
+      confirm(false)
+    } catch (e) {
+      detachFailed(errorText(e) + ' Your files are still on this device. Check sync before retrying.')
+    } finally {
+      waitForDetach(false)
+    }
   }
   return (
     <section className="page narrow">
@@ -559,11 +574,19 @@ export function SyncView({
               Sync runs while the app is active and resumes when you reopen it. Your device may suspend
               background work.
             </p>
-            <button className="secondary" disabled={busy} onClick={() => confirm(true)}>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setForget(true)
+                detachFailed('')
+                confirm(true)
+              }}
+            >
               Disconnect storage
             </button>
             {disconnect && (
-              <Modal title="Disconnect storage" close={() => confirm(false)}>
+              <Modal title="Disconnect storage" close={() => !detaching && confirm(false)}>
                 {deferred.length ? (
                   <p className="warning">Save online-only attachments offline before disconnecting.</p>
                 ) : pending || conflicts.length ? (
@@ -573,14 +596,37 @@ export function SyncView({
                   </p>
                 ) : (
                   <>
-                    <p>
-                      The working copy becomes a local vault. Original files stay in place.{' '}
-                      {c.provider !== 'server' &&
-                        c.provider !== 'directory' &&
-                        'The server keeps the provider login while another vault on this device uses it. Otherwise it removes the saved provider credentials and other devices may need to reconnect.'}
-                    </p>
-                    <button className="destructive" onClick={() => guard(detach())}>
-                      Disconnect and keep local files
+                    <p>The working copy becomes a local vault. Original files stay in place.</p>
+                    {c.provider !== 'server' && c.provider !== 'directory' && (
+                      <>
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={forget}
+                            disabled={detaching}
+                            onChange={(e) => setForget(e.target.checked)}
+                          />
+                          Remove saved provider access from the server if no other vault on this device
+                          uses it
+                        </label>
+                        {forget ? (
+                          <p>
+                            Removing access stops matching backup jobs. If this is your only sign-in,
+                            all sessions end. A hashed account identifier lets you recover your server
+                            vaults by signing back in with the same provider account. Revoke consent
+                            separately at the provider.
+                          </p>
+                        ) : (
+                          <p>
+                            Only this working copy will disconnect. The server keeps provider access for
+                            other devices and backups.
+                          </p>
+                        )}
+                      </>
+                    )}
+                    <Danger message={disconnectError} />
+                    <button className="destructive" disabled={detaching} onClick={() => void detach()}>
+                      {detaching ? 'Disconnecting…' : 'Disconnect and keep local files'}
                     </button>
                   </>
                 )}
