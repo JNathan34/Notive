@@ -18,6 +18,10 @@ export interface Health {
   used?: number
   capabilities: Capabilities
 }
+export interface ScanOptions {
+  verifyContents?: boolean
+  signal?: AbortSignal
+}
 export interface Listing {
   folders?: string[]
   files: RemoteFile[]
@@ -33,7 +37,7 @@ export type TransferControl = {
 export interface Provider {
   readonly capabilities: Capabilities
   health(): Promise<Health>
-  list(cursor?: string): Promise<Listing>
+  list(cursor?: string, options?: ScanOptions): Promise<Listing>
   read(file: RemoteFile, options?: TransferControl): Promise<Blob>
   write(
     path: string,

@@ -133,11 +133,15 @@ export class SyncEngine {
       )
       let listing: Listing
       const cursor = conflicts.length ? undefined : status?.cursor
+      const scan = {
+        signal: options.signal,
+        verifyContents: !!(options.manual || options.dry || options.approve),
+      }
       try {
-        listing = await provider.list(cursor)
+        listing = await provider.list(cursor, scan)
       } catch (e) {
         if (!(cursor && e instanceof RequestError && e.status === 410)) throw e
-        listing = await provider.list()
+        listing = await provider.list(undefined, scan)
       }
       if (listing.incremental && !cursor)
         throw Error('Initial listing was incomplete. Retry a full scan.')

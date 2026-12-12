@@ -2,7 +2,7 @@ import type { Library, DirectoryFile } from '../storage/db.ts'
 import { checkTree, fold, join, leaf, pathOf } from '../security/paths.ts'
 import { id, sha } from '../core/bytes.ts'
 import type { RemoteFile } from '../types/index.ts'
-import type { Provider, Capabilities, Listing, TransferControl } from './index.ts'
+import type { Provider, Capabilities, Listing, TransferControl, ScanOptions } from './index.ts'
 import { RequestError } from './http.ts'
 
 type Handle = FileSystemDirectoryHandle
@@ -53,12 +53,14 @@ async function inspect(handle: FileSystemFileHandle) {
     )
   return file
 }
-export async function scanFolder(root: Handle) {
+export async function scanFolder(root: Handle, signal?: AbortSignal) {
+  signal?.throwIfAborted()
   const entries: { path: string; handle: FileSystemFileHandle; file: File }[] = [],
     dirs: string[] = [],
     skipped: string[] = []
   const walk = async (dir: Handle, base: string) => {
     for await (const item of (dir as LocalDirectory).values()) {
+      signal?.throwIfAborted()
       if (!supported(item.name)) {
         skipped.push(join(base, item.name))
         continue
@@ -181,6 +183,8 @@ export class DirectoryProvider implements Provider {
   readonly capabilities = directoryCapabilities
   private db: Library
   private key: string
+  private checked = 0
+  private recheck = new Set<string>()
   constructor(db: Library, key: string) {
     this.db = db
     this.key = key
@@ -200,9 +204,9 @@ export class DirectoryProvider implements Provider {
   async health() {
     return { account: (await this.root()).name, capabilities: this.capabilities }
   }
-  async list(): Promise<Listing> {
+  async list(_cursor?: string, options: ScanOptions = {}): Promise<Listing> {
     const root = await this.root(),
-      { entries, dirs } = await scanFolder(root)
+      { entries, dirs } = await scanFolder(root, options.signal)
     const records = await this.db.directoryFiles.where('root').equals(this.key).toArray()
     const byPath = new Map(records.map((r) => [r.path, r]))
     const found = new Set(entries.map((e) => e.path))
@@ -215,9 +219,23 @@ export class DirectoryProvider implements Provider {
         })
         if (parts?.length && found.has(parts.join('/'))) renamed.set(parts.join('/'), item)
       }
+    // Some external tools preserve file size and modification time. Manual
+    // sync and previews verify every byte. Background passes rotate a bounded
+    // sample of otherwise unchanged files to limit battery and disk use.
+    const audit = new Set<string>()
+    if (!options.verifyContents && entries.length) {
+      let bytes = 0
+      for (let i = 0; i < Math.min(entries.length, 32); i++) {
+        const item = entries[(this.checked + i) % entries.length]
+        if (i && bytes + item.file.size > 4 * 1024 * 1024) break
+        audit.add(item.path)
+        bytes += item.file.size
+      }
+    }
     const files: RemoteFile[] = [],
       changed: DirectoryFile[] = []
     for (const entry of entries) {
+      options.signal?.throwIfAborted()
       const prior = byPath.get(entry.path) ?? renamed.get(entry.path)
       const stable =
         prior &&
@@ -225,13 +243,19 @@ export class DirectoryProvider implements Provider {
         prior.modified === entry.file.lastModified &&
         prior.size === entry.file.size &&
         (await prior.handle?.isSameEntry(entry.handle))
-      const item = stable
-        ? prior
-        : await describe(this.key, entry.path, entry.handle, prior?.id, entry.file)
-      if (!stable) changed.push(item)
+      const verify =
+        options.verifyContents || audit.has(entry.path) || !!(prior && this.recheck.has(prior.id))
+      const item =
+        stable && !verify
+          ? prior
+          : await describe(this.key, entry.path, entry.handle, prior?.id, entry.file)
+      if (!stable || prior?.rev !== item.rev) changed.push(item)
       files.push(meta(item))
     }
+    options.signal?.throwIfAborted()
     if (changed.length) await this.db.directoryFiles.bulkPut(changed)
+    this.checked = entries.length ? (this.checked + audit.size) % entries.length : 0
+    this.recheck.clear()
     return { files, folders: dirs, removed: [], complete: true }
   }
   private async validate(root: Handle, file: RemoteFile) {
@@ -240,8 +264,10 @@ export class DirectoryProvider implements Provider {
       throw new RequestError(412, 'Folder index changed. Run sync again.')
     const handle = await resolve(root, file.path)
     const data = await inspect(handle)
-    if ((await sha(data)) !== index.hash)
+    if ((await sha(data)) !== index.hash) {
+      this.recheck.add(file.id)
       throw new RequestError(412, 'File changed in another editor. Run sync again.')
+    }
     return { handle, data, index }
   }
   async read(file: RemoteFile, options: TransferControl = {}) {
