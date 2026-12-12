@@ -180,7 +180,12 @@ device shell settings put global transition_animation_scale 0
 device shell settings put global animator_duration_scale 0
 device shell getprop ro.build.version.sdk
 bash scripts/android-check.sh "$serial" emulator
+saved=$(device shell run-as io.github.jnathan34.folio.review ls -A no_backup)
+[[ "$saved" != *session-* ]] || { echo "Screenshots require an empty session store." >&2; exit 1; }
 device shell am start -W -n io.github.jnathan34.folio.review/io.github.jnathan34.folio.MainActivity >/dev/null
 sleep 6
 device exec-out screencap -p > "$RUNNER_TEMP/android-offline.png"
 test -s "$RUNNER_TEMP/android-offline.png"
+if [[ "${NOTIVE_CAPTURE_PLAY:-false}" == true ]]; then
+  bash scripts/ci-capture-play.sh "$serial"
+fi

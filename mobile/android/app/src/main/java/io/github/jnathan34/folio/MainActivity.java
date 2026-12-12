@@ -14,6 +14,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -52,6 +53,17 @@ public final class MainActivity extends BridgeActivity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                // The keyboard consumes Back first. Let the active dialog or drawer
+                // apply its own cancellation rules before backgrounding the task.
+                web.evaluateJavascript("window.dispatchEvent(new Event('notive-back',{cancelable:true}))",
+                        result -> {
+                            if (!"false".equals(result) && !isFinishing() && !isDestroyed())
+                                moveTaskToBack(true);
+                        });
+            }
+        });
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();

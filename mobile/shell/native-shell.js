@@ -13,21 +13,29 @@
     throw Error('Open the installed app to use native features.')
   }
   const invoke = (method, options) => cap.nativePromise('VaultDevice', method, options)
-  const validSession = /^[A-Za-z0-9_-]{32,128}$/
+  const validSession = /^[A-Za-z0-9_-]{43}$/
   const originOf = (value) => {
     const url = new URL(value)
     if (
       url.protocol !== 'https:' ||
       url.origin !== value ||
+      url.hostname.length > 253 ||
+      (!url.hostname.startsWith('[') &&
+        url.hostname
+          .split('.')
+          .some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) ||
       url.hostname.endsWith('.') ||
       url.hostname === 'notive.localhost' ||
+      url.hostname === 'tauri.localhost' ||
       url.port === '0'
     ) {
       throw Error('Use a secure server address.')
     }
     return value
   }
+  let exporting = false
   const save = async (blob, name) => {
+    if (exporting) throw Error('Finish your previous export first.')
     const partSize = 192 * 1024
     if (!(blob instanceof Blob) || blob.size > 600 * 1024 * 1024)
       throw Error('This file is too large for the mobile export. Export folders separately.')
@@ -39,8 +47,11 @@
     )
     const encoder = new TextEncoder()
     while (encoder.encode(title.join('')).length > 220) title.splice(Math.floor(title.length / 2), 1)
-    const { id } = await invoke('exportStart', { name: title.join('') || 'Export', size: blob.size })
+    let id
+    exporting = true
     try {
+      const job = await invoke('exportStart', { name: title.join('') || 'Export', size: blob.size })
+      id = job.id
       for (let offset = 0; offset < blob.size; offset += partSize) {
         const bytes = new Uint8Array(await blob.slice(offset, offset + partSize).arrayBuffer())
         let block = ''
@@ -50,9 +61,11 @@
       }
       await invoke('exportFinish', { id })
     } catch (error) {
-      await invoke('exportCancel', { id }).catch(() => {})
+      if (id) await invoke('exportCancel', { id }).catch(() => {})
       if (error?.code === 'CANCELLED') throw new DOMException('Export cancelled.', 'AbortError')
       throw error
+    } finally {
+      exporting = false
     }
   }
   const bridge = Object.freeze({
@@ -97,4 +110,36 @@
     window.dispatchEvent(new Event('focus'))
     window.visualViewport?.dispatchEvent(new Event('resize'))
   })
+  if (platform === 'android') {
+    const changed = new WeakSet()
+    window.addEventListener(
+      'input',
+      (event) => {
+        const target = event.target
+        if (target?.type === 'search') return
+        const dialog = target?.closest?.('dialog[open]')
+        if (dialog) changed.add(dialog)
+      },
+      true,
+    )
+    window.addEventListener('notive-back', (event) => {
+      if (exporting || document.querySelector('[data-native-pending="true"], .attachmentProgress')) {
+        event.preventDefault()
+        return
+      }
+      const stack = document.querySelectorAll('dialog[open]')
+      const active = stack[stack.length - 1]
+      if (active) {
+        event.preventDefault()
+        // Edited forms and in-progress transfers require an explicit on-screen
+        // choice. A system back gesture must not silently discard their input.
+        if (!changed.has(active) && !active.querySelector('progress, [aria-busy="true"]')) {
+          active.dispatchEvent(new Event('cancel', { cancelable: true }))
+        }
+      } else if (document.querySelector('.desk.focus')) {
+        event.preventDefault()
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      }
+    })
+  }
 })()

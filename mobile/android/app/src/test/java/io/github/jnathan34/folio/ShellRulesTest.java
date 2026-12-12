@@ -25,7 +25,9 @@ public class ShellRulesTest {
                 "https://CLOUD.example", "https://user:password@cloud.example",
                 "https://cloud.example.", "https://cloud.example#code",
                 "https://cloud.example/%2e/", "https://notive.localhost",
-                "https://127.1", "https://10.0.0.001", "https://cloud.example\\@other.example"
+                "https://127.1", "https://10.0.0.001", "https://cloud.example\\@other.example",
+                "https://0x7f000001", "https://127.0.0.0x1", "https://tauri.localhost",
+                "https://[0:0:0:0:0:0:0:1]", "https://[2001:0db8::1]", "https://[0:0:1::2:3:4]"
         }) {
             assertThrows(IllegalArgumentException.class, () -> ShellRules.origin(invalid));
             assertThrows(IllegalArgumentException.class, () -> ShellRules.pairing(invalid + "/pair/#" + proof));
@@ -44,7 +46,16 @@ public class ShellRulesTest {
         assertEquals("text/markdown", ShellRules.contentType("海.md"));
         assertThrows(IllegalArgumentException.class, () -> ShellRules.session(null));
         assertThrows(IllegalArgumentException.class, () -> ShellRules.session("e".repeat(31)));
+        assertThrows(IllegalArgumentException.class, () -> ShellRules.session("e".repeat(42)));
+        assertThrows(IllegalArgumentException.class, () -> ShellRules.session("e".repeat(44)));
         assertThrows(IllegalArgumentException.class, () -> ShellRules.session("e".repeat(42) + "."));
+    }
+
+    @Test public void acceptsCanonicalHttpsAddressesWithoutNetworkResolution() {
+        for (String origin : new String[]{"https://127.0.0.1:9443", "https://[::1]",
+                "https://[2001:db8::1]:5000", "https://[1:2:3:0:4:5:6:7]", "https://[::1:0:0:2:3:4]",
+                "https://xn--bcher-kva.example", "https://cloud-2.example"})
+            assertEquals(origin, ShellRules.origin(origin));
     }
 
     @Test public void freshExportRefusesBadChunksAndRequiresExactContent() throws Exception {

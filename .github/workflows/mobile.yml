@@ -17,6 +17,10 @@ on:
         type: string
         required: false
         default: ''
+      capture_play:
+        description: Capture four private Play review screens using a second synthetic offline vault
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -121,10 +125,19 @@ jobs:
           bash mobile/scripts/ci-android-tools.sh device
           bash mobile/scripts/ci-review-package.sh
       - name: Install, save, terminate and reopen offline
+        env:
+          NOTIVE_CAPTURE_PLAY: ${{ inputs.capture_play }}
         run: bash mobile/scripts/ci-emulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-offline-${{ steps.source.outputs.commit }}
           path: ${{ runner.temp }}/android-offline.png
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.capture_play
+        with:
+          name: android-play-${{ steps.source.outputs.commit }}
+          path: ${{ runner.temp }}/play/
           if-no-files-found: error
           retention-days: 5

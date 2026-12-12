@@ -59,6 +59,9 @@ test('only the canonical HTTPS pairing URL reaches the browser', async () => {
     'https://vault.example?x',
     'https://vault.example.',
     'https://notive.localhost',
+    'https://tauri.localhost',
+    'https://host_name.example',
+    'https://[0:0:0:0:0:0:0:1]',
     'https://vault.example#data',
     'https://vault.example/path',
     'file:///index.html',
@@ -99,8 +102,10 @@ for (const platform of ['android', 'ios']) {
     assert.equal(mobile.platform, platform)
     assert.ok(Object.isFrozen(mobile))
     const origin = 'https://vault.example'
-    const session = 'A1_-'.repeat(10)
+    const session = 'A1_-'.repeat(10) + 'xyz'
     await assert.rejects(mobile.setSession(origin, ''))
+    await assert.rejects(mobile.setSession(origin, session.slice(1)))
+    await assert.rejects(mobile.setSession(origin, session + 'x'))
     await assert.rejects(mobile.setSession(origin, undefined))
     await mobile.setSession(origin, session)
     assert.equal(await mobile.getSession(origin), session)
@@ -150,4 +155,46 @@ test('interruption, cancellation and empty exports have distinct outcomes', asyn
   events.length = 0
   await assert.rejects(mobile.save(new Blob([]), 'empty.md'), { name: 'AbortError' })
   assert.deepEqual(events, ['exportStart', 'exportFinish', 'exportCancel'])
+})
+
+test('Android Back protects pending edits, changed forms and an open export', async () => {
+  let busy = false
+  let active
+  let closed = 0
+  const document = {
+    documentElement: { dataset: {} },
+    querySelector: (selector) => selector.includes('data-native-pending') && busy,
+    querySelectorAll: () => (active ? [active] : []),
+  }
+  const picker = Promise.withResolvers()
+  const window = load(
+    'android',
+    async (method) => {
+      if (method === 'exportStart') return { id: 'review' }
+      if (method === 'exportFinish') return picker.promise
+    },
+    { document },
+  )
+  const back = () => window.dispatchEvent(new Event('notive-back', { cancelable: true }))
+  assert.equal(back(), true)
+  busy = true
+  assert.equal(back(), false)
+  busy = false
+  active = Object.assign(new EventTarget(), { querySelector: () => null })
+  active.addEventListener('cancel', () => {
+    closed++
+  })
+  assert.equal(back(), false)
+  assert.equal(closed, 1)
+  window.closest = () => active
+  window.dispatchEvent(new Event('input'))
+  assert.equal(back(), false)
+  assert.equal(closed, 1)
+  active = undefined
+  const saving = window.NotiveMobile.save(new Blob([]), 'blank.md')
+  assert.equal(back(), false)
+  await assert.rejects(window.NotiveMobile.save(new Blob([]), 'another.md'), /previous export/)
+  picker.resolve()
+  await saving
+  assert.equal(back(), true)
 })

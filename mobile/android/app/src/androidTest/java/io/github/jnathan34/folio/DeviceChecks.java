@@ -7,23 +7,33 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AtomicFile;
+import android.view.PixelCopy;
+import android.view.View;
 import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /** Only run on a fresh disposable test target with the independent .review package. */
 @RunWith(AndroidJUnit4.class)
@@ -43,7 +53,7 @@ public class DeviceChecks {
 
         String first = "https://one.example", second = "https://two.example";
         SessionStore store = new SessionStore(context);
-        String synthetic = UUID.randomUUID().toString();
+        String synthetic = UUID.randomUUID().toString() + "_sample";
         try {
             store.set(first, synthetic);
             assertEquals(synthetic, new SessionStore(context).get(first));
@@ -102,16 +112,22 @@ public class DeviceChecks {
                 assertTrue(instance.getBridge().getPlugin("WebView").getInstance() instanceof MainActivity.BundledAssets);
             });
             evaluate(activity, "(async()=>{const m=window.NotiveMobile, host='https://bridge.example';"
-                    + "const value=crypto.randomUUID();await m.setSession(host,value);"
+                    + "const value=crypto.randomUUID()+'_sample';await m.setSession(host,value);"
                     + "const read=await m.getSession(host);await m.setSession(host,null);"
                     + "const missing=await m.getSession(host);"
                     + "window.sessionCheck=read===value && missing===null;})().catch(()=>{window.sessionCheck=false})");
             waitFor(activity, "window.sessionCheck === true");
             click(activity, "Create a local vault");
             waitFor(activity, "document.querySelector('dialog input[data-focus]')");
+            activity.onActivity(instance -> instance.getOnBackPressedDispatcher().onBackPressed());
+            waitFor(activity, "!document.querySelector('dialog[open]')");
+            click(activity, "Create a local vault");
+            waitFor(activity, "document.querySelector('dialog input[data-focus]')");
             evaluate(activity, "(() => {const input=document.querySelector('dialog input[data-focus]');"
                     + "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'" + LABEL + "');"
                     + "input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+            activity.onActivity(instance -> instance.getOnBackPressedDispatcher().onBackPressed());
+            waitFor(activity, "document.querySelector('dialog input[data-focus]')?.value === '" + LABEL + "'");
             click(activity, "Create vault");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
             click(activity, "Edit");
@@ -174,6 +190,72 @@ public class DeviceChecks {
         } finally {
             instrument.removeMonitor(browser);
             instrument.removeMonitor(picker);
+        }
+    }
+
+    private static void requireEmptySessionStore(Context context) {
+        File[] sessions = context.getNoBackupFilesDir().listFiles((dir, name) -> name.startsWith("session-"));
+        assertNotNull(sessions);
+        assertEquals("Captures require a fresh test installation.", 0, sessions.length);
+    }
+
+    private void saveWindow(ActivityScenario<MainActivity> activity, Context context, File output) throws Exception {
+        // Capture the app's own window only. Exclude the device keyboard, status
+        // overlays, other apps and notifications from the review material.
+        requireEmptySessionStore(context);
+        assertEquals("true", evaluate(activity, "location.origin === '" + HOST + "' && !navigator.onLine && "
+                + "window.NotiveMobile?.platform === 'android' && !!document.querySelector('.desk') && "
+                + "!document.querySelector('dialog[open],input[type=password],.pairCode,.toast.critical,[data-native-pending=true]')"
+                + " && !/[A-Za-z0-9_-]{43,}/.test(document.body.innerText)"));
+        ArrayBlockingQueue<Bitmap> frames = new ArrayBlockingQueue<>(1);
+        ArrayBlockingQueue<Integer> status = new ArrayBlockingQueue<>(1);
+        activity.onActivity(instance -> {
+            assertTrue(instance.hasWindowFocus());
+            View view = instance.getWindow().getDecorView();
+            Bitmap frame = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+            frames.add(frame);
+            PixelCopy.request(instance.getWindow(), frame, status::offer, new Handler(Looper.getMainLooper()));
+        });
+        assertEquals(Integer.valueOf(PixelCopy.SUCCESS), status.poll(15, TimeUnit.SECONDS));
+        Bitmap frame = frames.remove();
+        try {
+            requireEmptySessionStore(context);
+            assertTrue(output.createNewFile());
+            try (FileOutputStream image = new FileOutputStream(output)) {
+                assertTrue(frame.compress(Bitmap.CompressFormat.JPEG, 97, image));
+                image.getFD().sync();
+            }
+        } finally {
+            frame.recycle();
+        }
+    }
+
+    /** Only requested after all checks pass on an isolated, offline CI emulator. */
+    @Test public void captureStoreImages() throws Exception {
+        Assume.assumeTrue("offline".equals(InstrumentationRegistry.getArguments().getString("notiveCapture")));
+        assertTrue(Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish"));
+        Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        Context context = runner.getTargetContext();
+        assertEquals("io.github.jnathan34.folio.review", context.getPackageName());
+        requireEmptySessionStore(context);
+        File directory = new File(context.getFilesDir(), "store-previews");
+        assertTrue(directory.mkdir());
+        String story;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                runner.getContext().getAssets().open("play-story.js"), StandardCharsets.UTF_8))) {
+            story = reader.lines().collect(Collectors.joining("\n"));
+        }
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class)) {
+            waitFor(activity, "window.NotiveMobile?.platform === 'android' && !navigator.onLine");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            evaluate(activity, story);
+            for (String name : new String[]{"01-journal", "02-graph", "03-search", "04-tasks"}) {
+                waitFor(activity, "window.notiveFrame === '" + name + "' || window.notiveFrame?.startsWith('failed-')");
+                assertEquals("\"" + name + "\"", evaluate(activity, "window.notiveFrame"));
+                saveWindow(activity, context, new File(directory, name + ".jpg"));
+                evaluate(activity, "window.notiveFrame='continue'");
+            }
+            waitFor(activity, "window.notiveFrame === 'done'");
         }
     }
 }

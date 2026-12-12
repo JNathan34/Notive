@@ -24,6 +24,7 @@ let launched = false
 let authenticated = false
 let exported
 let transfer
+const picker = Promise.withResolvers()
 
 async function device(offline) {
   const ctx = await browser.newContext({
@@ -105,6 +106,7 @@ async function device(offline) {
         assert.equal(transfer.bytes.length, transfer.expected)
         exported = transfer
         transfer = undefined
+        await picker.promise
         return {}
       case 'getSession':
         assert.equal(options.origin, server)
@@ -156,8 +158,17 @@ async function verifyExport() {
 try {
   const first = await device(true)
   assert.equal(await first.page.evaluate(() => navigator.onLine), false)
+  const back = () =>
+    first.page.evaluate(() => window.dispatchEvent(new Event('notive-back', { cancelable: true })))
+  assert.equal(await back(), true)
+  await first.button('Create a local vault').tap()
+  await expect(first.page.getByRole('dialog')).toBeVisible()
+  assert.equal(await back(), false)
+  await expect(first.page.getByRole('dialog')).toHaveCount(0)
   await first.button('Create a local vault').tap()
   await first.page.getByLabel('Vault name').fill(marker)
+  assert.equal(await back(), false)
+  await expect(first.page.getByLabel('Vault name')).toHaveValue(marker)
   await first.button('Create vault').tap()
   await expect(first.page.locator('.prose')).toContainText(marker)
   await first.button('Edit').tap()
@@ -186,6 +197,28 @@ try {
   await first.button('More').tap()
   await first.button('Export vault').tap()
   await verifyExport()
+  assert.equal(await back(), false)
+  picker.resolve()
+  await expect.poll(back).toBe(true)
+  if (process.argv.includes('--store')) {
+    // Exercise the capture sequence without producing any browser screenshots.
+    const script = new URL('../android/app/src/androidTest/assets/play-story.js', import.meta.url)
+    await first.page.evaluate(await readFile(script, 'utf8'))
+    for (const expected of ['01-journal', '02-graph', '03-search', '04-tasks', 'done']) {
+      await first.page.waitForFunction(() => window.notiveFrame !== 'waiting', undefined, {
+        timeout: 90000,
+      })
+      const state = await first.page.evaluate(() => window.notiveFrame)
+      assert.equal(state, expected)
+      console.log('Capture sequence checked ' + state)
+      if (state !== 'done') {
+        await first.page.evaluate(() => {
+          window.notiveFrame = 'continue'
+        })
+        await first.page.waitForFunction(() => window.notiveFrame !== 'continue')
+      }
+    }
+  }
   await first.ctx.close()
   console.log(
     'Staged app saved offline, reopened and exported a verified ZIP with a binary attachment.',
