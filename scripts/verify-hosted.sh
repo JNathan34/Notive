@@ -31,6 +31,7 @@ compose() {
   docker compose --env-file "$settings/server.env" -f compose.yaml -f deploy/hosted.yaml "$@"
 }
 cleanup() {
+  if [[ $? != 0 ]]; then bash scripts/container-status.sh "$COMPOSE_PROJECT_NAME" || true; fi
   compose down --volumes --remove-orphans
   sudo rm -f "$settings/secrets/google" "$settings/secrets/setup.key" "$settings/secrets/tokens.key"
   sudo rmdir "$settings/secrets"

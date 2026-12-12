@@ -28,5 +28,6 @@ COPY --from=build /opt/folio/apps/site/dist ./apps/site/dist
 RUN mkdir -p /data/vaults /data/state /data/config /data/backups && chown -R node:node /data && chmod 0700 /data /data/*
 USER node
 EXPOSE 4180
-HEALTHCHECK --interval=30s --timeout=6s --start-period=20s --start-interval=3s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+# A direct loopback request keeps the probe small and refuses redirects.
+HEALTHCHECK --interval=30s --timeout=6s --start-period=20s --start-interval=3s --retries=3 CMD ["node","-e","require('node:http').get('http://127.0.0.1:'+process.env.PORT+'/readyz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),4000).unref()"]
 CMD ["node","apps/server/main.ts"]

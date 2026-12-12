@@ -14,7 +14,7 @@ scratch=$(mktemp -d)
 runid=notive-test-$(cat /proc/sys/kernel/random/uuid)
 export COMPOSE_PROJECT_NAME=$runid
 cleanup() {
-  if [[ $? != 0 ]]; then docker compose logs --tail 30 vault || true; fi
+  if [[ $? != 0 ]]; then bash scripts/container-status.sh "$COMPOSE_PROJECT_NAME" || true; fi
   for project in "$runid" "$runid-recovery" "$runid-rollback"; do
     docker compose -p "$project" down --volumes --remove-orphans
   done
