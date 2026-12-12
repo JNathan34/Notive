@@ -8,3 +8,11 @@ package-lock.json
 
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/target/
+mobile/node_modules
+mobile/package-lock.json
+mobile/**/.gradle
+mobile/**/.idea
+mobile/**/build
+mobile/ios/**/Pods
+mobile/**/public
+mobile/**/DerivedData

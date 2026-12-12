@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Portable, local-first Markdown vault with scoped MCP access",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "engines": {
     "node": ">=26.0.0 <27"
   },

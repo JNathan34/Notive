@@ -14,3 +14,25 @@ data/
 
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+# Independently built mobile dependencies and generated platform files
+mobile/node_modules/
+mobile/**/build/
+mobile/**/.gradle/
+mobile/**/.idea/
+mobile/ios/**/Pods/
+mobile/**/DerivedData/
+mobile/**/public/
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.mobileprovision
+*.key
+*.pem
+*.tar
+*.tar.gz
+*.zip
+.local/
