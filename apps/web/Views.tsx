@@ -1,3 +1,4 @@
+import { About } from './About.tsx'
 import { BrowserStorage } from './Availability.tsx'
 import { nativeShell } from '../../packages/providers/shell.ts'
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
@@ -884,6 +885,7 @@ export function SettingsView({
           AI Connections
         </button>
       </div>
+      <About />
     </section>
   )
 }

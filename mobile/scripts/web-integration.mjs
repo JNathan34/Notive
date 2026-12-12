@@ -237,6 +237,26 @@ try {
   await restored.page.reload()
   await expect(restored.page.locator('.prose')).toContainText(edit)
   assert(await restored.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await restored.button('More').tap()
+  await restored.button('Settings').tap()
+  await restored.button('Third-party notices').tap()
+  const notices = restored.page.getByRole('dialog', { name: 'Third-party notices' })
+  const text = notices.getByRole('region', { name: 'Licence text' })
+  await expect(text).toContainText('Notive · Third-party notices')
+  await notices
+    .getByRole('combobox', { name: 'Component' })
+    .selectOption({ label: 'Android runtime licences' })
+  const visible = await text.textContent()
+  for (const name of ['@capacitor/core', '@capacitor/android']) {
+    const folder = resolve(root, '../node_modules', name)
+    const pkg = JSON.parse(await readFile(resolve(folder, 'package.json'), 'utf8'))
+    const license = await readFile(resolve(folder, 'LICENSE'), 'utf8')
+    assert(visible.includes(name + ' ' + pkg.version + ' (' + pkg.license + ')\n\n' + license))
+  }
+  assert.equal(await restored.page.evaluate(() => navigator.onLine), false)
+  console.log(
+    'Settings displayed the packaged web notices and both full Android runtime licences offline.',
+  )
   await restored.ctx.close()
   console.log('Fresh simulated profile imported and reopened the same ZIP while offline.')
 

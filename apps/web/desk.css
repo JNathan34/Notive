@@ -2144,3 +2144,19 @@
     padding-inline: 14px;
   }
 }
+
+.settings a.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+.diff.notices {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  max-height: min(48dvh, 500px);
+  overflow: auto;
+  user-select: text;
+}

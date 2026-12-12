@@ -414,3 +414,31 @@ test('selecting a note reveals its full tab without moving the page', async ({ p
   await page.setViewportSize({ width: 1000, height: 740 })
   await expect.poll(fullyVisible).toBe(true)
 })
+
+test('the installed shell includes readable third-party notices while offline', async ({
+  page,
+  context,
+}) => {
+  await createVault(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await context.setOffline(true)
+  try {
+    await button(page.locator('.rail'), 'Settings').click()
+    await expect(page.getByRole('heading', { name: 'About Notive' })).toBeVisible()
+    await button(page, 'Third-party notices').click()
+    const component = dialog(page).getByLabel('Component')
+    await expect(component).toBeVisible()
+    const option = await component.locator('option').filter({ hasText: 'elkjs@' }).textContent()
+    await component.selectOption({ label: option! })
+    await expect(dialog(page).getByRole('region', { name: 'Licence text' })).toContainText(
+      'https://github.com/kieler/elkjs/tree/',
+    )
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Third-party notices')).toBeFocused()
+  } finally {
+    await context.setOffline(false)
+  }
+})

@@ -1,9 +1,19 @@
-import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { androidNotices } from './android-notices.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const source = resolve(root, '../apps/web/dist')
 const output = resolve(root, 'dist')
+const images = new Set([
+  'apple-touch-icon.png',
+  'favicon-dark.ico',
+  'favicon.ico',
+  'icon-192.png',
+  'icon-512.png',
+  'mark-dark.png',
+  'mark-light.png',
+])
 const html = (await readFile(resolve(source, 'index.html'), 'utf8')).replace(
   /<link rel="manifest"[^>]*>/g,
   '',
@@ -47,7 +57,7 @@ async function copyAssets(folder = '') {
       await copyAssets(item.name)
       continue
     }
-    if (!folder && !/\.(?:png|ico|svg|woff2)$/.test(item.name)) continue
+    if (!folder && !images.has(item.name)) continue
     if (item.name.endsWith('.map')) continue
     if (
       !item.isFile() ||
@@ -58,7 +68,11 @@ async function copyAssets(folder = '') {
     await copyFile(resolve(from, item.name), resolve(to, item.name))
   }
 }
+const notices = await androidNotices(source)
 await rm(output, { recursive: true, force: true })
 await copyAssets()
-await cp(resolve(root, 'shell'), output, { recursive: true })
+for (const file of ['native-shell.js', 'upgrade.html']) {
+  await copyFile(resolve(root, 'shell', file), resolve(output, file))
+}
+await writeFile(resolve(output, 'notices.txt'), notices)
 await writeFile(resolve(output, 'index.html'), html.replace('<head>', head))

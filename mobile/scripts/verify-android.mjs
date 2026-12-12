@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
+import { androidNotices, runtimeNotices } from './android-notices.mjs'
 
 const mobile = resolve(import.meta.dirname, '..')
 const output = resolve(mobile, 'android/app/build/outputs')
@@ -20,6 +21,7 @@ for (const entry of await readdir(stage, { recursive: true, withFileTypes: true 
   assert.match(relative, /^(?:(?:assets|brand)\/)?[a-zA-Z0-9_][\w.-]*$/)
   assert(!/\.(?:map|env|pem|key|p12|pfx|jks|keystore|webmanifest)$/i.test(relative))
   assert(!/^(?:sw|service-worker)\.js$/.test(relative))
+  if (relative.endsWith('.txt')) assert.equal(relative, 'notices.txt')
   const checksum = hash(await readFile(filename))
   if (process.argv.includes('--current') && relative.startsWith('assets/'))
     assert.equal(
@@ -33,6 +35,13 @@ for (const script of ['native-bridge.js', 'display-features.js'])
   payload.set(script, hash(await readFile(resolve(sdk, script))))
 for (const stub of ['cordova.js', 'cordova_plugins.js']) payload.set('public/' + stub, hash(''))
 const index = await readFile(resolve(stage, 'index.html'), 'utf8')
+const notices = await readFile(resolve(stage, 'notices.txt'))
+const runtime = await runtimeNotices()
+assert(
+  notices.length > runtime.length && notices.subarray(-runtime.length).equals(runtime),
+  'Missing or stale Android runtime notices.',
+)
+assert.equal(payload.get('public/notices.txt'), hash(notices))
 assert(index.includes('Content-Security-Policy'))
 assert(index.includes("script-src 'self'"))
 assert(
@@ -44,6 +53,10 @@ assert.equal(
   hash(await readFile(resolve(mobile, 'shell/native-shell.js'))),
 )
 if (process.argv.includes('--current')) {
+  assert(
+    notices.equals(await androidNotices(resolve(mobile, '../apps/web/dist'))),
+    'Re-sync current web and Android notices.',
+  )
   const source = await readFile(resolve(mobile, '../apps/web/dist/index.html'), 'utf8')
   const boot = source.match(/src="(\/assets\/[\w.-]+\.js)"/)?.[1]
   assert(boot && index.includes(boot), 'Re-sync the current web build.')
