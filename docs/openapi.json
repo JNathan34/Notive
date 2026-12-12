@@ -2,7 +2,7 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Folio private HTTP API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration."
   },
   "servers": [
@@ -758,6 +758,26 @@
               "type": "string",
               "enum": ["google", "onedrive", "dropbox"]
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "responses": {
@@ -801,6 +821,26 @@
               "type": "string",
               "enum": ["google", "onedrive", "dropbox"]
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "responses": {
@@ -856,6 +896,26 @@
               "type": "string",
               "enum": ["google", "onedrive", "dropbox"]
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -3844,6 +3904,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "responses": {
@@ -3893,6 +3973,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4023,6 +4123,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4179,6 +4299,26 @@
               "type": "string",
               "pattern": "^[a-f0-9]{64}$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4269,6 +4409,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4406,6 +4566,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4513,6 +4693,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4586,6 +4786,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4718,6 +4938,26 @@
               "maxLength": 1024,
               "pattern": "^[^\\p{Cc}]+$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4855,6 +5095,26 @@
               "type": "string",
               "pattern": "^[a-f0-9]{64}$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
@@ -4931,6 +5191,26 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Account",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "SHA-256 of provider, a colon and the linked account identifier. Missing bindings return 428."
+          },
+          {
+            "in": "header",
+            "name": "X-Folio-Link",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Link fingerprint from the broker. Include it for existing replicas."
           }
         ],
         "requestBody": {
