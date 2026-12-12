@@ -138,11 +138,18 @@ Look for [[Sea glass]] near the [[Tide pools]]. Save a page in the [[Sketchbook]
     await click('Create note')
     await wait('note-name', () => document.body.innerText.includes(name))
     await click('Source')
-    const editor = await wait('source', () => one('.cm-content'))
+    const editor = await wait('source', () => one('.cm-content[contenteditable=true]'))
     editor.focus()
-    const selection = window.getSelection()
-    selection.selectAllChildren(editor)
-    if (!document.execCommand('insertText', false, text)) throw Error('write')
+    await wait(
+      'source',
+      () => document.activeElement === editor && editor.querySelector('.cm-placeholder'),
+    )
+    // Drive CodeMirror's own paste handler with a single in-memory fixture.
+    // No access to the device clipboard or the editor's internal document.
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', text)
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+    if (editor.dispatchEvent(event)) throw Error('write')
     await wait('text', () => editor.textContent.includes(name))
     await ready()
     await click('Read')

@@ -13,6 +13,7 @@ result="$(device shell am instrument -w -e notiveCapture offline -e class "$test
 if ! grep -qx 'OK (1 test)' <<<"$result"; then
   echo 'Private Play capture failed.' >&2
   grep -E 'DeviceChecks\.java:[0-9]+|AssertionError: Timed out waiting for|failed-(button|input|save|unsafe-screen|capture|note-name|source|write|text|read|unexpected-profile|network|results|tasks)' <<<"$result" >&2 || true
+  grep -Eo 'UI state( [A-Za-z]+=[0-9]+)+' <<<"$result" >&2 || true
   exit 1
 fi
 mkdir "$RUNNER_TEMP/play"

@@ -15,7 +15,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.AtomicFile;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.PixelCopy;
 import android.view.View;
 import android.webkit.WebView;
@@ -24,6 +27,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.json.JSONArray;
 import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -89,13 +93,39 @@ public class DeviceChecks {
         return value;
     }
 
+    // Restrict diagnostics to flags and lengths. Never dump the DOM, selection,
+    // console output, app storage, session values or the current URL to CI.
+    private String uiState(ActivityScenario<MainActivity> activity) {
+        try {
+            String state = evaluate(activity, "(()=>{const e=document.querySelector('.cm-content'),"
+                    + "s=window.getSelection(),r=document.querySelector('.prose');"
+                    + "return 'UI state editable='+Number(e?.isContentEditable===true)"
+                    + "+' focused='+Number(!!e && document.activeElement===e)"
+                    + "+' documentFocus='+Number(document.hasFocus())"
+                    + "+' selected='+Number(!!s?.anchorNode && !!e?.contains(s.anchorNode))"
+                    + "+' selectionLength='+(s?.toString().length||0)"
+                    + "+' editorLength='+(e?.textContent.length||0)"
+                    + "+' lines='+document.querySelectorAll('.cm-line').length"
+                    + "+' readerLength='+(r?.textContent.length||0)"
+                    + "+' pending='+Number(!!document.querySelector('[data-native-pending=true]'))"
+                    + "+' dialog='+Number(!!document.querySelector('dialog[open]'))"
+                    + "+' alert='+Number(!!document.querySelector('[role=alert]'))"
+                    + "+' failedFrame='+Number(window.notiveFrame?.startsWith('failed-')===true)"
+                    + "})()");
+            if (state.matches("\"UI state( [A-Za-z]+=[0-9]+)+\"")) return state.substring(1, state.length() - 1);
+        } catch (Exception | AssertionError unavailable) {
+            // Retain the original assertion if WebView stopped responding.
+        }
+        return "UI state available=0";
+    }
+
     private void waitFor(ActivityScenario<MainActivity> activity, String expression) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
         do {
             if ("true".equals(evaluate(activity, "Boolean(" + expression + ")"))) return;
             Thread.sleep(300);
         } while (System.nanoTime() < deadline);
-        fail("Timed out waiting for " + expression);
+        fail("Timed out waiting for " + expression + "\n" + uiState(activity));
     }
 
     private void click(ActivityScenario<MainActivity> activity, String label) throws Exception {
@@ -103,6 +133,51 @@ public class DeviceChecks {
                 + "!b.disabled && (b.getAttribute('aria-label') === '" + label + "' || b.textContent.trim() === '" + label + "'))";
         waitFor(activity, find);
         evaluate(activity, find + ".click()");
+    }
+
+    private static void pointer(Instrumentation runner, long start, int action, float[] point) {
+        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, point[0], point[1], 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try { runner.sendPointerSync(event); }
+        finally { event.recycle(); }
+    }
+
+    private void typeInGuide(ActivityScenario<MainActivity> activity) throws Exception {
+        // The starter note has a blank line below the heading. Use its visible
+        // bounding box rather than placing a DOM selection in virtualized text.
+        String line = "document.querySelectorAll('.cm-content[contenteditable=true] .cm-line')[1]";
+        waitFor(activity, line + "?.textContent === '' && " + line + ".getBoundingClientRect().height > 0");
+        Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        activity.onActivity(instance -> instance.getBridge().getWebView().requestFocus());
+        runner.waitForIdleSync();
+        JSONArray css = new JSONArray(evaluate(activity, "(()=>{const line=" + line + ";"
+                + "line.scrollIntoView({block:'nearest'}); const rect=line.getBoundingClientRect();"
+                + "return [rect.left+Math.min(10,rect.width/2),rect.top+rect.height/2,innerWidth]})()"));
+        float x = (float) css.getDouble(0), y = (float) css.getDouble(1), width = (float) css.getDouble(2);
+        float[] point = new float[2];
+        activity.onActivity(instance -> {
+            WebView web = instance.getBridge().getWebView();
+            int[] origin = new int[2];
+            web.getLocationOnScreen(origin);
+            float scale = web.getWidth() / width;
+            assertTrue(instance.hasWindowFocus() && web.hasFocus());
+            assertTrue(x > 0 && x * scale < web.getWidth() && y > 0 && y * scale < web.getHeight());
+            point[0] = origin[0] + x * scale;
+            point[1] = origin[1] + y * scale;
+        });
+        long start = SystemClock.uptimeMillis();
+        pointer(runner, start, MotionEvent.ACTION_DOWN, point);
+        SystemClock.sleep(60);
+        pointer(runner, start, MotionEvent.ACTION_UP, point);
+        runner.waitForIdleSync();
+        waitFor(activity, "document.hasFocus() && document.activeElement?.matches('.cm-content[contenteditable=true]')"
+                + " && document.activeElement.contains(window.getSelection()?.anchorNode)");
+        // Real Android keyboard events must reach the focused WebView. Verify
+        // the resulting note through both CodeMirror and the Markdown reader.
+        runner.sendStringSync(EDIT);
+        runner.waitForIdleSync();
+        waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
+        waitFor(activity, "!document.querySelector('[data-native-pending=true]')");
     }
 
     @SuppressWarnings("deprecation") // Inspect non-default transports too, only in this isolated test.
@@ -162,13 +237,11 @@ public class DeviceChecks {
             click(activity, "Create vault");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
             click(activity, "Edit");
-            waitFor(activity, "document.querySelector('.cm-content')");
-            evaluate(activity, "(() => {const editor=document.querySelector('.cm-content'); editor.focus();"
-                    + "const selection=window.getSelection(); selection.selectAllChildren(editor); selection.collapseToEnd();"
-                    + "document.execCommand('insertText', false, ' " + EDIT + "');})()");
-            waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
+            typeInGuide(activity);
             click(activity, "Read");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            waitFor(activity, "!document.querySelector('[data-native-pending=true]')");
             waitFor(activity, "document.documentElement.scrollWidth <= innerWidth");
         }
     }
@@ -286,7 +359,7 @@ public class DeviceChecks {
             evaluate(activity, story);
             for (String name : new String[]{"01-journal", "02-graph", "03-search", "04-tasks"}) {
                 waitFor(activity, "window.notiveFrame === '" + name + "' || window.notiveFrame?.startsWith('failed-')");
-                assertEquals("\"" + name + "\"", evaluate(activity, "window.notiveFrame"));
+                assertEquals(uiState(activity), "\"" + name + "\"", evaluate(activity, "window.notiveFrame"));
                 saveWindow(activity, context, new File(directory, name + ".jpg"));
                 evaluate(activity, "window.notiveFrame='continue'");
             }
