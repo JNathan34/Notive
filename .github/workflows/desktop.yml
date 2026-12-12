@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  VITE_HOSTED_ORIGIN: ${{ vars.VITE_HOSTED_ORIGIN }}
+  VITE_HOSTED_ORIGIN: ${{ vars.VITE_HOSTED_ORIGIN || 'https://notive.plexpoint.uk' }}
   CARGO_PROFILE_DEV_DEBUG: '0'
 
 jobs:

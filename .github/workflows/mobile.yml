@@ -27,7 +27,7 @@ permissions:
 
 env:
   CAP_TELEMETRY_DISABLED: '1'
-  VITE_HOSTED_ORIGIN: ${{ vars.VITE_HOSTED_ORIGIN }}
+  VITE_HOSTED_ORIGIN: ${{ vars.VITE_HOSTED_ORIGIN || 'https://notive.plexpoint.uk' }}
 
 jobs:
   android:

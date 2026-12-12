@@ -1,7 +1,6 @@
 name: Verify
+# Private hosted runners are opt-in. Use local checks for normal development.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -20,6 +19,7 @@ jobs:
           node-version: 26.15.0
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix cloudflare ci --ignore-scripts --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run openapi -- --check
@@ -30,11 +30,34 @@ jobs:
       - run: npm run check:pairing
       - name: Install in a temporary Chromium profile and restart offline
         run: npm run check:pwa
+      - name: Exercise the packaged Workers runtime locally with synthetic providers
+        run: npm run check:workers
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_SKIP_UPDATE_CHECK: 'true'
+      - name: Build and test both loopback packages
+        run: |
+          npm run pack:local
+          npm run check:portable
       - name: Store private build for release review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: folio-web-${{ github.sha }}
-          path: apps/web/dist/
+          name: notive-web-${{ github.sha }}
+          path: |
+            apps/web/dist/
+            apps/site/dist/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Store the checksummed private packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: notive-portable-${{ github.sha }}
+          path: |
+            .private-build/Portable/Notive-*.mjs
+            .private-build/Portable/Notive-*-local.zip
+            .private-build/Portable/SHA256SUMS
+            .private-build/Portable/START-HERE.txt
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
   advisory-review:
@@ -48,6 +71,9 @@ jobs:
         with:
           node-version: 26.15.0
       - run: npm audit --audit-level=high
+      - run: npm --prefix cloudflare audit --audit-level=high
+      - run: npm --prefix mobile audit --audit-level=high
+      - run: npm --prefix apps/desktop/tools audit --audit-level=high
   containers:
     strategy:
       fail-fast: false
