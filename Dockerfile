@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG NODE_BASE=node:26-bookworm-slim
+ARG NODE_BASE=node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 FROM ${NODE_BASE} AS source
 WORKDIR /opt/folio
 COPY package.json package-lock.json tsconfig.json ./
@@ -26,5 +26,5 @@ COPY --from=build /opt/folio/apps/web/dist ./apps/web/dist
 RUN mkdir -p /data/vaults /data/state /data/config /data/backups && chown -R node:node /data && chmod 0700 /data /data/*
 USER node
 EXPOSE 4180
-HEALTHCHECK --interval=30s --timeout=6s --start-period=20s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=6s --start-period=20s --start-interval=3s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/readyz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node","apps/server/main.ts"]

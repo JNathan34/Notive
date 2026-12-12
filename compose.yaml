@@ -4,7 +4,7 @@ services:
     build:
       context: .
       target: runtime
-    image: folio-vault:local
+    image: ${FOLIO_IMAGE:-folio-vault:local}
     init: true
     restart: unless-stopped
     stop_grace_period: 2m

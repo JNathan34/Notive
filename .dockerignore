@@ -9,7 +9,16 @@
 !packages/**
 !scripts
 !scripts/**
+apps/desktop
+apps/mobile
 **/node_modules
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/*.zip
+**/*.tar*
+**/.local
 **/dist
 **/.env*
 **/.git

@@ -58,14 +58,5 @@ jobs:
           persist-credentials: false
       - run: docker compose config --quiet
       - run: docker build --target runtime --tag folio-vault:local .
-      - name: Boot the read-only container and verify restart
-        shell: bash
-        run: |
-          set -euo pipefail
-          trap 'docker compose down' EXIT
-          docker compose up --no-build --wait --wait-timeout 120
-          test "$(docker compose exec -T vault id -u)" != 0
-          curl --fail --silent http://127.0.0.1:4180/readyz
-          curl --fail --silent http://127.0.0.1:4180/ | grep -q 'id="root"'
-          docker compose restart vault
-          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:4180/readyz
+      - name: Exercise setup, restart, recovery, schema migration and rollback
+        run: bash scripts/verify-container.sh
