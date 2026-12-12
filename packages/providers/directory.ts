@@ -1,7 +1,7 @@
 import type { Library, DirectoryFile } from '../storage/db.ts'
 import { checkTree, fold, join, leaf, pathOf } from '../security/paths.ts'
 import { id, sha } from '../core/bytes.ts'
-import type { RemoteFile } from '../types/index.ts'
+import type { RemoteFile, Connection } from '../types/index.ts'
 import type { Provider, Capabilities, Listing, TransferControl, ScanOptions } from './index.ts'
 import { RequestError } from './http.ts'
 
@@ -189,6 +189,9 @@ export class DirectoryProvider implements Provider {
     this.db = db
     this.key = key
   }
+  matches(c: Connection) {
+    return c.provider === 'directory' && c.root === this.key
+  }
   private async root(interactive = false) {
     const record = await this.db.directories.get(this.key)
     if (!record)
@@ -283,12 +286,20 @@ export class DirectoryProvider implements Provider {
     for (const part of pathOf(path).split('/'))
       dir = await dir.getDirectoryHandle(part, { create: true })
   }
-  async write(path: string, data: Blob, expected?: RemoteFile) {
+  async write(
+    path: string,
+    data: Blob,
+    expected?: RemoteFile,
+    _operation?: string,
+    options: TransferControl = {},
+  ) {
     const root = await this.root()
     if (expected && path !== expected.path)
       throw new RequestError(409, 'Use a separate move operation.')
     const old = expected ? await this.validate(root, expected) : undefined
     if (old) await preserve(root, old.data, old.index.hash)
+    await options.beforeSend?.()
+    options.signal?.throwIfAborted()
     const handle = old?.handle ?? (await reserve(root, path))
     await durable(handle, data, old?.index.hash)
     const result = await describe(this.key, path, handle, expected?.id)

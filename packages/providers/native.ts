@@ -1,6 +1,6 @@
 import type { Library, DirectoryFile } from '../storage/db.ts'
 import type { Provider, Listing, TransferControl } from './index.ts'
-import type { RemoteFile, Vault } from '../types/index.ts'
+import type { RemoteFile, Vault, Connection } from '../types/index.ts'
 import { directoryCapabilities } from './directory.ts'
 import { RequestError } from './http.ts'
 import { checkTree, fold, pathOf } from '../security/paths.ts'
@@ -137,6 +137,9 @@ export class NativeProvider implements Provider {
     this.account = account
     this.invoke = invoke
   }
+  matches(c: Connection) {
+    return c.provider === 'directory' && c.root === this.root && c.account === this.account
+  }
   private call<T>(name: string, body: Record<string, unknown> = {}) {
     return send<T>(this.invoke, name, { ...body, root: this.root })
   }
@@ -194,23 +197,27 @@ export class NativeProvider implements Provider {
   async folder(path: string) {
     await this.call<void>('make_folder', { path: pathOf(path) })
   }
-  async write(path: string, data: Blob, expected?: RemoteFile) {
+  async write(
+    path: string,
+    data: Blob,
+    expected?: RemoteFile,
+    _operation?: string,
+    options: TransferControl = {},
+  ) {
     path = pathOf(path)
     if (expected && path !== expected.path) throw Error('Move the file before editing it.')
     if (data.size > 96 * 1024 * 1024) throw new RequestError(413, 'File exceeds 96 MiB.')
     const prior = expected ? (await this.check(expected)).hash : 'create',
       digest = await sha(data)
-    const result = await send<Item>(
-      this.invoke,
-      'write_entry',
-      new Uint8Array(await data.arrayBuffer()),
-      {
-        'x-folio-root': this.root,
-        'x-folio-prior': prior,
-        'x-folio-sha': digest,
-        'x-folio-path': hex(path),
-      },
-    )
+    const bytes = new Uint8Array(await data.arrayBuffer())
+    await options.beforeSend?.()
+    options.signal?.throwIfAborted()
+    const result = await send<Item>(this.invoke, 'write_entry', bytes, {
+      'x-folio-root': this.root,
+      'x-folio-prior': prior,
+      'x-folio-sha': digest,
+      'x-folio-path': hex(path),
+    })
     return this.record(result, path, expected, digest)
   }
   async move(file: RemoteFile, path: string) {

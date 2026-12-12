@@ -40,6 +40,7 @@ export async function sendParts(
   if (spec.size !== blob.size || blob.size > fileLimit)
     throw new RequestError(413, 'File exceeds the transfer limit.')
   const call = async <T>(route: string, init: RequestInit) => {
+    await options.beforeSend?.()
     const timeout = AbortSignal.timeout(150000)
     const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
     signal.throwIfAborted()

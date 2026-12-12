@@ -32,10 +32,12 @@ export interface Listing {
 }
 export type TransferControl = {
   signal?: AbortSignal
+  beforeSend?: () => Promise<void>
   progress?: (received: number, total: number) => void
 }
 export interface Provider {
   readonly capabilities: Capabilities
+  matches?(connection: Connection): boolean
   health(): Promise<Health>
   list(cursor?: string, options?: ScanOptions): Promise<Listing>
   read(file: RemoteFile, options?: TransferControl): Promise<Blob>
@@ -151,6 +153,16 @@ export class HttpProvider implements Provider {
     this.prefix =
       (c.provider === 'server' ? '' : '/cloud/' + c.provider) + '/vaults/' + encodeURIComponent(c.root)
   }
+  matches(c: Connection) {
+    const b = this.connection
+    return (
+      c.provider === b.provider &&
+      c.root === b.root &&
+      c.origin === b.origin &&
+      c.account === b.account &&
+      c.linkId === b.linkId
+    )
+  }
   private async call<T>(path: string, body?: unknown) {
     return json<T>(this.connection.origin, this.prefix + path, body, this.transport)
   }
@@ -241,6 +253,8 @@ export class HttpProvider implements Provider {
       query.set('id', expected.id)
       query.set('rev', expected.rev)
     }
+    await options.beforeSend?.()
+    options.signal?.throwIfAborted()
     const res = await api(
       this.connection.origin,
       this.prefix + '/sync/write?' + query,

@@ -9,7 +9,8 @@ import {
   isAuthError,
 } from '../providers/index.ts'
 import { RequestError } from '../providers/http.ts'
-import type { Entry, RemoteFile, Ancestor, Conflict, SyncStatus } from '../types/index.ts'
+import { SyncAttempt, Superseded, pauseSync } from './attempt.ts'
+import type { Entry, RemoteFile, Ancestor, Conflict } from '../types/index.ts'
 import { leaf } from '../security/paths.ts'
 import { mergeText, retryDelay } from './merge.ts'
 import { planSync, type Plan, type Job } from './plan.ts'
@@ -72,21 +73,8 @@ export class SyncEngine {
     this.provider = provider
     this.planner = planner
   }
-  private async state(patch: Partial<SyncStatus>) {
-    const { db, vault } = this
-    await db.transaction('rw', db.statuses, async () =>
-      db.statuses.put({ vault, ...(await db.statuses.get(vault)), ...patch }),
-    )
-  }
   async pause(paused = true) {
-    await this.state({
-      paused,
-      state: paused ? 'paused' : 'idle',
-      problem: undefined,
-      warning: undefined,
-      proposed: undefined,
-      retry: undefined,
-    })
+    await pauseSync(this.db, this.vault, this.provider, paused)
   }
   async run(options: Run = {}): Promise<Plan | undefined> {
     const key = 'folio-sync:' + this.db.name + ':' + this.vault
@@ -98,28 +86,22 @@ export class SyncEngine {
           lock ? await this.perform(options) : undefined,
         )
       return await this.perform(options)
+    } catch (e) {
+      if (!(e instanceof Superseded)) throw e
+      return
     } finally {
       running.delete(key)
     }
   }
   private async perform(options: Run): Promise<Plan | undefined> {
     const { db, vault, provider } = this
-    const v = await db.vault(vault),
-      status = await db.statuses.get(vault)
-    if (!v.connection) throw Error('This is a local vault.')
-    if (v.migration) return
-    if (
-      !options.dry &&
-      !options.approve &&
-      !options.manual &&
-      (status?.paused || (status?.retry && status.retry > Date.now()))
-    )
-      return
+    const attempt = await SyncAttempt.begin(db, vault, provider, options)
+    if (!attempt) return
+    const { status, connection } = attempt
     try {
-      if (!options.dry) await this.state({ state: 'syncing', problem: undefined })
       options.signal?.throwIfAborted()
       const health = await provider.health()
-      if (health.account !== v.connection.account)
+      if (health.account !== connection.account)
         throw new RequestError(403, 'Reconnect the original account for this vault.')
       const { files, bases, pending, conflicts } = await db.transaction(
         'r',
@@ -163,7 +145,7 @@ export class SyncEngine {
       options.signal?.throwIfAborted()
       if (options.dry) return plan
       if (plan.warning && plan.fingerprint !== options.approve) {
-        await this.state({
+        await attempt.state({
           state: 'paused',
           paused: true,
           warning: plan.warning,
@@ -175,75 +157,83 @@ export class SyncEngine {
       if (options.approve && options.approve !== plan.fingerprint)
         throw Error('Files changed while under review. Run another preview.')
       if (status?.paused && !options.approve) throw Error('Resume syncing first.')
-      await this.state({ paused: false, warning: undefined, proposed: undefined })
+      await attempt.state({ paused: false, warning: undefined, proposed: undefined })
       const blocked = new Set(conflicts)
       const pulls: RemoteFile[] = []
       let batchBytes = 0
       for (const job of plan.jobs) {
         options.signal?.throwIfAborted()
-        if ((await db.statuses.get(vault))?.paused) return plan
-        if (JSON.stringify((await db.vault(vault)).connection) !== JSON.stringify(v.connection))
-          throw Error('Storage changed. Restart sync.')
+        await attempt.check()
         if (job.kind === 'downloadFolder') {
-          if (!(await db.find(vault, job.directory!)))
-            await db.commit(
-              vault,
-              [created(vault, { path: job.directory!, kind: 'folder' })],
-              'Download folder',
-              'remote',
-            )
+          await attempt.commit(async () => {
+            if (!(await db.find(vault, job.directory!)))
+              await db.commit(
+                vault,
+                [created(vault, { path: job.directory!, kind: 'folder' })],
+                'Download folder',
+                'remote',
+              )
+          })
           continue
         }
         if (job.kind === 'mkdir' || job.kind === 'keepFolder') {
           if (job.kind === 'mkdir') {
             if (!provider.folder) throw Error('This provider cannot create empty folders.')
+            await attempt.check(job.file)
             await provider.folder(job.file!.path)
           }
-          await this.accept(job)
+          await this.accept(attempt, job)
           continue
         }
         if (job.kind === 'pull') {
           pulls.push(job.remote!)
           batchBytes += job.remote!.size
           if (pulls.length >= 250 || batchBytes >= 12 * 1024 * 1024) {
-            await this.pull(pulls.splice(0), options)
+            await this.pull(attempt, pulls.splice(0), options)
             batchBytes = 0
           }
           continue
         }
         if (job.file && blocked.has(job.file.id)) continue
-        if (guarded.has(job)) await this.protect(job, options)
+        if (guarded.has(job)) await this.protect(attempt, job, options)
         options.signal?.throwIfAborted()
-        await this.apply(job, options)
+        await this.apply(attempt, job, options)
       }
-      if (pulls.length) await this.pull(pulls, options)
+      if (pulls.length) await this.pull(attempt, pulls, options)
       options.signal?.throwIfAborted()
-      if ((await db.statuses.get(vault))?.paused) return plan
+      await attempt.check()
       const total = await db.conflicts.where('vault').equals(vault).count()
       const partial = total > 0
-      await this.state({
-        state: partial ? 'conflict' : 'idle',
-        seenFolders: listing.folders ?? status?.seenFolders,
-        cursor: partial ? undefined : plan.cursor,
-        problem: partial ? 'Resolve conflicting edits' : undefined,
-        failures: 0,
-        retry: undefined,
-        ...(!partial ? { last: Date.now() } : {}),
-      })
-      if (plan.jobs.length)
-        await db.log(vault, partial ? 'conflict' : 'sync', plan.jobs.length + ' operations reviewed')
+      await attempt.state(
+        {
+          state: partial ? 'conflict' : 'idle',
+          seenFolders: listing.folders ?? status?.seenFolders,
+          cursor: partial ? undefined : plan.cursor,
+          problem: partial ? 'Resolve conflicting edits' : undefined,
+          failures: 0,
+          retry: undefined,
+          ...(!partial ? { last: Date.now() } : {}),
+        },
+        plan.jobs.length
+          ? [partial ? 'conflict' : 'sync', plan.jobs.length + ' operations reviewed']
+          : undefined,
+      )
       return plan
     } catch (e) {
+      if (e instanceof Superseded) throw e
       if (!options.dry) {
         if (options.signal?.aborted) {
-          await this.state({
-            state: 'paused',
-            paused: true,
-            problem: 'Transfer stopped. Resume to check the primary copy and continue pending changes.',
-            cursor: undefined,
-            retry: undefined,
-          })
-          await db.log(vault, 'sync', 'Transfer stopped by user')
+          await attempt.state(
+            {
+              state: 'paused',
+              paused: true,
+              problem:
+                'Transfer stopped. Resume to check the primary copy and continue pending changes.',
+              cursor: undefined,
+              retry: undefined,
+            },
+            ['sync', 'Transfer stopped by user'],
+          )
           return
         }
         const auth = isAuthError(e),
@@ -259,24 +249,25 @@ export class SyncEngine {
           (e instanceof DOMException && ['TimeoutError', 'AbortError'].includes(e.name))
         const retry = Date.now() + retryDelay(failures, e instanceof RequestError ? e.retryMs : 0)
         const message = errorText(e)
-        await this.state({
-          state: auth ? 'auth' : full ? 'full' : transient ? 'retry' : 'error',
-          problem: message,
-          failures,
-          retry: transient ? retry : undefined,
-          paused: auth || full || !transient,
-          cursor: undefined,
-        })
-        await db.log(
-          vault,
-          'error',
-          auth
-            ? 'Authentication required'
-            : full
-              ? 'Storage full'
-              : transient
-                ? 'Retry scheduled'
-                : 'Review required',
+        await attempt.state(
+          {
+            state: auth ? 'auth' : full ? 'full' : transient ? 'retry' : 'error',
+            problem: message,
+            failures,
+            retry: transient ? retry : undefined,
+            paused: auth || full || !transient,
+            cursor: undefined,
+          },
+          [
+            'error',
+            auth
+              ? 'Authentication required'
+              : full
+                ? 'Storage full'
+                : transient
+                  ? 'Retry scheduled'
+                  : 'Review required',
+          ],
         )
       }
       throw e
@@ -289,9 +280,15 @@ export class SyncEngine {
     const db = this.db
     return db.transaction('rw', db.tables, run)
   }
-  private async accept(job: Job, remote?: RemoteFile, payload?: Incoming, patch?: RevisionWrite) {
+  private async accept(
+    attempt: SyncAttempt,
+    job: Job,
+    remote?: RemoteFile,
+    payload?: Incoming,
+    patch?: RevisionWrite,
+  ) {
     const { db, vault } = this
-    await this.atomic(async () => {
+    await attempt.commit(async () => {
       let file = job.file
       if (file) {
         const current = await db.files.get(file.id)
@@ -312,11 +309,11 @@ export class SyncEngine {
       else await db.bases.delete(file.id)
     })
   }
-  private async conflict(job: Job, message: string, received?: Incoming) {
+  private async conflict(attempt: SyncAttempt, job: Job, message: string, received?: Incoming) {
     const { file, base, remote } = job,
       { db, vault } = this
     if (!file) throw Error(message)
-    await this.atomic(async () => {
+    await attempt.commit(async () => {
       if ((await db.files.get(file.id))?.rev !== file.rev) throw new StaleWrite()
       const c: Conflict = {
         id: file.id,
@@ -378,13 +375,14 @@ export class SyncEngine {
       return stored
     })
   }
-  private async pull(files: RemoteFile[], options: Run) {
+  private async pull(attempt: SyncAttempt, files: RemoteFile[], options: Run) {
     const { signal } = options
     const { db, vault, provider } = this
     const v = await db.vault(vault)
     const read: (Incoming | undefined)[] = []
     for (const file of files) {
       signal?.throwIfAborted()
+      await attempt.check()
       const deferred =
         kindOf(file.path) === 'asset' &&
         (v.attachmentMode === 'manual' ||
@@ -406,7 +404,7 @@ export class SyncEngine {
         data?.text === undefined ? data?.blob : undefined,
       )
     })
-    await this.atomic(async () => {
+    await attempt.commit(async () => {
       signal?.throwIfAborted()
       if (
         JSON.stringify((await db.vault(vault)).connection) !== JSON.stringify(v.connection) ||
@@ -426,7 +424,7 @@ export class SyncEngine {
       )
     })
   }
-  private async protect(job: Job, options: Run) {
+  private async protect(attempt: SyncAttempt, job: Job, options: Run) {
     const { db, vault, provider } = this
     const f = job.file!,
       remote = job.remote!
@@ -436,7 +434,7 @@ export class SyncEngine {
         'The provider changed content without a new revision. Review the file before proceeding.',
       )
     const key = await sha(JSON.stringify([vault, f.id, remote.id, remote.rev, 'safety']))
-    await this.atomic(async () => {
+    await attempt.commit(async () => {
       if ((await db.files.get(f.id))?.rev !== f.rev) throw new StaleWrite()
       if (await db.history.get(key)) return
       const blob = incoming.text === undefined ? id() : undefined
@@ -460,7 +458,7 @@ export class SyncEngine {
       })
     })
   }
-  private async apply(job: Job, options: Run) {
+  private async apply(attempt: SyncAttempt, job: Job, options: Run) {
     const { provider, db, vault } = this,
       { file, remote, base, kind } = job
     if (!file) throw Error('File state missing.')
@@ -476,7 +474,7 @@ export class SyncEngine {
         (await db.dirty.get(file.id))
       )
         throw Error('This online-only file needs review. Download a verified copy first.')
-      await this.atomic(async () => {
+      await attempt.commit(async () => {
         if (remote) {
           const [next] = await db.commit(
             vault,
@@ -504,10 +502,11 @@ export class SyncEngine {
     const op = await sha(file.id + '|' + file.rev + '|' + (base?.remote.rev ?? 'create'))
     if (kind === 'missing') {
       if (!file.deleted && base && (localHash !== base.hash || file.path !== base.remote.path)) {
-        await this.conflict(job, 'The remote file was removed while you edited it.')
+        await this.conflict(attempt, job, 'The remote file was removed while you edited it.')
         return
       }
       await this.accept(
+        attempt,
         job,
         undefined,
         undefined,
@@ -520,9 +519,10 @@ export class SyncEngine {
         throw Error(
           'The primary does not provide safe trash. Export and review this deletion manually.',
         )
+      await attempt.check(file)
       options.signal?.throwIfAborted()
       await provider.trash(remote!, op)
-      await this.accept(job)
+      await this.accept(attempt, job)
       return
     }
     const sameRevision =
@@ -530,10 +530,11 @@ export class SyncEngine {
     const incoming = remote && !sameRevision ? await getContent(provider, remote, options) : undefined
     if (remote && (!base || file.deleted)) {
       if (!file.deleted && incoming?.hash === localHash && remote.path === file.path) {
-        await this.accept(job, remote, incoming)
+        await this.accept(attempt, job, remote, incoming)
         return
       }
       await this.conflict(
+        attempt,
         job,
         file.deleted
           ? 'Remote changes arrived after this file was trashed.'
@@ -547,7 +548,7 @@ export class SyncEngine {
     if (remote && base) {
       if (remote.path !== base.remote.path) {
         if (file.path !== base.remote.path && file.path !== remote.path) {
-          await this.conflict(job, 'Two different destinations were chosen.', incoming)
+          await this.conflict(attempt, job, 'Two different destinations were chosen.', incoming)
           return
         }
         destination = remote.path
@@ -557,12 +558,12 @@ export class SyncEngine {
         else if (file.kind === 'note' && base.text !== undefined && incoming.text !== undefined) {
           const merge = mergeText(base.text, file.text, incoming.text)
           if (merge.text === undefined) {
-            await this.conflict(job, 'Overlapping edits need your review.', incoming)
+            await this.conflict(attempt, job, 'Overlapping edits need your review.', incoming)
             return
           }
           outgoing = { text: merge.text, blob: new Blob([merge.text]), hash: await sha(merge.text) }
         } else {
-          await this.conflict(job, 'Both copies changed independently.', incoming)
+          await this.conflict(attempt, job, 'Both copies changed independently.', incoming)
           return
         }
       }
@@ -574,15 +575,14 @@ export class SyncEngine {
     let result = remote
     if (!result || outgoing.hash !== (incoming?.hash ?? base?.hash)) {
       const path = result?.path ?? destination
-      result = await provider.write(
-        path,
-        outgoing.blob,
-        result,
-        op,
-        transfer(options, path, 'upload', outgoing.blob.size),
-      )
+      await attempt.check(file)
+      result = await provider.write(path, outgoing.blob, result, op, {
+        ...transfer(options, path, 'upload', outgoing.blob.size),
+        beforeSend: () => attempt.check(file),
+      })
       if (result.path !== path)
         throw Error('Provider changed the destination. Review the primary folder.')
+      await attempt.check()
       const check = await verifiedRead(
         provider,
         result,
@@ -594,6 +594,7 @@ export class SyncEngine {
     if (result.path !== destination) {
       if (provider.capabilities.move === 'unsupported')
         throw Error('This provider cannot safely move files.')
+      await attempt.check(file)
       options.signal?.throwIfAborted()
       result = await provider.move(result, destination, op + '-move')
       if (
@@ -611,7 +612,7 @@ export class SyncEngine {
             file.kind === 'asset' ? outgoing.blob : undefined,
           )
         : undefined
-    await this.accept(job, result, outgoing, update)
+    await this.accept(attempt, job, result, outgoing, update)
   }
   async resolve(c: Conflict, decision: 'mine' | 'theirs' | 'merge', text?: string) {
     const { db, vault } = this
@@ -674,7 +675,8 @@ export class SyncEngine {
       }
       await db.conflicts.delete(c.id)
       await db.log(vault, 'resolution', 'Resolved a conflict using ' + decision)
-      await db.statuses.put({ vault, state: 'idle' })
+      const status = await db.statuses.get(vault)
+      if (!status?.paused) await db.statuses.put({ vault, state: 'idle', last: status?.last })
     })
   }
 }

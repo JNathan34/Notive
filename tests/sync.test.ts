@@ -3,6 +3,7 @@ import { it, expect } from 'vitest'
 import { Library } from '../packages/storage/db.ts'
 import { exportZip } from '../packages/storage/archive.ts'
 import { SyncEngine } from '../packages/sync/engine.ts'
+import { HttpProvider, serverCapabilities } from '../packages/providers/index.ts'
 import { MemoryProvider } from '../packages/testing/provider.ts'
 import { mergeText, retryDelay } from '../packages/sync/merge.ts'
 import type { Vault } from '../packages/types/index.ts'
@@ -404,3 +405,165 @@ it('stops after an accepted upload, keeps the operation queued and reconciles it
     await run(b)
     expect((await note(b, 'field.bin')).size).toBe(500000)
   }, false))
+
+it('keeps a second window’s pause in force when a slow listing returns', () =>
+  pair(async (a, _b, p) => {
+    const n = await a.db.edit(await note(a), 'wait here')
+    const list = p.list.bind(p)
+    const window = new SyncEngine(a.db, a.v.id, p)
+    p.list = async (cursor) => {
+      const response = await list(cursor)
+      await window.pause(true)
+      return response
+    }
+    await run(a)
+    expect((await a.db.statuses.get(a.v.id))?.paused).toBe(true)
+    expect(p.writes).toBe(1)
+    expect((await a.db.dirty.get(n.id))?.rev).toBe(n.rev)
+    p.list = list
+    await window.pause(false)
+    await run(a)
+    expect(p.writes).toBe(2)
+    expect(await a.db.dirty.count()).toBe(0)
+  }))
+
+it('discards an obsolete remote result after detaching during a download', () =>
+  pair(async (a, b, p) => {
+    const before = await note(b)
+    await a.db.edit(await note(a), 'on the server')
+    await run(a)
+    const read = p.read.bind(p)
+    p.read = async (file) => {
+      const data = await read(file)
+      await b.db.detach(b.v.id)
+      return data
+    }
+    await run(b)
+    expect((await note(b)).rev).toBe(before.rev)
+    expect((await b.db.vault(b.v.id)).connection).toBeUndefined()
+    expect(await b.db.bases.count()).toBe(0)
+    expect(await b.db.statuses.get(b.v.id)).toBeUndefined()
+  }))
+
+it('ignores a late failure after a user has paused and resumed in another window', () =>
+  pair(async (a, _b, p) => {
+    const window = new SyncEngine(a.db, a.v.id, p)
+    const list = p.list.bind(p)
+    p.list = async () => {
+      await window.pause(true)
+      await window.pause(false)
+      throw new TypeError('late response')
+    }
+    await run(a)
+    const status = await a.db.statuses.get(a.v.id)
+    expect(status?.state).toBe('idle')
+    expect(status?.problem).toBeUndefined()
+    expect(status?.retry).toBeUndefined()
+    p.list = list
+    await run(a)
+    expect((await a.db.statuses.get(a.v.id))?.state).toBe('idle')
+  }))
+
+it('keeps a remote change out of a new connection to the same account and root', () =>
+  pair(async (a, b, p) => {
+    const before = await note(b)
+    await a.db.edit(await note(a), 'new provider contents')
+    await run(a)
+    const read = p.read.bind(p)
+    p.read = async (file) => {
+      const data = await read(file)
+      await b.db.detach(b.v.id)
+      await b.db.attach(b.v.id, b.v.connection!)
+      return data
+    }
+    await run(b)
+    expect((await note(b)).rev).toBe(before.rev)
+    expect(await b.db.bases.count()).toBe(0)
+    expect((await b.db.dirty.get(before.id))?.rev).toBe(before.rev)
+    expect(await b.db.statuses.get(b.v.id)).toBeUndefined()
+  }))
+
+it('does not publish any remaining chunks if a second tab pauses a staged upload', () =>
+  pair(async (a) => {
+    const f = await a.db.create(
+      a.v.id,
+      'sample.bin',
+      'asset',
+      '',
+      new Blob([new Uint8Array(4 * 1024 * 1024 + 1)]),
+    )
+    const token = crypto.randomUUID()
+    const actions: string[] = []
+    const peer = new Library(a.db.name)
+    const client = new HttpProvider(a.v.connection!, serverCapabilities, async (url) => {
+      const route = new URL(url).pathname
+      if (route.endsWith('/health'))
+        return Response.json({ account: 'owner', capabilities: serverCapabilities })
+      if (route.endsWith('/sync/list')) return Response.json({ complete: true, files: [], removed: [] })
+      if (route.endsWith('/transfers')) return Response.json({ token, received: [] })
+      const action = route.split('/').at(-1)!
+      actions.push(action)
+      if (action === '0') await new SyncEngine(peer, a.v.id, client).pause()
+      if (action === 'finish') throw Error('unexpected completion after pause')
+      return Response.json({ part: Number(action) })
+    })
+    try {
+      const engine = new SyncEngine(a.db, a.v.id, client)
+      await engine.run()
+      expect(actions).toEqual(['0'])
+      expect((await a.db.dirty.get(f.id))?.rev).toBe(f.rev)
+      expect((await a.db.statuses.get(a.v.id))?.state).toBe('paused')
+      expect(await a.db.bases.count()).toBe(0)
+    } finally {
+      peer.close()
+    }
+  }, false))
+
+it('cancels a stale deletion if another tab restores the file while listing', () =>
+  pair(async (a, _b, p) => {
+    const [deleted] = await a.db.trash([await note(a)])
+    const list = p.list.bind(p)
+    p.list = async (cursor) => {
+      const listing = await list(cursor)
+      await a.db.trash([deleted], true)
+      return listing
+    }
+    await expect(run(a)).rejects.toThrow()
+    expect(p.removed).toHaveLength(0)
+    expect(p.objects.size).toBe(1)
+    p.list = list
+    await run(a)
+    expect((await note(a)).deleted).toBeUndefined()
+    expect(await a.db.dirty.count()).toBe(0)
+  }))
+
+it('requires the original root and starts with a full scan after an abandoned operation', () =>
+  pair(async (a, _b, p) => {
+    let requests = 0
+    const connection = { ...a.v.connection!, root: 'moved' }
+    const wrong = new HttpProvider(connection, serverCapabilities, async () => {
+      requests++
+      throw Error('wrong root')
+    })
+    const engine = new SyncEngine(a.db, a.v.id, wrong)
+    await expect(engine.run()).rejects.toThrow()
+    await expect(engine.pause()).rejects.toThrow()
+    expect(requests).toBe(0)
+    await a.db.statuses.put({
+      vault: a.v.id,
+      cursor: 'outdated',
+      attempt: crypto.randomUUID(),
+      state: 'syncing',
+    })
+    const list = p.list.bind(p)
+    let first: string | undefined = 'not called'
+    p.list = async (c) => {
+      first = c
+      return list(c)
+    }
+    await run(a)
+    expect(first).toBeUndefined()
+    const state = await a.db.statuses.get(a.v.id)
+    expect(state?.attempt).toBeUndefined()
+    expect(state?.cursor).toBe('c1')
+  }))

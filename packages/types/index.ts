@@ -115,6 +115,7 @@ export interface Conflict {
 }
 export interface SyncStatus {
   vault: string
+  attempt?: string
   paused?: boolean
   cursor?: string
   failures?: number
