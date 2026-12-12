@@ -222,8 +222,8 @@ export function CloudCopies({ origin, root, active, items }: Props) {
               <>
                 <p>
                   Upload {action.kind === 'once' ? 'this ZIP' : 'each future server backup'} including
-                  all notes and attachments. Folio will read it back to verify the checksum. Older cloud
-                  copies remain until you remove them.
+                  all notes and attachments. Notive will read it back to verify the checksum. Older
+                  cloud copies remain until you remove them.
                 </p>
                 {action.kind === 'once' && (
                   <label className="field">

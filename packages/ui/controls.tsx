@@ -6,7 +6,20 @@ import { brand } from './brand.ts'
 export function Mark({ label = false }: { label?: boolean }) {
   return (
     <span className="mark">
-      <img width="34" height="34" src={brand.logo} alt={label ? '' : brand.name} />
+      <img
+        className="lightMark"
+        width="36"
+        height="36"
+        src={brand.logo}
+        alt={label ? '' : brand.name}
+      />
+      <img
+        className="darkMark"
+        width="36"
+        height="36"
+        src={brand.darkLogo}
+        alt={label ? '' : brand.name}
+      />
       {label && brand.name}
     </span>
   )

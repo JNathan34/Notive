@@ -62,20 +62,20 @@ export function Landscape() {
           height="4"
           patternTransform="rotate(22)"
         >
-          <path stroke="#163f38" strokeWidth=".65" d="M0 0V4" />
+          <path stroke="#382984" strokeWidth=".65" d="M0 0V4" />
         </pattern>
         <filter id="paper">
           <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" stitchTiles="stitch" />
         </filter>
       </defs>
-      <circle cx="478" cy="142" r="72" fill="#e9925f" />
+      <circle cx="478" cy="142" r="72" fill="#ff996e" />
       <path
         d="M10 153h137l47-5h64l36 4h94M401 110h75l14-3h71l55 2h30"
         fill="none"
-        stroke="#f6f3e8"
+        stroke="#faf9ff"
         strokeWidth="3"
       />
-      <g fill="none" stroke="#284c42" strokeLinecap="round" strokeWidth="2">
+      <g fill="none" stroke="#392969" strokeLinecap="round" strokeWidth="2">
         {[
           [-3, 1, 1],
           [34, -18, 0.72],
@@ -90,11 +90,11 @@ export function Landscape() {
         ))}
       </g>
       <path
-        fill="#b9c9bc"
+        fill="#c9bffa"
         d="M-15 258L100 206L148 186L184 193L232 162L260 176L280 174L330 198L400 160L438 172L462 163L493 189L516 182L563 202L623 162L704 183V450H0Z"
       />
       <path
-        fill="#8baa9d"
+        fill="#a895eb"
         d="M-10 208L80 180L127 188L162 173L232 202L257 199L330 233L413 195L457 201L504 207L573 178L604 190L681 155L710 148V460H0Z"
       />
       <path
@@ -103,26 +103,26 @@ export function Landscape() {
         d="M0 208L80 180L127 188L162 173L232 202L257 199L327 238L118 310H0ZM415 216L575 180L603 191L700 150V230L544 281Z"
       />
       <path
-        fill="#678e82"
+        fill="#7e6dd1"
         d="M-10 241L82 220L124 224L155 216L247 240L293 252L416 235L488 247L615 209L703 198V440H0Z"
       />
-      <path fill="#e1e2cb" d="M0 259H700V460H0Z" />
+      <path fill="#e8e1ff" d="M0 259H700V460H0Z" />
       <path
-        fill="#a6bfaf"
+        fill="#c5b9f4"
         d="M0 259H700V310L522 286L555 280L394 276L448 272L239 268L256 275L360 284L0 331Z"
       />
-      <g stroke="#588378" opacity=".65">
+      <g stroke="#7259d2" opacity=".65">
         {Array.from({ length: 52 }, (_, i) => {
           let x = rand() * 700,
             y = 265 + rand() * 98
           return <path d={`M${x} ${y}h${rand() * 80 + 10}`} key={i} />
         })}
       </g>
-      <path fill="#4d776b" d="M0 276Q69 277 187 302T402 321Q349 331 0 336ZM700 249L467 287L700 292Z" />
-      {ridge(367, 64, -2.37, 520, 31, '#386559')}
-      {ridge(401, 42, -0.69, 460, 46, '#214e43')}
-      {ridge(456, 40, 2.5, 235, 80, '#123b34')}
-      <g fill="#123b34">
+      <path fill="#6654bd" d="M0 276Q69 277 187 302T402 321Q349 331 0 336ZM700 249L467 287L700 292Z" />
+      {ridge(367, 64, -2.37, 520, 31, '#5343b5')}
+      {ridge(401, 42, -0.69, 460, 46, '#3a2890')}
+      {ridge(456, 40, 2.5, 235, 80, '#211451')}
+      <g fill="#211451">
         {[
           [19, 454, 171],
           [97, 456, 250],

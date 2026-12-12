@@ -84,7 +84,7 @@ export function Connect({
   }
   const discover = async (info: Setup, renew = false, afterPair = false) => {
     if (!Array.isArray(info.available) || typeof info.needsSetup !== 'boolean')
-      throw Error('This address is not a compatible Folio server.')
+      throw Error('This address is not a compatible Notive server.')
     setSetup(info)
     if (native && kind !== 'server' && !info.available.includes(kind))
       throw Error(

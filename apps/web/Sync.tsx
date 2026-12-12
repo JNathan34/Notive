@@ -203,7 +203,7 @@ function Proposal({ plan }: { plan: Plan }) {
           )}
           {file && job.kind === 'missing' && !file.deleted && (
             <p>
-              Missing from storage. Folio will keep pending edits for review and send unchanged local
+              Missing from storage. Notive will keep pending edits for review and send unchanged local
               copies to Trash. Online-only files have no local backup.
             </p>
           )}
@@ -531,9 +531,9 @@ export function SyncView({
             <OfflineFiles files={deferred} />
             {c.provider === 'directory' ? (
               <p>
-                Folio checks this folder on resume. Manual sync and previews check file contents even if
-                timestamps match. Close other editors before approving changes. Recovery files are saved
-                under .vault/recovery inside the folder.
+                Notive checks this folder on resume. Manual sync and previews check file contents even
+                if timestamps match. Close other editors before approving changes. Recovery files are
+                saved under .vault/recovery inside the folder.
               </p>
             ) : (
               <ServerPanel

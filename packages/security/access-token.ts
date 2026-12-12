@@ -24,7 +24,7 @@ export function protectedResource(conf: Issuer) {
     authorization_servers: [conf.issuer],
     scopes_supported: [mcpScope],
     bearer_methods_supported: ['header'],
-    resource_name: 'Folio vault tools',
+    resource_name: 'Notive vault tools',
   }
 }
 export async function validateToken(

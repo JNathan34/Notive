@@ -35,22 +35,23 @@ function theme(p: Preferences, dark: boolean) {
   root.dataset.contrast = String(p.contrast)
   root.dataset.reduce = String(p.reduceMotion)
   root.dataset.font = p.font
-  const hex = /^#[a-f\d]{6}$/i.test(p.accent) ? p.accent : brand.accent
+  const selected = /^#[a-f\d]{6}$/i.test(p.accent) ? p.accent : brand.accent
+  const hex = dark && selected === brand.accent ? brand.darkAccent : selected
   const [r, g, b] = [1, 3, 5]
     .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
   const style = root.style
   style.setProperty('--accent', hex)
-  style.setProperty('--on', lum > 0.179 ? '#090e0b' : '#fff')
+  style.setProperty('--on', lum > 0.179 ? '#0e0920' : '#fff')
   style.setProperty(
     '--accentInk',
     dark
       ? lum < 0.35
-        ? 'color-mix(in srgb,var(--accent) 35%,#dcfff2)'
+        ? 'color-mix(in srgb,var(--accent) 35%,#f1edff)'
         : hex
       : lum > 0.15
-        ? 'color-mix(in srgb,var(--accent) 42%,#111e19)'
+        ? 'color-mix(in srgb,var(--accent) 42%,#1b1248)'
         : hex,
   )
   style.setProperty(

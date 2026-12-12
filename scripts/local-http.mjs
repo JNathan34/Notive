@@ -11,6 +11,9 @@ export const contentTypes = {
   '.html': 'text/html; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
@@ -37,14 +40,14 @@ export function serve(read) {
       res.end(message)
     }
     if (req.headers.host !== host + ':' + port)
-      return stop(403, 'Use the local address printed by Folio.')
+      return stop(403, 'Use the local address printed by Notive.')
     if (!['GET', 'HEAD'].includes(req.method))
       return stop(405, 'This build serves local app files only.')
     try {
       const url = new URL(req.url, origin)
 
       if (url.origin !== origin) return stop(404, 'No server API in this build.')
-      const path = url.pathname === '/' ? '/index.html' : url.pathname
+      const path = url.pathname === '/' || url.pathname === '/app/' ? '/index.html' : url.pathname
       const file = await read(path)
       if (!file) return stop(404, 'No such app asset.')
       const type = contentTypes[extname(path)]

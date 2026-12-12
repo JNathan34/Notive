@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "Folio private HTTP API",
+    "title": "Notive private HTTP API",
     "version": "1.3.0",
     "description": "Browser sessions use HTTP-only cookies. Native sessions use origin-bound bearer credentials over HTTPS. Browser-only routes include account changes and device approval. Each callback requires browser-bound state. OIDC requires operator configuration."
   },

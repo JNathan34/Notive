@@ -73,7 +73,7 @@ it('recovers a lost backup reply by verifying the original upload without overwr
     expect((await s.send())?.verified).toBe(true)
     expect(s.status().status).toBe('verified')
     expect(s.store.writes).toBe(1)
-    expect(s.folders).toEqual(['Folio Backups ' + s.vault])
+    expect(s.folders).toEqual(['Notive Backups ' + s.vault])
     expect(s.db.all('SELECT source FROM backup_copies')).toHaveLength(1)
   }))
 it('rejects different accounts, corrupted downloads and unexpected replacement of a backup', () =>

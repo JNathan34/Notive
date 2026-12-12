@@ -218,7 +218,7 @@ test('reports a lost database and restores the independently exported notes and 
   const address = new URL(page.url()).origin
   if (!last || address !== 'http://127.0.0.1:4173') throw Error('Unexpected test origin')
   const clean = await context.newPage()
-  await clean.goto(address + '/mark.svg')
+  await clean.goto(address + '/mark-light.png')
   await page.close()
   await clean.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {

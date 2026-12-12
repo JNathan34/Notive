@@ -105,7 +105,7 @@ export class CloudBackup {
         )
       return prior
     }
-    const name = 'Folio Backups ' + vault
+    const name = 'Notive Backups ' + vault
     const folder = await this.broker.account(provider, user).create(name)
     if (!folder.id || folder.name !== name)
       throw new RequestError(409, 'The backup folder could not be verified.')

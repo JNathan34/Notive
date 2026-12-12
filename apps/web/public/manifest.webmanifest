@@ -1,30 +1,17 @@
 {
   "id": "/",
-  "start_url": "/",
+  "start_url": "/app/",
   "scope": "/",
-  "name": "Folio — Markdown workspace",
-  "short_name": "Folio",
-  "description": "A local-first Markdown workspace",
-  "background_color": "#f8f8f4",
-  "theme_color": "#1d574c",
+  "name": "Notive — Markdown workspace",
+  "short_name": "Notive",
+  "description": "Write, organise and link Markdown notes offline. Keep your files on your device or connect storage.",
+  "lang": "en",
+  "categories": ["productivity", "utilities"],
+  "background_color": "#f8f8ff",
+  "theme_color": "#6a3ff3",
   "display": "standalone",
   "icons": [
-    {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/mark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

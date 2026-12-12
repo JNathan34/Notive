@@ -13,25 +13,25 @@
 :root {
   font-family: Inter, system-ui, sans-serif;
   --serif: Newsreader, Georgia, serif;
-  --bg: #fffefa;
-  --surface: #f6f6f1;
-  --base: #f2f2ec;
-  --hover: #ebece6;
-  --ink: #222a26;
-  --muted: #59625c;
-  --faint: #606962;
-  --line: #e3e5dc;
-  --deep: #202f2c;
-  --accent: #216758;
+  --bg: #ffffff;
+  --surface: #f8f8ff;
+  --base: #f0effa;
+  --hover: #edeaf9;
+  --ink: #201a3d;
+  --muted: #625b78;
+  --faint: #6a637f;
+  --line: #e4e0ef;
+  --deep: #1b1248;
+  --accent: #6a3ff3;
   --on: #fff;
   --accentInk: var(--accent);
   --wash: color-mix(in srgb, var(--accent) 10%, var(--bg));
   --warning: #81431d;
   --warningbg: #fff3de;
   --danger: #b83333;
-  --border: #d5d9d1;
+  --border: #d6d0e7;
   --radius: 8px;
-  --shadow: 0 20px 55px #24352814, 0 3px 10px #24352808;
+  --shadow: 0 20px 55px #341f8014, 0 3px 10px #341f8008;
   color: var(--ink);
   background: var(--bg);
   font-size: 14px;
@@ -43,21 +43,21 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1c2120;
-  --surface: #191e1c;
-  --base: #141917;
-  --hover: #29312e;
-  --ink: #ebeee9;
-  --muted: #b2bbb6;
-  --faint: #96a29b;
-  --line: #343c38;
-  --deep: #111715;
-  --accentInk: color-mix(in srgb, var(--accent) 42%, #dcfff2);
+  --bg: #1d1a31;
+  --surface: #18162a;
+  --base: #141225;
+  --hover: #2d2845;
+  --ink: #f8f8ff;
+  --muted: #c2bbdb;
+  --faint: #ada5c9;
+  --line: #3b3554;
+  --deep: #120e25;
+  --accentInk: color-mix(in srgb, var(--accent) 42%, #f1edff);
   --wash: color-mix(in srgb, var(--accent) 32%, var(--bg));
   --warning: #f2c28a;
   --warningbg: #3a3025;
   --danger: #ff9988;
-  --border: #48504c;
+  --border: #51486e;
   --shadow: 0 18px 58px #0003;
 }
 :root[data-contrast='true'] {
@@ -332,7 +332,8 @@ button.selected {
   line-height: 1;
 }
 .mark img {
-  border-radius: 24%;
+  object-fit: contain;
+
   display: block;
 }
 .loading {
@@ -485,13 +486,13 @@ p.error,
   border-radius: 21px;
   overflow: hidden;
   flex: none;
-  border: 1px solid #213f3218;
+  border: 1px solid var(--line);
 }
 .cover {
   position: relative;
   isolation: isolate;
-  background: #ebe9d9;
-  color: #1d3d34;
+  background: #eae5ff;
+  color: #1b1248;
   overflow: hidden;
 }
 .coverCopy {
@@ -505,14 +506,14 @@ p.error,
 }
 .cover em {
   font-style: normal;
-  color: #336559;
+  color: #5937c4;
 }
 .cover p {
   font-size: clamp(13px, 1.05vw, 15px);
   letter-spacing: -0.012em;
   margin-top: 16px;
   line-height: 1.65;
-  color: #485f55;
+  color: #524871;
 }
 .landscape {
   width: 100%;
@@ -704,7 +705,7 @@ p.error,
     padding: 22px 20px;
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, #ebe9d9 31%, transparent 79%);
+    background: linear-gradient(105deg, #eae5ff 31%, transparent 79%);
   }
   .cover h1 {
     font-size: clamp(31px, 8.9vw, 42px);
@@ -847,4 +848,46 @@ p.error,
   letter-spacing: 0.12em;
   text-align: center;
   color: var(--accentInk);
+}
+
+.mark .darkMark,
+:root[data-theme='dark'] .mark .lightMark {
+  display: none;
+}
+:root[data-theme='dark'] .mark .darkMark {
+  display: block;
+}
+:root[data-theme='dark'] .cover {
+  background: #2a2052;
+  color: #faf8ff;
+}
+:root[data-theme='dark'] .cover em {
+  color: #c5adff;
+}
+:root[data-theme='dark'] .cover p {
+  color: #d2caed;
+}
+:root[data-theme='dark'] .landscape {
+  filter: brightness(0.76) saturate(1.15);
+}
+:focus-visible {
+  outline-offset: 3px;
+}
+@media (pointer: coarse) {
+  button {
+    touch-action: manipulation;
+  }
+  .welcome button,
+  .pairPage button,
+  .startPanel .pickList button,
+  .pairPage input {
+    min-height: 48px;
+  }
+  .welcome > header .icon {
+    width: 48px;
+    height: 48px;
+  }
+  button:active:not(:disabled) {
+    opacity: 0.8;
+  }
 }

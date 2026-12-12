@@ -5,7 +5,7 @@ import template from '../apps/web/sw.js?raw'
 // A real browser installation and an offline reload are covered separately by Playwright.
 async function shell(fail = false) {
   const origin = 'https://app.example'
-  const files = ['/index.html', '/mark.svg', '/assets/editor.js', '/assets/worker.js']
+  const files = ['/index.html', '/mark-light.png', '/assets/editor.js', '/assets/worker.js']
   const events = new Map<string, (event: unknown) => void>()
   const deleted: string[] = []
   let claimed = false
@@ -99,6 +99,6 @@ it('serves the root and bundled workers offline without intercepting account or 
     expect(await app.request(path)).toBeUndefined()
   }
   expect(await app.request('/index.html', 'POST')).toBeUndefined()
-  app.cache.delete('/mark.svg')
-  expect(await app.request('/mark.svg')).toBe('network')
+  app.cache.delete('/mark-light.png')
+  expect(await app.request('/mark-light.png')).toBe('network')
 })

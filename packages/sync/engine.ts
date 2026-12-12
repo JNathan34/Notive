@@ -141,7 +141,7 @@ export class SyncEngine {
       if (guarded.size) {
         plan.warning = [
           plan.warning,
-          'Close other editors before approving. Folio checks each file again and saves a recovery copy. An outside edit during the final save could still be lost.',
+          'Close other editors before approving. Notive checks each file again and saves a recovery copy. An outside edit during the final save could still be lost.',
         ]
           .filter(Boolean)
           .join(' ')

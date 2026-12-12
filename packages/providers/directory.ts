@@ -149,7 +149,7 @@ async function durable(handle: FileSystemFileHandle, data: Blob, prior?: string)
   try {
     const current = await inspect(handle)
     if (prior ? (await sha(current)) !== prior : current.size !== 0)
-      throw new RequestError(412, 'The file changed outside Folio. Changes remain queued.')
+      throw new RequestError(412, 'The file changed outside Notive. Changes remain queued.')
     await stream.write(data)
     // The browser swaps a temporary file at close. Other programs are outside this lock.
     const now = await inspect(handle)

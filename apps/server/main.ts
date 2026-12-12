@@ -21,7 +21,7 @@ try {
   try {
     await server.listen({ host: settings.host, port: settings.port })
     console.log(
-      'Folio listening on port ' +
+      'Notive listening on port ' +
         settings.port +
         '. For first setup, read the private config/setup.key file or your configured setup secret.',
     )

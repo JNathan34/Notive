@@ -200,7 +200,7 @@ export function propose(ctx: Context, tool: string, payload: unknown) {
   return {
     status: 'pending',
     approvalId: token,
-    message: 'A vault owner must review this proposal in Folio. No files were changed.',
+    message: 'A vault owner must review this proposal in Notive. No files were changed.',
   }
 }
 export function pending(db: Registry, vault: string) {
