@@ -63,6 +63,7 @@ export interface VaultSnapshot {
   layout: number
   files: Entry[]
   positions: Map<string, number>
+  recent?: string[][]
 }
 interface Binary {
   id: string
@@ -188,7 +189,7 @@ export class Library extends Dexie {
           if (changed.every((e) => e && e.vault === vault && previous.positions.has(e.id))) {
             const files = previous.files.slice()
             for (const f of changed) if (f) files[previous.positions.get(f.id)!] = f
-            return { ...previous, version, files }
+            return { ...previous, version, files, recent: change.recent }
           }
         }
       }

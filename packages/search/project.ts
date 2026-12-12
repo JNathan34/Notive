@@ -34,32 +34,25 @@ export interface Request {
 }
 export class Projector {
   index = new SearchIndex()
+  private saved?: { details: boolean; summary: Summary; tags: string[] }
   run(r: Request): Projection {
     if (r.reset) this.index = new SearchIndex()
-    this.index.update(r.changed, r.removed)
+    if (r.reset || r.changed.length || r.removed.length) {
+      this.saved = undefined
+      this.index.update(r.changed, r.removed)
+    }
     const { focus: id } = r,
       l = this.index.links,
       f = l.entries.get(id),
       analysis = l.analyses.get(id)
-    const tags = new Set<string>(),
-      tasks: Projection['tasks'] = [],
-      mentions: string[] = []
+    const tasks: Projection['tasks'] = []
+    if (r.tasks)
+      for (const key of l.taskSources)
+        for (const task of l.analyses.get(key)!.tasks) tasks.push({ ...task, id: key })
     const names = f ? [title(f.path), ...(analysis?.aliases ?? [])].map(fold) : []
-    for (const [key, a] of l.analyses) {
-      for (const t of a.tags) tags.add(t)
-      if (r.tasks) for (const task of a.tasks) tasks.push({ ...task, id: key })
-      if (
-        r.details &&
-        id !== key &&
-        names.length &&
-        mentions.length < 30 &&
-        !l.incoming.get(id)?.has(key)
-      ) {
-        const body = fold(l.entries.get(key)!.text)
-        if (names.some((n) => n && body.includes(n))) mentions.push(key)
-      }
-    }
-    const summary: Summary = {
+    const current =
+      this.saved?.summary.id === id && this.saved.details === r.details ? this.saved : undefined
+    const summary: Summary = current?.summary ?? {
       id,
       revision: f?.rev,
       analysis,
@@ -72,10 +65,12 @@ export class Projector {
             options: l.resolve(f, ref).map((e) => e.id),
           }))
         : [],
-      mentions,
+      mentions: r.details ? this.index.mentions(id, names) : [],
       related: r.details ? l.related(id).map((n) => n.id) : [],
     }
-    const result: Projection = { summary, tags: [...tags].sort(), tasks, hits: [] }
+    const tags = this.saved?.tags ?? [...l.tagMembers.keys()].sort()
+    this.saved = { details: r.details, summary, tags }
+    const result: Projection = { summary, tags, tasks, hits: [] }
     try {
       if (r.query !== undefined) result.hits = this.index.find(r.query)
       if (r.graph) result.graph = layout(this.index, id, r.graph)

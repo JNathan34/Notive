@@ -18,8 +18,8 @@
   --base: #f2f2ec;
   --hover: #ebece6;
   --ink: #222a26;
-  --muted: #656d67;
-  --faint: #79807b;
+  --muted: #59625c;
+  --faint: #606962;
   --line: #e3e5dc;
   --deep: #202f2c;
   --accent: #216758;
@@ -193,7 +193,8 @@ h1 {
 h2 {
   font-size: 21px;
 }
-h3 {
+h3,
+.sectionTitle {
   font-size: 16px;
 }
 h4 {

@@ -14,6 +14,10 @@ For connected vaults see [cloud setup](CLOUD.md) and [self-hosting](HOSTING.md).
 
 Use **New note** and choose a name and folder. **Source** shows Markdown punctuation, **Edit** adds live decorations and **Read** shows the rendered document. Select text and use the formatting controls. Drop a file into the editor or paste an image. The note contains a reference to a separate attachment. Loading a note never runs an imported community plugin.
 
+Add up to 32 files at once, each up to 96 MiB and at most 256 MiB combined. **Cancel** stops the read before saving. The attachments and their links go into the original note in one transaction. An edit to that note can stop the transfer, in which case re-open it and try again. Duplicate names get a numeric suffix.
+
+Open an attachment from the file tree. Compatible images, audio and video use local browser decoders. The text viewer shows the first 100,000 bytes. PDFs up to 32 MiB use an on-device, one-page viewer. Use the arrows to change pages, zoom to enlarge type and **Fit** to return to the column width. **Page text** shows extracted text for the current page when available. Scans without a text layer need separate OCR. The viewer omits forms, annotations and external resources. Complex fonts or encoded images can be missing. A password-protected, unsupported, damaged or larger document still has a **Download attachment** button. Open only trusted files in another application.
+
 | Action                      | On Windows and Linux | On macOS        |
 | --------------------------- | -------------------- | --------------- |
 | Search and commands         | Ctrl K               | Command K       |
@@ -60,6 +64,10 @@ See [[Weather log]] and [[Equipment#Batteries]].
 
 Save queries you use frequently. The graph uses the active vault's link index. Pan to move, zoom to inspect, hover or select a node and open its note. Try local depth, folders, tags, disconnected notes and missing targets. Adjust label density by zooming. The filter settings can be retained per vault. Large layouts group nodes instead of simulating every force.
 
+**Browse graph** lists the nodes in the current graph. Select one and choose **Links here** or **Links from here**. Filter the list by file path and follow a connection to inspect another node. The back arrow returns to the previously selected node. **Show on graph** recentres the map. **Open file** opens the current note or attachment. Unresolved targets lead to the ordinary link-resolution flow.
+
+With keyboard focus on the map, use the arrow keys to cycle through nodes, Home and End to jump, plus and minus to zoom, and zero to fit. Press Space for the list. Enter opens the highlighted note. Changes of selection announce the filename and number of connections.
+
 **Canvas** opens portable [JSON Canvas](https://jsoncanvas.org/spec/1.0/) files. Place cards, groups and links, drag to rearrange and connect items. Undo and redo operate on your current editing session. File version history is separate. A canvas with unsupported content can require another reader. Do not replace a damaged or unfamiliar canvas with an empty one.
 
 ## Tasks and planning
@@ -75,5 +83,6 @@ Calendar and planning notes use `Daily Notes/YYYY-MM-DD.md`, `Weekly Notes/YYYY-
 - **Export vault** captures the active file tree in a ZIP with a version 1 `.vault/manifest.json` of hashes and selected portable preferences. It excludes sessions, provider keys, AI grants, device handles, working state, trash and previous versions. Download pending online-only attachments first. Extract into a new folder for Obsidian or an ordinary text editor. Re-importing the ZIP confirms integrity against the supplied manifest.
 - Use file history to compare and restore a previous revision. Typing history retains up to 80 typing snapshots per file. Recover accidental deletions from Trash. Permanent removal requires explicit confirmation. Recovery copies in device folders are readable under `.vault/recovery`. They are separate from exports.
 - **Sync activity** shows pending changes and the last successful update. Use **Preview changes** to inspect a plan without applying it. Recheck the account and primary folder before accepting a mass change. Pause sync and export the local copy when unsure. An approval is tied to the reviewed plan. A changed plan needs fresh review.
+- For browser folders, **Sync now**, **Preview changes** and approval read the current contents of every file. This can take time on large folders. Normal background passes reread new or changed items and a rotating sample of cached items. Use a manual check after external tools preserve file dates. Stop an ongoing scan from Sync activity. Changes already committed to storage can still finish.
 - For a text conflict, compare each version and accept individual changes or edit the merged draft. Keep both versions when uncertain. Binary differences create another file. Recover prior content from history if needed. Review the resulting note and sync before disconnecting.
 - If local storage is cleared, open the same URL and profile and check the vault switcher first. Recover server and cloud files by reconnecting the original account and vault. Restore a local-only copy from a separate ZIP. No app can recover the only local copy after all site data is erased. Offline edits which never left the device need a recent device backup.

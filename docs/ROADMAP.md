@@ -16,7 +16,7 @@ This is a working private snapshot. Follow [the original implementation plan](PL
 - Add resource budgets and performance acceptance on real low-memory hardware, large files and WebGL-enabled systems. Reduce initial full-vault reads, move remaining expensive parse and ZIP work off the UI thread where profiling justifies it and add persistent, disposable index segments for large collections.
 - Extend keyboard alternatives and touch editing for graph and canvas. Verify all imported Obsidian embeds, Markdown variants, custom CSS restrictions and file-size limits. Unsupported constructs must remain recoverable in source.
 - Harden backup limits and retention for long-lived history and large vaults. Add optional secure deletion of unused local caches with explicit confirmation and independent recovery checks. Improve cloud backup lifecycle visibility. Test simultaneous access with different devices.
-- Generate and validate an OpenAPI artifact from the runtime schemas, complete compatibility policy and versioned client fixtures. Keep the [HTTP reference](API.md) updated meanwhile.
+- Expand the [OpenAPI document](openapi.json) with precise account, backup, status and AI response models and versioned client fixtures. Run the [HTTP registration test](../tests/server.test.ts) on the Node host. Preserve the wire version and add migration notes before changing contract semantics.
 - Add signed native desktop packaging only after a reviewed Cargo lock and platform tests. Evaluate Android and iOS wrappers after PWA acceptance. No native support badges until verified.
 - Review naming, logo and provider brand usage, dependency notices and [licence options](LICENSE-OPTIONS.md) with the owner. Obtain separate approval to select a licence and publish.
 

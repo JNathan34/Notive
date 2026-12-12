@@ -108,10 +108,10 @@ export function CloudCopies({ origin, root, active, items }: Props) {
   const t = action?.target
   return (
     <section className="stack">
-      <h3>
+      <h2 className="sectionTitle">
         <CloudUpload />
         Cloud backup copies
-      </h3>
+      </h2>
       <p>
         Keep verified ZIPs in a separate cloud folder. Server files remain primary. Cloud copies are
         readable by your provider. Each ZIP must be 96 MiB or smaller. Manage cloud retention in your

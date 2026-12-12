@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto'
 import { it, expect } from 'vitest'
+import { projectionChanges } from '../packages/search/feed.ts'
+import { Projector } from '../packages/search/project.ts'
 import { analyse } from '../packages/core/markdown.ts'
 import { Library, change, created } from '../packages/storage/db.ts'
 import { readZip, exportZip } from '../packages/storage/archive.ts'
@@ -199,4 +201,51 @@ it('repairs only the selected parsed reference, keeping aliases, fragments and l
     await db.move(a.id, new Map([[target.id, 'Library/Other.md']]))
     await expect(db.repairLink(next, analyse(next.text).links[1], target)).rejects.toThrow()
     expect((await db.versions(a.id, source.id)).some((s) => s.entry.text === original)).toBe(true)
+  }))
+
+it('sends every missed edit, recovers after a journal gap and isolates the next vault', () =>
+  database(async (db) => {
+    const home = await db.createVault('Studio'),
+      other = await db.createVault('Garden')
+    let a = await db.create(home.id, 'A', 'note', '#one'),
+      b = await db.create(home.id, 'B', 'note', '[[A]]')
+    const first = await db.snapshot(home.id)
+    const p = new Projector()
+    const query = { version: 1, details: true, tasks: true, focus: a.id }
+    const start = p.run({ ...query, ...projectionChanges(first) })
+    expect(start.summary.incoming).toEqual([b.id])
+    expect(projectionChanges(first, first).changed).toHaveLength(0)
+    b = await db.edit(b, 'A is here #two')
+    const middle = await db.snapshot(home.id, first)
+    a = await db.edit(a, '#three')
+    b = await db.edit(b, 'A is over here #four')
+    const last = await db.snapshot(home.id, middle)
+    const changes = projectionChanges(last, first)
+    expect(changes.changed.map((f) => f.text).sort()).toEqual(['#three', 'A is over here #four'])
+    const updated = p.run({ ...query, ...changes })
+    expect(updated.tags).toEqual(['four', 'three'])
+    expect(updated.summary.incoming).toHaveLength(0)
+    expect(updated.summary.mentions).toEqual([b.id])
+    let fresh = last
+    for (let i = 0; i < 18; i++) {
+      if (i === 0) b = await db.edit(b, '[[A]] #back')
+      else a = await db.edit(a, 'change ' + i)
+      fresh = await db.snapshot(home.id, fresh)
+    }
+    const catchup = projectionChanges(fresh, last)
+    expect(catchup.changed).toHaveLength(2)
+    const result = p.run({ ...query, ...catchup })
+    expect(result.summary.incoming).toEqual([b.id])
+    expect(result.tags).toEqual(['back'])
+    await db.trash([b])
+    const trashed = await db.snapshot(home.id, fresh)
+    expect(p.run({ ...query, ...projectionChanges(trashed, fresh) }).summary.incoming).toHaveLength(0)
+    const old = (await db.files.get(b.id))!
+    await db.purge(old, old.path)
+    const purged = await db.snapshot(home.id, trashed)
+    expect(projectionChanges(purged, trashed).removed).toEqual([b.id])
+    const empty = projectionChanges(await db.snapshot(other.id), purged)
+    expect(empty.reset).toBe(true)
+    expect(p.run({ ...query, ...empty, query: 'change' }).hits).toHaveLength(0)
+    expect(p.index.links.entries.size).toBe(0)
   }))

@@ -3,6 +3,7 @@ import { colourCode } from './languages.ts'
 import { previewDiagram } from './diagrams.ts'
 import { safeRender } from './render.ts'
 import { reference, contentOf } from '../core/markdown.ts'
+import { previewType } from '../security/preview.ts'
 import { mediaType } from '../core/bytes.ts'
 import type { Entry, Reference } from '../types/index.ts'
 import { db } from '../storage/db.ts'
@@ -72,8 +73,10 @@ export function Reader({
         if (!/^(image|video|audio)\//.test(mime)) continue
         void db
           .blob(file.vault, target.blob)
-          .then((blob) => {
+          .then(async (blob) => {
+            const type = await previewType(target.path, blob)
             if (!current) return
+            if (type !== mime) throw Error('Preview format mismatch')
             const url = URL.createObjectURL(blob.slice(0, blob.size, mime))
             urls.push(url)
             const elMedia = document.createElement(

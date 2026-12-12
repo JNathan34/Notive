@@ -1,3 +1,4 @@
+import { projectionBenchmark } from '../packages/testing/projection.ts'
 import { benchmark } from '../packages/testing/benchmark.ts'
 import { arch, platform } from 'node:os'
 const targets = process.argv.slice(2).map(Number)
@@ -13,5 +14,7 @@ console.log(
     memory: 'heapUsed in bytes',
   }),
 )
-for (const total of selected)
+for (const total of selected) {
   console.log(JSON.stringify(await benchmark(total, false, () => process.memoryUsage().heapUsed)))
+  console.log(JSON.stringify({ projection: projectionBenchmark(total) }))
+}

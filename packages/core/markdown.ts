@@ -185,6 +185,8 @@ export class LinkIndex {
   paths = new Map<string, string>()
   names = new Map<string, Set<string>>()
   sources = new Map<string, Set<string>>()
+  tagMembers = new Map<string, Set<string>>()
+  taskSources = new Set<string>()
   outgoing = new Map<string, Set<string>>()
   incoming = new Map<string, Set<string>>()
   unresolved = new Map<string, Reference[]>()
@@ -231,6 +233,8 @@ export class LinkIndex {
         }
       }
       for (const l of a.links) remove(this.sources, fold(leaf(l.target)), id)
+      for (const tag of a.tags) remove(this.tagMembers, tag, id)
+      this.taskSources.delete(id)
       this.entries.delete(id)
       this.analyses.delete(id)
     }
@@ -239,6 +243,8 @@ export class LinkIndex {
       const a = parsed.get(f.id)!
       this.entries.set(f.id, f)
       this.analyses.set(f.id, a)
+      for (const tag of a.tags) add(this.tagMembers, tag, f.id)
+      if (a.tasks.length) this.taskSources.add(f.id)
       if (!retained.has(f.id)) {
         this.paths.set(fold(f.path), f.id)
         for (const name of this.namesOf(f, a)) {
@@ -289,16 +295,17 @@ export class LinkIndex {
     return same.length ? same : byName
   }
   related(id: string) {
-    const tags = new Set(this.analyses.get(id)?.tags)
-    const edges = this.outgoing.get(id) ?? new Set<string>()
-    const result: { id: string; score: number }[] = []
-    for (const [key, a] of this.analyses) {
-      if (key === id) continue
-      let score = a.tags.filter((tag) => tags.has(tag)).length
-      for (const to of this.outgoing.get(key) ?? []) if (edges.has(to)) score += 2
-      if (score) result.push({ id: key, score })
+    // Walk the two inverted indexes. A note has one vote per shared tag
+    // and two per shared destination, regardless of repeated links.
+    const scores = new Map<string, number>()
+    const addVotes = (members: Set<string> | undefined, amount: number) => {
+      for (const key of members ?? []) if (key !== id) scores.set(key, (scores.get(key) ?? 0) + amount)
     }
-    return result.sort((a, b) => b.score - a.score).slice(0, 12)
+    for (const tag of this.analyses.get(id)?.tags ?? []) addVotes(this.tagMembers.get(tag), 1)
+    for (const to of this.outgoing.get(id) ?? []) addVotes(this.incoming.get(to), 2)
+    return Array.from(scores, ([id, score]) => ({ id, score }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12)
   }
 }
 function remove(map: Map<string, Set<string>>, key: string, value: string) {
@@ -310,7 +317,7 @@ function add(map: Map<string, Set<string>>, key: string, value: string) {
   set.add(value)
   map.set(key, set)
 }
-function encodedPath(source: string, target: string) {
+export function encodedPath(source: string, target: string) {
   return relativeTo(source, target)
     .split('/')
     .map((s) => encodeURIComponent(s).replace(/\(/g, '%28').replace(/\)/g, '%29'))

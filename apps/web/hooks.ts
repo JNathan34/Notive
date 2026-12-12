@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { db, StaleWrite, type VaultSnapshot } from '../../packages/storage/db.ts'
 import { errorText } from '../../packages/core/bytes.ts'
+import { projectionChanges } from '../../packages/search/feed.ts'
 import type { Projection, Request } from '../../packages/search/project.ts'
 import type { Entry, GraphOptions } from '../../packages/types/index.ts'
 
@@ -111,13 +112,13 @@ export class Drafts {
     this.notify()
   }
 }
-export function useDrafts(files: Entry[], message: (s: string) => void) {
+export function useDrafts(records: VaultSnapshot, message: (s: string) => void) {
   const [drafts] = useState(() => new Drafts())
   const version = useSyncExternalStore(drafts.subscribe, drafts.snapshot)
   useEffect(() => {
     for (const [key, d] of drafts.map) {
       if (!d.settled) continue
-      const entry = files.find((f) => f.id === d.settled!.id)
+      const entry = records.files[records.positions.get(d.settled.id) ?? -1]
       if (entry && (entry.rev === d.settled.rev || entry.edited > d.settled.edited)) {
         if (d.recover)
           message('Another window changed this note. Your edits were saved in ' + d.recover)
@@ -125,7 +126,7 @@ export function useDrafts(files: Entry[], message: (s: string) => void) {
         drafts.notify()
       }
     }
-  }, [files, version])
+  }, [records, version])
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (drafts.failed || drafts.busy) {
@@ -139,7 +140,7 @@ export function useDrafts(files: Entry[], message: (s: string) => void) {
   return drafts
 }
 export function useProjection(
-  files: Entry[],
+  records: VaultSnapshot,
   focus: string,
   query: string | undefined,
   graph: GraphOptions | undefined,
@@ -148,14 +149,16 @@ export function useProjection(
   report: (s: string) => void,
 ) {
   const worker = useRef<Worker | null>(null)
-  const revisions = useRef(new Map<string, string>()),
+  const sent = useRef<VaultSnapshot | undefined>(undefined),
     version = useRef(0)
   const [result, set] = useState<Projection>()
   useEffect(() => {
     const w = (worker.current = new Worker(new URL('./projection.worker.ts', import.meta.url), {
       type: 'module',
     }))
+    sent.current = undefined
     w.onmessage = (e) => {
+      if (e.data.error) sent.current = undefined
       if (e.data.version !== version.current) return
       if (e.data.error) report(e.data.error)
       else set(e.data.value)
@@ -167,18 +170,24 @@ export function useProjection(
     const id = ++version.current
     const timer = setTimeout(
       () => {
-        const before = revisions.current,
-          now = new Map(files.map((f) => [f.id, f.rev]))
-        const changed = files.filter((f) => before.get(f.id) !== f.rev)
-        const removed = [...before.keys()].filter((k) => !now.has(k))
-        const req: Request = { version: id, focus, changed, removed, query, graph, tasks, details }
-        worker.current?.postMessage(req)
-        revisions.current = now
+        const w = worker.current
+        if (!w) return
+        const req: Request = {
+          version: id,
+          focus,
+          ...projectionChanges(records, sent.current),
+          query,
+          graph,
+          tasks,
+          details,
+        }
+        w.postMessage(req)
+        sent.current = records
       },
       query === undefined ? 60 : 95,
     )
     return () => clearTimeout(timer)
-  }, [files, focus, query, graph, tasks, details])
+  }, [records, focus, query, graph, tasks, details])
   return result
 }
 const compactLayout = '(max-width: 760px), (max-width: 960px) and (max-height: 480px)'

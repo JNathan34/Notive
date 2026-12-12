@@ -90,6 +90,13 @@
   background: var(--accentInk);
   box-shadow: 0 0 0 0.5px var(--accentInk);
 }
+.leftSide > .resize {
+  position: absolute;
+  inset: 0 -1px 0 auto;
+}
+.leftSide {
+  border-right: 1px solid var(--line);
+}
 .rightSide > .resize {
   position: absolute;
   inset: 0 auto 0 -1px;
@@ -121,6 +128,9 @@
   margin-left: auto;
   width: 15px;
   color: var(--muted);
+}
+.vaultBadge::before {
+  content: attr(data-initial);
 }
 .vaultBadge {
   display: flex;
@@ -721,10 +731,43 @@
   display: block;
   border-radius: 6px;
 }
-.asset iframe {
+.pdfView {
   width: 100%;
-  height: 55vh;
-  border: 1px solid var(--line);
+  min-width: 0;
+}
+.pdfTools {
+  gap: 4px;
+  padding-block: 6px;
+  font-size: 13px;
+}
+.pdfPage {
+  width: 100%;
+  max-height: 65dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--base);
+  border-radius: 4px;
+}
+.pdfPage canvas:not([hidden]) {
+  display: block;
+  margin: 6px auto;
+  box-shadow: 0 2px 5px #0002;
+}
+.pdfView details {
+  margin: 8px 0;
+  user-select: text;
+}
+.pdfView pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+  max-height: 16em;
+  overflow: auto;
+}
+.pdfView summary {
+  cursor: pointer;
+  color: var(--accentInk);
 }
 .prose blockquote {
   padding: 0.15em 1em;
@@ -830,7 +873,7 @@
   overflow: auto;
   min-width: 0;
 }
-.details h3 {
+.details :is(h3, .sectionTitle) {
   font-size: 14px;
   margin-bottom: 16px;
 }
@@ -934,16 +977,16 @@
   font-size: clamp(26px, 3vw, 34px);
   overflow-wrap: anywhere;
 }
-.page h3,
+.page :is(h3, .sectionTitle),
 .pageTitle {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.page h3 {
+.page :is(h3, .sectionTitle) {
   margin-top: 13px;
 }
-.page h3 svg {
+.page :is(h3, .sectionTitle) svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.7;
@@ -953,7 +996,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
-.pageTitle h3 {
+.pageTitle :is(h3, .sectionTitle) {
   margin: 0;
 }
 .page .segments {
@@ -1174,7 +1217,7 @@
 .settings {
   gap: 13px;
 }
-.settings h3 {
+.settings :is(h3, .sectionTitle) {
   margin: 18px 0 5px;
 }
 .settings p {
@@ -1220,7 +1263,7 @@
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.graphHead h2 {
+.graphHead h1 {
   font-size: 16px;
   margin-right: 15px;
 }
@@ -1484,21 +1527,23 @@
   .status {
     display: none;
   }
-  .drawer {
-    position: absolute;
+  dialog.drawer {
+    position: fixed;
     inset: 0 auto 0 0;
-    padding-top: env(safe-area-inset-top);
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    margin: 0;
+    height: 100dvh;
+    max-height: none;
     width: min(86vw, 340px);
-    z-index: 12;
+    overflow: hidden;
+    border: none;
+    border-radius: 0;
     background: var(--surface);
     box-shadow: var(--shadow);
   }
-  .scrim {
-    position: absolute;
-    inset: 0;
-    background: #080d0b61 !important;
-    z-index: 11;
-    border-radius: 0;
+  dialog.drawer::backdrop {
+    background: #080d0b61;
+    backdrop-filter: none;
   }
   .tree .icon {
     width: 36px;
@@ -1619,7 +1664,7 @@
     padding: 6px 10px;
   }
   .graphHead > svg,
-  .graphHead h2 {
+  .graphHead h1 {
     display: none;
   }
   .graphHead select {
@@ -1651,7 +1696,7 @@
     overflow: visible;
     padding: 0;
   }
-  .dialogBody .details h3 {
+  .dialogBody .details :is(h3, .sectionTitle) {
     display: none;
   }
   .dialogBody .details button {
@@ -1830,4 +1875,98 @@
   width: 100%;
   accent-color: var(--accent);
   margin: 10px 0;
+}
+
+.attachmentProgress {
+  font-size: 13px;
+  min-width: 0;
+  padding: 6px 12px;
+  flex: none;
+}
+.attachmentProgress progress {
+  width: min(20%, 180px);
+  accent-color: var(--accent);
+}
+
+.graphSearch {
+  max-height: calc(100% - 38px);
+  overflow: auto;
+}
+.graphPlot canvas:focus-visible {
+  outline-offset: -4px;
+}
+.browseGraph {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.browseGraph h3 {
+  overflow-wrap: anywhere;
+}
+.browseGraph .row {
+  min-width: 0;
+}
+.browseModes {
+  gap: 4px;
+}
+.browseModes button {
+  padding: 9px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.browseModes button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--accentInk);
+  box-shadow: inset 0 -2px var(--accentInk);
+}
+.browseRows {
+  overflow: auto;
+  max-height: min(39dvh, 384px);
+  overscroll-behavior: contain;
+}
+.browseRows button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 10px 9px;
+  min-height: 44px;
+  text-align: left;
+}
+.browseRows span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.browseRows small {
+  flex: none;
+}
+.browseRows button[aria-current] {
+  background: var(--wash);
+  box-shadow: inset 3px 0 var(--accentInk);
+}
+@media (max-width: 760px), (max-width: 960px) and (max-height: 480px), (pointer: coarse) {
+  .zoom .icon,
+  .graphHead .icon,
+  .browseGraph .icon {
+    width: 42px;
+    height: 42px;
+  }
+  .graphHead.row {
+    gap: 4px;
+  }
+  .graphHead select {
+    min-height: 40px;
+  }
+  .graphSearch button {
+    min-height: 42px;
+  }
+  .browseModes button {
+    min-height: 42px;
+  }
+  .legend {
+    max-width: calc(100% - 93px);
+  }
 }

@@ -25,7 +25,14 @@ test('touch editing, graph controls, landscape navigation and file drawer', asyn
   if (phone) {
     await editor(page).evaluate((el) => (el as HTMLElement).blur())
     await button(page, 'Files').click()
-    await expect(page.getByRole('complementary', { name: 'File browser' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'File browser' })).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect
+      .poll(() => page.evaluate(() => !!document.activeElement?.closest('dialog.drawer')))
+      .toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Files')).toBeFocused()
+    await button(page, 'Files').click()
     await button(page, 'Close files').click()
   }
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 834, height: 1194 })

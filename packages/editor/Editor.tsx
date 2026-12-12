@@ -31,10 +31,11 @@ import { IconButton } from '../ui/controls.tsx'
 import { ending, lines } from '../core/bytes.ts'
 import { reference } from '../core/markdown.ts'
 import { stem } from '../security/paths.ts'
+import type { AttachmentTarget } from '../storage/attachments.ts'
 import type { Entry, Reference } from '../types/index.ts'
 
 export interface EditorHandle {
-  insert: (s: string) => void
+  attachmentTarget: () => (AttachmentTarget & { insertSaved: (s: string) => void }) | undefined
   jump: (offset: number) => void
   focus: () => void
 }
@@ -97,11 +98,24 @@ export function Editor(props: Props) {
   useImperativeHandle(
     props.ref,
     () => ({
-      insert(text) {
+      attachmentTarget() {
         const v = view.current
-        if (v) {
-          v.dispatch(v.state.replaceSelection(text))
-          v.focus()
+        if (!v) return
+        const source = v.state.doc,
+          position = v.state.selection.main.to
+        const id = current.current.file.id
+        return {
+          id,
+          source: source.toString(),
+          position,
+          insertSaved(text) {
+            if (view.current !== v || id !== current.current.file.id || source !== v.state.doc) return
+            v.dispatch({
+              changes: { from: position, insert: text },
+              selection: { anchor: position + text.length },
+              annotations: [Transaction.remote.of(true), Transaction.addToHistory.of(true)],
+            })
+          },
         }
       },
       jump(offset) {

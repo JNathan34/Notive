@@ -57,6 +57,18 @@ export class SearchIndex {
       }
     }
   }
+  mentions(id: string, names: string[], limit = 30) {
+    const result: string[] = []
+    if (!names.length) return result
+    const incoming = this.links.incoming.get(id)
+    for (const [key, doc] of this.docs) {
+      if (key !== id && !incoming?.has(key) && names.some((name) => name && doc.body.includes(name))) {
+        result.push(key)
+        if (result.length >= limit) break
+      }
+    }
+    return result
+  }
   find(query: string, limit = 80, offset = 0): Hit[] {
     if (query.length > 512) throw Error('Search is limited to 512 characters.')
     const args = tokens(query.trim()),
@@ -70,6 +82,11 @@ export class SearchIndex {
       const k = fold(key),
         v = fold(value.replace(/^"|"$/g, '').replace(/\\"/g, '"'))
       const ids = new Set<string>()
+      if (k === 'tag') {
+        for (const [tag, members] of this.links.tagMembers)
+          if (fold(tag) === v) for (const key of members) ids.add(key)
+        return ids
+      }
       if (k) {
         for (const [id, f] of this.links.entries) {
           const a = this.links.analyses.get(id)!
@@ -82,9 +99,6 @@ export class SearchIndex {
             case 'path':
             case 'folder':
               yes = fold(folderOf(f.path)).includes(v)
-              break
-            case 'tag':
-              yes = a.tags.some((t) => fold(t) === v)
               break
             case 'type':
               yes = f.kind === v

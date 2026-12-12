@@ -1,5 +1,5 @@
 import { BlobReader, BlobWriter, ZipReader, ZipWriter } from '@zip.js/zip.js'
-import { checkTree, fold, join, pathOf, inside } from '../security/paths.ts'
+import { checkTree, fold, pathOf, inside } from '../security/paths.ts'
 import { decode, kindOf, sha } from '../core/bytes.ts'
 import { portable, settingsSchema, type Portable } from './portable.ts'
 import type { Library, Bundle } from './db.ts'
@@ -219,7 +219,4 @@ export function download(blob: Blob, name: string) {
   a.rel = 'noopener'
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
-}
-export function assetPath(name: string) {
-  return pathOf(join('Attachments', name))
 }

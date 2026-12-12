@@ -253,10 +253,14 @@ export function Tree({
     ? selectedFolder
     : ''
   return (
-    <aside className="tree stack" aria-label="File browser">
+    <div className="tree stack">
       <div className="vaultHead">
-        <button onClick={switcher} aria-label="Switch vault">
-          <span className="vaultBadge">{Array.from(vault.name)[0].toUpperCase()}</span>
+        <button onClick={switcher} aria-label={vault.name + ' · Switch vault'} title="Switch vault">
+          <span
+            className="vaultBadge"
+            aria-hidden="true"
+            data-initial={Array.from(vault.name)[0].toUpperCase()}
+          />
           <span className="trim">{vault.name}</span>
           <ChevronsUpDown />
         </button>
@@ -434,7 +438,7 @@ export function Tree({
           {count} {count === 1 ? 'note' : 'notes'}
         </span>
       </div>
-    </aside>
+    </div>
   )
 }
 export function Tabs({
@@ -502,4 +506,30 @@ export function Tabs({
 }
 export function RecentIcon() {
   return <Clock3 />
+}
+
+export function FileDrawer({ children, close }: { children: ReactNode; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className="drawer"
+      aria-label="File browser"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && e.clientX > e.currentTarget.getBoundingClientRect().right)
+          close()
+      }}
+    >
+      {children}
+    </dialog>
+  )
 }

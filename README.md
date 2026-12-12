@@ -6,6 +6,10 @@ Folio is a local-first Markdown workspace. Write a note, type `[[a related idea]
 
 ![The working Folio reader, file tree and note details](docs/screenshots/reading.jpg)
 
+## Try the local build
+
+If you received the one-file evaluation build, save the full code block as `folio.mjs` and run `node folio.mjs` with Node 26. Visit http://127.0.0.1:4173. The embedded ZIP is checked in memory. The local launcher has no cloud credentials, backend, MCP host or installation step. [Portable instructions](docs/PORTABLE.md) cover verification and the alternative ZIP launch.
+
 ## Try the web app
 
 Install Node 26 with npm. Extract the source into a fresh directory. From the repository root run the following commands.

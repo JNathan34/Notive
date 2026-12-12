@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test'
+import { createRequire } from 'node:module'
+import { button, createVault, fits } from './steps.ts'
+import type Axe from 'axe-core'
+
+test.use({ serviceWorkers: 'block' })
+test('automated accessibility checks on the primary workspace surfaces', async ({ page }, info) => {
+  test.setTimeout(180000)
+  const path = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+  await createVault(page, 'Fieldnotes')
+  await page.route('**/__folio-tests__/axe.js', (route) =>
+    route.fulfill({ path, contentType: 'text/javascript' }),
+  )
+  await page.addScriptTag({ url: '/__folio-tests__/axe.js' })
+  const inspect = async (label: string) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      )
+    })
+    const report = await page.evaluate(async () => {
+      const { axe } = window as typeof window & { axe: typeof Axe }
+      const result = await axe.run(document, {
+        runOnly: {
+          type: 'tag',
+          values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
+        },
+      })
+      return {
+        violations: result.violations.map((x) => ({
+          id: x.id,
+          target: x.nodes.map((n) => n.target),
+          fix: x.help,
+        })),
+        review: result.incomplete.map((x) => ({ id: x.id, target: x.nodes.map((n) => n.target) })),
+      }
+    })
+    if (report.review.length)
+      await info.attach(label + ' manual checks', {
+        contentType: 'application/json',
+        body: JSON.stringify(report.review, null, 2),
+      })
+    expect(report.violations, label).toEqual([])
+    await fits(page)
+  }
+  for (const theme of ['Light', 'Dark']) {
+    await button(page.locator('.rail'), 'Settings').click()
+    await button(page, theme).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase())
+    for (const name of [
+      'Home',
+      'Files',
+      'Read',
+      'Edit',
+      'Graph',
+      'Search',
+      'Tasks',
+      'Calendar',
+      'Canvas',
+      'AI Connections',
+      'Settings',
+      'Sync activity',
+    ]) {
+      await button(name === 'Read' || name === 'Edit' ? page : page.locator('.rail'), name).click()
+      if (name === 'Read') await expect(page.locator('.prose')).toBeVisible()
+      if (name === 'Edit') await expect(page.locator('.cm-content')).toBeVisible()
+      if (name === 'Graph') await expect(page.locator('.legend')).toContainText('1 node')
+      await inspect(theme + ' ' + name)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Files').click()
+  await expect(page.locator('dialog.drawer')).toBeVisible()
+  await inspect('Phone drawer')
+  await button(page, 'Close files').click()
+})

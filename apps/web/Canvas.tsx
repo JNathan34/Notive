@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { IconButton, Modal, Danger } from '../../packages/ui/controls.tsx'
 import { db } from '../../packages/storage/db.ts'
+import { previewType } from '../../packages/security/preview.ts'
 import { errorText, id, mediaType } from '../../packages/core/bytes.ts'
 import { fold, leaf, pathOf, title } from '../../packages/security/paths.ts'
 import {
@@ -146,9 +147,11 @@ function Thumbnail({ f }: { f: Entry }) {
     if (f.blob)
       void db
         .blob(f.vault, f.blob)
-        .then((b) => {
+        .then(async (b) => {
+          const type = await previewType(f.path, b)
           if (!active) return
-          uri = URL.createObjectURL(b.slice(0, b.size, mediaType(f.path)))
+          if (!type?.startsWith('image/')) throw Error('No compatible image preview.')
+          uri = URL.createObjectURL(b.slice(0, b.size, type))
           set(uri)
         })
         .catch((e) => report(errorText(e)))
@@ -193,7 +196,7 @@ function CardBody({ n, file }: { n: Card; file?: Entry }) {
   if (!file) return <span>Missing file · {n.file}</span>
   if (file.deferred) return <span>{file.path} · Online only</span>
   if (file.kind === 'asset' && mediaType(file.path).startsWith('image/'))
-    return <Thumbnail key={file.blob} f={file} />
+    return <Thumbnail key={file.rev} f={file} />
   return (
     <>
       <b>{title(file.path)}</b>

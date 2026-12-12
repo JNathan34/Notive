@@ -40,6 +40,17 @@ The browser database records up to 16 recent changes per vault alongside the wri
 
 These observations measure IndexedDB work and an array copy. They exclude React rendering, keypress latency, search projection and network activity. An initial attempt to run all three sizes in the compiler's own test page ended with a browser restart during repeated 50,000-note full reads. That incomplete run is excluded. The restart cause is unknown. The result motivates separate memory profiling in a clean installed app, especially on phones. Repeat with `refreshBenchmark(count, 5)` in `packages/testing/benchmark.ts`.
 
+## Incremental queries and the open note
+
+A separate 50,000-note comparison ran a minified `Projector` inside a dedicated Chromium worker. One initial request indexed the fixtures. Each following pass saved one edit, queried its unique token and opened a different note with details enabled. The table reports the median and p95 of 15 passes after two warm-ups. It excludes main-thread debounce, browser storage, structured cloning and rendering. Index construction includes the first note summary. Each design had one run. Differences in startup time need more samples.
+
+| Worker implementation                    | Initial build (ms) | Edit (p50 / p95 ms) | Query (p50 / p95 ms) | New focus (p50 / p95 ms) |
+| ---------------------------------------- | -----------------: | ------------------: | -------------------: | -----------------------: |
+| Full tag and relationship scans          |             2205.2 |           6.1 / 7.8 |            7.7 / 8.6 |              12.8 / 15.1 |
+| Incremental membership and summary reuse |             2271.3 |           0.4 / 0.5 |            1.5 / 5.9 |                1.1 / 1.7 |
+
+[Projection benchmark](../packages/testing/projection.ts) returns each pair as `[median, p95]`. The new index traverses shared destination and tag memberships for related notes, reuses normalized text for mentions and retains the summary while querying an unchanged note. Separately, the UI reuses the position map in each vault snapshot. It checks the last posted version against the bounded journal before sending changed records to the worker. A structural change or a gap triggers a full comparison. A new vault discards the previous index.
+
 ## Repeating the measurement
 
 Run `npm run benchmark` with Node 26 for generation, index, search, layout, pointer lookup, planning and Node heap samples. Use `npm run benchmark -- 10000` for a specific size. The browser entry point is `benchmark(n, true)` from `packages/testing/benchmark.ts`. Run it in an isolated origin. It creates and removes a uniquely named synthetic database. Run this in the Vite development console after substituting the absolute project path.

@@ -76,10 +76,10 @@ function Local({ backup }: { backup: () => void }) {
           : JSON.stringify({ mcpServers: { folio: { command: 'node', args } } }, null, 2)
   return (
     <>
-      <h3>
+      <h2 className="sectionTitle">
         <Waypoints />
         Local MCP
-      </h3>
+      </h2>
       <p>
         Local clients can read a folder on this computer. Browser data stays separate. To share a copy,
         export your vault, extract it, then use the extracted folder as the root. Edits to that copy
@@ -322,10 +322,10 @@ function Remote({ c }: { c: Connection }) {
   return (
     <>
       <div className="row wrap">
-        <h3 className="grow">
+        <h2 className="sectionTitle grow">
           <ShieldCheck />
           Remote MCP
-        </h3>
+        </h2>
         <button className="secondary" disabled={busy} onClick={refresh}>
           <RefreshCw />
           Refresh
@@ -415,7 +415,7 @@ function Remote({ c }: { c: Connection }) {
       ))}
       {data && (
         <>
-          <h3>Review queue · {data.requests.length}</h3>
+          <h2 className="sectionTitle">Review queue · {data.requests.length}</h2>
           {data.requests.length === 0 && <p>Nothing waiting for approval.</p>}
           {data.requests.map((r) => (
             <article className="connection" key={r.id}>
@@ -457,7 +457,7 @@ function Remote({ c }: { c: Connection }) {
               )}
             </article>
           ))}
-          <h3>AI change history</h3>
+          <h2 className="sectionTitle">AI change history</h2>
           {data.log.length === 0 && <p>No recorded file changes.</p>}
           {data.log.map((row) => (
             <div className="row wrap connection" key={row.id}>

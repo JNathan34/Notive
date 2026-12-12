@@ -291,10 +291,10 @@ export function SyncView({
           Export vault
         </button>
       </div>
-      <h3>
+      <h2 className="sectionTitle">
         {c && c.provider !== 'directory' ? <Cloud /> : <HardDrive />}
         {c ? providerNames[c.provider] : 'Local vault'}
-      </h3>
+      </h2>
       {!c ? (
         <>
           <p>
@@ -335,6 +335,14 @@ export function SyncView({
               {pending} pending {pending === 1 ? 'operation' : 'operations'} · Last successful sync{' '}
               {status?.last ? new Date(status.last).toLocaleString() : 'not yet completed'}
             </p>
+            {busy && !state.progress && c.provider === 'directory' && (
+              <div role="status" className="row wrap notice">
+                <span className="grow">Checking folder contents…</span>
+                <button className="secondary" disabled={state.stopping} onClick={state.cancel}>
+                  {state.stopping ? 'Stopping…' : 'Stop sync'}
+                </button>
+              </div>
+            )}
             {busy && state.progress && (
               <div className="notice transfer" role="group" aria-label="File transfer">
                 <strong>
@@ -454,9 +462,9 @@ export function SyncView({
             )}
             {plan && (
               <section className="stack">
-                <h3>
+                <h2 className="sectionTitle">
                   {plan.jobs.length} proposed {plan.jobs.length === 1 ? 'change' : 'changes'}
-                </h3>
+                </h2>
                 {plan.warning && (
                   <p className="warning">
                     {plan.warning} Take a backup now. Approval applies only to this exact plan.
@@ -484,7 +492,7 @@ export function SyncView({
             )}
             {conflicts.length > 0 && (
               <>
-                <h3>Conflicts</h3>
+                <h2 className="sectionTitle">Conflicts</h2>
                 <div className="menu">
                   {conflicts.map((cf) => (
                     <button key={cf.id} onClick={() => set(cf)}>
@@ -507,7 +515,7 @@ export function SyncView({
                 }}
               />
             )}
-            <h3>Attachments</h3>
+            <h2 className="sectionTitle">Attachments</h2>
             <AttachmentPolicy
               value={v.attachmentMode}
               choose={(attachmentMode) => guard(db.configure(v.id, { attachmentMode }))}
@@ -519,8 +527,9 @@ export function SyncView({
             <OfflineFiles files={deferred} />
             {c.provider === 'directory' ? (
               <p>
-                Folio checks this folder on resume. Close other editors before approving changes.
-                Recovery files are saved under .vault/recovery inside the folder.
+                Folio checks this folder on resume. Manual sync and previews check file contents even if
+                timestamps match. Close other editors before approving changes. Recovery files are saved
+                under .vault/recovery inside the folder.
               </p>
             ) : (
               <ServerPanel
@@ -533,7 +542,7 @@ export function SyncView({
                 }}
               />
             )}
-            <h3>Recent activity</h3>
+            <h2 className="sectionTitle">Recent activity</h2>
             {events?.map((ev) => (
               <div className="setting" key={ev.id}>
                 <span>{ev.detail}</span>

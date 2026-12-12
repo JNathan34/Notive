@@ -3,7 +3,9 @@ import { pathOf, fold, checkTree, allowed, safeOrigin } from '../packages/securi
 import type { Grant } from '../packages/types/index.ts'
 import { analyse, LinkIndex, rewrites, setProperties } from '../packages/core/markdown.ts'
 import { toggleTask, linkResolver } from '../packages/core/actions.ts'
+import { Projector } from '../packages/search/project.ts'
 import { SearchIndex } from '../packages/search/index.ts'
+import { neighboursByDirection, countLabel } from '../packages/graph/browse.ts'
 import { layout, defaults, neighbours } from '../packages/graph/index.ts'
 import { fixture } from '../packages/testing/fixtures.ts'
 import { renderTemplate } from '../packages/core/templates.ts'
@@ -187,4 +189,65 @@ it('edits and removes individual YAML fields without changing the body and block
   const cyclic = '---\nlist: &list [*list]\n---\nBody'
   expect(!!analyse(cyclic).warning).toBe(true)
   expect(() => setProperties(cyclic, { status: 'done' })).toThrow()
+})
+
+it('refreshes cached mentions, shared destinations, tags and task membership after updates', () => {
+  const p = new Projector()
+  const a = fixture('Trail.md', '---\naliases: [Ridge]\n---\n#Fresh [[Hill]]')
+  const b = fixture('Sketch.md', 'Ridge #Fresh [[Hill]] [[Hill]]\n- [ ] Paint')
+  const c = fixture('Market.md', '[[Trail]] #fresh')
+  const d = fixture('Hill.md', 'Clouds')
+  const opts = {
+    version: 1,
+    focus: a.id,
+    changed: [a, b, c, d],
+    removed: [],
+    details: true,
+    tasks: true,
+  }
+  const start = p.run(opts)
+  expect(start.summary.mentions).toEqual([b.id])
+  expect(start.summary.incoming).toEqual([c.id])
+  expect(start.summary.related).toEqual([b.id])
+  expect(start.tasks.map((t) => t.id)).toEqual([b.id])
+  expect(p.index.links.related(a.id)[0].score).toBe(3)
+  const search = p.run({ ...opts, changed: [], query: 'tag:fresh' })
+  expect(search.hits).toHaveLength(3)
+  expect(search.summary === start.summary).toBe(true)
+  expect(p.run({ ...opts, changed: [], details: false }).summary.mentions).toHaveLength(0)
+  const altered = p.run({
+    ...opts,
+    changed: [{ ...b, text: '[[Ridge]] #blue' }],
+    removed: [c.id],
+    query: '#FRESH',
+  })
+  expect(altered.hits.map((h) => h.id)).toEqual([a.id])
+  expect(altered.summary.mentions).toHaveLength(0)
+  expect(altered.summary.incoming).toEqual([b.id])
+  expect(altered.summary.related).toHaveLength(0)
+  expect(altered.tasks).toHaveLength(0)
+  expect(altered.tags).toEqual(['Fresh', 'blue'])
+  const gone = p.run({ ...opts, changed: [{ ...a, text: 'new' }], removed: [b.id] })
+  expect(gone.tags).toHaveLength(0)
+  expect(gone.summary.incoming).toHaveLength(0)
+})
+
+it('browses visible graph edges in both directions without duplicate votes', () => {
+  const a = fixture('Clouds.md', '[[Ice]] [[Ice]]'),
+    b = fixture('Ice.md', '[[Clouds]] [[Sea]]'),
+    c = fixture('Sea.md')
+  const g = layout(new SearchIndex([a, b, c]), a.id, defaults)
+  const selected = g.nodes.find((n) => n.id === b.id)!
+  const links = neighboursByDirection(g, selected)
+  expect(links.incoming.map((n) => n.id)).toEqual([a.id])
+  expect(links.outgoing.map((n) => n.id).sort()).toEqual([a.id, c.id].sort())
+  const filtered = layout(new SearchIndex([a, b, c]), a.id, { ...defaults, relation: 'mutual' })
+  expect(
+    neighboursByDirection(
+      filtered,
+      filtered.nodes.find((n) => n.id === b.id),
+    ).outgoing.map((n) => n.id),
+  ).toEqual([a.id])
+  expect(countLabel(1, 'node')).toBe('1 node')
+  expect(countLabel(2, 'node')).toBe('2 nodes')
 })

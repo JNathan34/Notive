@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import {
   Search,
   FileText,
@@ -35,6 +35,7 @@ import { dateKey, templates } from '../../packages/core/templates.ts'
 import { db } from '../../packages/storage/db.ts'
 import { IconButton } from '../../packages/ui/controls.tsx'
 import { brand, colours } from '../../packages/ui/brand.ts'
+import { previewType } from '../../packages/security/preview.ts'
 import { errorText, mediaType } from '../../packages/core/bytes.ts'
 import { OfflineFiles } from './Offline.tsx'
 import { saveOne, type Action } from './FileActions.tsx'
@@ -185,7 +186,7 @@ export function Info({
   properties,
 }: {
   summary?: Summary
-  byId: Map<string, Entry>
+  byId: Pick<Map<string, Entry>, 'get'>
   open: (id: string) => void
   search: (text: string) => void
   history: () => void
@@ -224,7 +225,7 @@ export function Info({
   const links = summary?.outgoing ?? []
   return (
     <div className="details">
-      <h3>Note details</h3>
+      <h2 className="sectionTitle">Note details</h2>
       <details open>
         <summary>Outline</summary>
         {a?.headings.slice(0, amount('Outline')).map((h) => (
@@ -515,7 +516,15 @@ export function Calendar({
           return (
             <button
               key={i}
-              aria-label={key + (has ? ' Open daily note' : ' Create daily note')}
+              aria-current={key === dateKey() ? 'date' : undefined}
+              aria-label={[
+                d.getDate(),
+                jobs.length ? jobs.length + ' due' : '',
+                d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+                has ? 'Open daily note' : 'Create daily note',
+              ]
+                .filter(Boolean)
+                .join(' ')}
               className={(key === dateKey() ? 'selected ' : '') + (d.getMonth() !== m ? 'muted' : '')}
               onClick={() => day(key)}
             >
@@ -591,15 +600,15 @@ export function Home({
       </div>
       {!!notes.some((f) => f.favourite || f.pinned) && (
         <>
-          <h3>
+          <h2 className="sectionTitle">
             <Star />
             Shortcuts
-          </h3>
+          </h2>
           {list(notes.filter((f) => f.favourite || f.pinned))}
         </>
       )}
       <div className="pageTitle">
-        <h3>Recently edited</h3>
+        <h2 className="sectionTitle">Recently edited</h2>
         <button className="plain" onClick={() => go('graph')}>
           <Network />
           Explore graph
@@ -698,7 +707,7 @@ export function SettingsView({
         <h1>Settings</h1>
         <small>{brand.name} · 0.1.0</small>
       </div>
-      <h3>Appearance</h3>
+      <h2 className="sectionTitle">Appearance</h2>
       <div className="setting">
         <span>Theme</span>
         <div className="segments">
@@ -792,7 +801,7 @@ export function SettingsView({
           />
         </label>
       ))}
-      <h3>Storage &amp; backups</h3>
+      <h2 className="sectionTitle">Storage &amp; backups</h2>
       <p>
         {v.name} · {v.connection?.provider ?? 'Local browser storage'}
         <br />
@@ -815,7 +824,7 @@ export function SettingsView({
           Sync activity
         </button>
       </div>
-      <h3>Templates</h3>
+      <h2 className="sectionTitle">Templates</h2>
       {(
         [
           ['dailyTemplate', 'Daily'],
@@ -860,7 +869,7 @@ export function SettingsView({
         <FolderOpen />
         Save an editable copy
       </button>
-      <h3>AI &amp; installation</h3>
+      <h2 className="sectionTitle">AI &amp; installation</h2>
       <p>No built-in AI service is active. External MCP access requires a separate grant.</p>
       <div className="row wrap">
         <button className="secondary" onClick={() => go('ai')}>
@@ -877,10 +886,12 @@ export function SettingsView({
     </section>
   )
 }
+const Pdf = lazy(() => import('../../packages/editor/Pdf.tsx').then((m) => ({ default: m.Pdf })))
 export function Attachment({ file }: { file: Entry }) {
   const [url, set] = useState(''),
     [text, preview] = useState(''),
     [error, report] = useState('')
+  const [pdf, setPdf] = useState<Blob>()
   const mime = mediaType(file.path)
   useEffect(() => {
     let current = true,
@@ -889,13 +900,23 @@ export function Attachment({ file }: { file: Entry }) {
       void db
         .blob(file.vault, file.blob)
         .then(async (data) => {
+          if (mime === 'application/octet-stream') return
+          const type = await previewType(file.path, data)
           if (!current) return
+          if (!type)
+            throw Error(
+              'This file does not match the expected preview format. The original bytes are preserved.',
+            )
           if (mime === 'text/plain') {
             const snippet = await data.slice(0, 100000).text()
             if (current) preview(snippet)
             return
           }
-          if (/^(image|audio|video)\//.test(mime) || mime === 'application/pdf') {
+          if (mime === 'application/pdf') {
+            setPdf(data)
+            return
+          }
+          if (/^(image|audio|video)\//.test(mime)) {
             uri = URL.createObjectURL(data.slice(0, data.size, mime))
             set(uri)
           }
@@ -922,7 +943,11 @@ export function Attachment({ file }: { file: Entry }) {
       {url && mime.startsWith('image/') && <img src={url} alt={leaf(file.path)} />}
       {url && mime.startsWith('audio/') && <audio src={url} controls />}
       {url && mime.startsWith('video/') && <video src={url} controls />}
-      {url && mime === 'application/pdf' && <iframe title="PDF document" sandbox="" src={url} />}
+      {pdf && (
+        <Suspense fallback={<p>Opening PDF…</p>}>
+          <Pdf blob={pdf} name={leaf(file.path)} />
+        </Suspense>
+      )}
       {text && <pre className="diff">{text}</pre>}
       <button className="secondary" onClick={() => saveOne(file).catch((e) => report(errorText(e)))}>
         <Download />

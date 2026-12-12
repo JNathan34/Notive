@@ -49,10 +49,10 @@ export function CopyTo({
   }
   return (
     <>
-      <h3>
+      <h2 className="sectionTitle">
         <FolderSync />
         Copy to another storage location
-      </h3>
+      </h2>
       <p>
         Create an empty connected vault using Add vault. Switch back here to transfer a verified
         snapshot of your current files. The original and its history stay in place.

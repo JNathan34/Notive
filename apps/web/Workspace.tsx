@@ -15,7 +15,7 @@ import {
   AlertTriangle,
 } from 'lucide-react'
 import { Modal, IconButton, Loading } from '../../packages/ui/controls.tsx'
-import { db } from '../../packages/storage/db.ts'
+import { db, type VaultSnapshot } from '../../packages/storage/db.ts'
 import { dateKey } from '../../packages/core/templates.ts'
 import { ending, errorText } from '../../packages/core/bytes.ts'
 import { fold, leaf, folderOf, title, resolveRelative } from '../../packages/security/paths.ts'
@@ -32,7 +32,7 @@ import type {
 } from '../../packages/types/index.ts'
 import type { EditorHandle } from '../../packages/editor/Editor.tsx'
 import { useFiles, useData, useDrafts, usePreference, useProjection, useSmall } from './hooks.ts'
-import { Rail, Tree, Tabs, Resize, pages, type Page } from './navigation.tsx'
+import { Rail, Tree, Tabs, Resize, FileDrawer, pages, type Page } from './navigation.tsx'
 import { NotePane, type Mode } from './NotePane.tsx'
 import { periodNote, type Period } from '../../packages/core/planning.ts'
 import { Properties } from './Properties.tsx'
@@ -65,15 +65,13 @@ export function Workspace(props: WorkspaceProps) {
   if (!records) return <Loading />
   if (props.vault.migration)
     return <TransferReview v={props.vault} vaults={props.vaults} select={props.select} />
-  return <Desk {...props} files={records.files} layout={records.layout} positions={records.positions} />
+  return <Desk {...props} records={records} />
 }
 function Desk({
   vault: v,
   vaults,
   first,
-  files,
-  layout,
-  positions,
+  records,
   select,
   add,
   prefs,
@@ -81,7 +79,8 @@ function Desk({
   install,
   error,
   connect,
-}: WorkspaceProps & { files: Entry[]; layout: number; positions: Map<string, number> }) {
+}: WorkspaceProps & { records: VaultSnapshot }) {
+  const { files, layout, positions } = records
   const small = useSmall(),
     key = 'folio:' + v.id + ':'
   const [notice, say] = useState(''),
@@ -138,8 +137,14 @@ function Desk({
   const cancelExport = useRef<AbortController | null>(null)
   const editor = useRef<EditorHandle | null>(null),
     sideEditor = useRef<EditorHandle | null>(null)
-  const drafts = useDrafts(files, say)
-  const byId = useMemo(() => new Map(available.map((f) => [f.id, f])), [available])
+  const drafts = useDrafts(records, say)
+  const byId = useMemo(() => {
+    const get = (key: string) => {
+      const entry = files[positions.get(key) ?? -1]
+      return entry && !entry.deleted && entry.kind !== 'folder' ? entry : undefined
+    }
+    return { get, has: (key: string) => !!get(key) }
+  }, [files, positions])
   const file = byId.get(active),
     side = second !== active ? byId.get(second) : undefined
   const showing = page === 'files' && file
@@ -161,7 +166,7 @@ function Desk({
     ],
   )
   const data = useProjection(
-    files,
+    records,
     active,
     page === 'search' || dialog === 'palette' ? query : undefined,
     page === 'graph' ? layoutOptions : undefined,
@@ -381,6 +386,7 @@ function Desk({
   }, [notice])
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if (e.key === 'Escape' && !dialog && !action) {
         setDrawer(false)
         focus(false)
@@ -431,7 +437,10 @@ function Desk({
       close()
       select(vault)
     })
-  const switcher = () => show('switcher')
+  const switcher = () => {
+    setDrawer(false)
+    show('switcher')
+  }
   const split = (f: Entry) => {
     if (f.id === active) {
       show('split')
@@ -542,19 +551,12 @@ function Desk({
     >
       {!focusMode && !small && nav}
       {!focusMode && !small && left && (
-        <>
-          <div className="leftSide" style={{ width }}>
-            {filePanel}
-          </div>
+        <aside className="leftSide" aria-label="File browser" style={{ width }}>
+          {filePanel}
           <Resize width={width} set={setWidth} />
-        </>
+        </aside>
       )}
-      {small && drawer && (
-        <>
-          <button aria-label="Close drawer" className="scrim" onClick={() => setDrawer(false)} />
-          <div className="drawer">{filePanel}</div>
-        </>
-      )}
+      {small && drawer && <FileDrawer close={() => setDrawer(false)}>{filePanel}</FileDrawer>}
       <div className="workspace">
         {!focusMode && (
           <Tabs
@@ -607,6 +609,7 @@ function Desk({
         <main className="main">
           {showing ? (
             <div className="panes">
+              <h1 className="sr-only">{title(file.path)}</h1>
               <NotePane
                 key={file.id}
                 file={file}
@@ -759,10 +762,10 @@ function Desk({
         )}
       </div>
       {!small && right && showing && !focusMode && !side && file.kind === 'note' && (
-        <div className="rightSide" style={{ width: rightWidth }}>
+        <aside aria-label="Note details" className="rightSide" style={{ width: rightWidth }}>
           <Resize reverse width={rightWidth} set={setRightWidth} />
           {info}
-        </div>
+        </aside>
       )}
       {small && !focusMode && nav}
       {action && (

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, useEffect, type RefObject } from 'react'
 import {
   PencilLine,
   FileCode2,
@@ -18,7 +18,8 @@ import { title, leaf, folderOf } from '../../packages/security/paths.ts'
 import type { Entry, Reference } from '../../packages/types/index.ts'
 import { toggleTask } from '../../packages/core/actions.ts'
 import { errorText } from '../../packages/core/bytes.ts'
-import { db, created, change } from '../../packages/storage/db.ts'
+import type { ReadingFiles } from '../../packages/storage/attachments.ts'
+import { db, StaleWrite, change } from '../../packages/storage/db.ts'
 import { Attachment } from './Views.tsx'
 import type { Drafts } from './hooks.ts'
 import type { Action } from './FileActions.tsx'
@@ -70,29 +71,51 @@ export function NotePane({
 }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const text = drafts.map.get(file.id)?.value ?? file.text
-  const [loading, setLoading] = useState('')
+  const [loading, setLoading] = useState<ReadingFiles & { note: string }>()
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (pending.current) {
+        e.preventDefault()
+        e.returnValue = true
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
   const attach = async (items?: File[]) => {
+    if (pending.current) {
+      error('Wait for the current attachment transfer to finish.')
+      return
+    }
     if (!items) {
       input.current?.click()
       return
     }
     if (!items.length) return
+    const ctl = (pending.current = new AbortController())
+    const progress = (state: ReadingFiles) => setLoading({ ...state, note: file.path })
     try {
-      if (items.length > 32 || items.some((f) => f.size > 96 * 1024 * 1024))
-        throw Error('Choose up to 32 attachments of at most 96 MiB each.')
-      setLoading('Saving attachments…')
-      const { assetPath } = await import('../../packages/storage/archive.ts')
-      const writes = items.map((data) =>
-        created(file.vault, { kind: 'asset', path: assetPath(data.name) }, data),
-      )
-      const links = writes.map((w) => '![[/' + w.entry.path + ']]').join('\n')
-      await db.commit(file.vault, writes, 'Attach files')
-      if (editor.current) editor.current.insert(links)
-      else error('Files saved to Attachments. Reopen the editor to insert links.')
+      const target = editor.current?.attachmentTarget()
+      if (!target || target.id !== file.id) throw new StaleWrite()
+      progress({ done: 0, total: items.reduce((a, b) => a + b.size, 0), committing: false })
+      await drafts.flush()
+      const source = await db.files.get(file.id)
+      if (!source || source.vault !== file.vault || source.path !== file.path) throw new StaleWrite()
+      const { attachFiles } = await import('../../packages/storage/attachments.ts')
+      const result = await attachFiles(db, source, target, items, { signal: ctl.signal, progress })
+      target.insertSaved(result.links)
     } catch (e) {
-      error(errorText(e))
+      error(
+        ctl.signal.aborted
+          ? 'Transfer cancelled. No attachments were added.'
+          : e instanceof StaleWrite
+            ? 'The note changed before the attachments were saved. Open the original note and add them again.'
+            : errorText(e),
+      )
     } finally {
-      setLoading('')
+      pending.current = null
+      setLoading(undefined)
     }
   }
   const bind = useMemo(
@@ -197,7 +220,23 @@ export function NotePane({
           )}
         </div>
       </div>
-      {loading && <small role="status">{loading}</small>}
+      {loading && (
+        <div className="attachmentProgress row" role="status">
+          <span className="trim grow">
+            {loading.committing ? 'Saving files and links' : 'Reading attachments'} · {loading.note}
+          </span>
+          <progress
+            aria-label="Reading attachments"
+            max={Math.max(1, loading.total)}
+            value={loading.done}
+          />
+          {!loading.committing && (
+            <button className="secondary" onClick={() => pending.current?.abort()}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       <input
         ref={input}
         type="file"
@@ -238,7 +277,7 @@ export function NotePane({
             error={error}
           />
         ) : (
-          <Attachment file={file} />
+          <Attachment key={file.rev} file={file} />
         )}
       </Suspense>
     </div>

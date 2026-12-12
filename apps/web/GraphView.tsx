@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { Minus, Plus, Scan, Search, Settings2, Bookmark, Network } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Minus, Plus, Scan, Search, Settings2, Bookmark, Network, ListTree } from 'lucide-react'
 import type { Vertex, Network as MapData } from '../../packages/graph/index.ts'
 import type { Entry, GraphOptions, Vault } from '../../packages/types/index.ts'
 import { IconButton } from '../../packages/ui/controls.tsx'
 import { title } from '../../packages/security/paths.ts'
 import { fitGraph, hitIndex, paint, type Camera, type Point } from '../../packages/graph/paint.ts'
 import { edgeLayer } from '../../packages/graph/edge-layer.ts'
+import { GraphBrowser } from './GraphBrowser.tsx'
+import { countLabel } from '../../packages/graph/browse.ts'
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 interface Props {
@@ -26,7 +28,9 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
   const [search, find] = useState(''),
     [settings, controls] = useState(false),
     [hover, over] = useState<Vertex>()
-  const methods = useRef({ zoom: (_factor: number) => {}, fit: () => {} })
+  const [browsing, browse] = useState(false)
+  const [announcement, announce] = useState('')
+  const methods = useRef({ zoom: (_factor: number) => {}, fit: () => {}, reveal: (_n: Vertex) => {} })
   const current = useRef({ g, search, choose, focus, files, vault })
   current.current = { g, search, choose, focus, files, vault }
   const repaint = useRef(() => {})
@@ -100,7 +104,6 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
       }
       request()
     }
-    methods.current = { zoom: scale, fit }
     const resize = new ResizeObserver(() => {
       width = el.clientWidth
       height = el.clientHeight
@@ -123,11 +126,61 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
       el.style.cursor = n ? 'pointer' : 'grab'
       request()
     }
+    let selected = -1
+    over(undefined)
+    announce('')
+    const reveal = (node: Vertex) => {
+      selected = nodes.indexOf(node)
+      if (selected < 0) return
+      const k = Math.max(0.8, cam.current.k)
+      cam.current = { x: width / 2 - k * node.x, y: height / 2 - k * node.y, k }
+      highlight(node)
+      announce(
+        node.path +
+          ', ' +
+          countLabel(node.degree, 'connection') +
+          ', node ' +
+          (selected + 1) +
+          ' of ' +
+          nodes.length,
+      )
+      request()
+    }
+    methods.current = { zoom: scale, fit, reveal }
+    const keydown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || !nodes.length) return
+      const k = e.key
+      const delta =
+        k === 'ArrowRight' || k === 'ArrowDown' ? 1 : k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 0
+      if (delta) {
+        const next =
+          selected < 0
+            ? delta === 1
+              ? 0
+              : nodes.length - 1
+            : (selected + delta + nodes.length) % nodes.length
+        reveal(nodes[next])
+      } else if (k === 'Home') reveal(nodes[0])
+      else if (k === 'End') reveal(nodes[nodes.length - 1])
+      else if (k === '+' || k === '=') scale(1.3)
+      else if (k === '-') scale(0.77)
+      else if (k === '0') {
+        selected = -1
+        highlight()
+        announce('Graph fitted')
+        fit()
+      } else if (k === 'Enter' && nodes[selected]) current.current.choose(nodes[selected])
+      else if (k === 'Enter' || k === ' ') browse(true)
+      else return
+      e.preventDefault()
+    }
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       scale(Math.exp(-e.deltaY * 0.0016), point(e))
     }
     const down = (e: PointerEvent) => {
+      selected = -1
+      announce('')
       el.setPointerCapture(e.pointerId)
       touches.set(e.pointerId, point(e))
       origin = point(e)
@@ -137,6 +190,11 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
       const prev = touches.get(e.pointerId),
         p = point(e)
       if (!prev) {
+        if (selected >= 0) {
+          if (!(e.movementX || e.movementY)) return
+          selected = -1
+          announce('')
+        }
         highlight(nearest(p))
         return
       }
@@ -156,7 +214,10 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
       if (!drag && n && e.type === 'pointerup') current.current.choose(n)
       if (!touches.size) origin = undefined
     }
-    const leave = () => highlight()
+    const leave = () => {
+      if (selected < 0) highlight()
+    }
+    el.addEventListener('keydown', keydown)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -164,6 +225,7 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
     el.addEventListener('pointercancel', up)
     el.addEventListener('pointerleave', leave)
     return () => {
+      el.removeEventListener('keydown', keydown)
       gpu?.dispose()
       resize.disconnect()
       cancelAnimationFrame(frame)
@@ -178,15 +240,22 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
   useEffect(() => {
     repaint.current()
   }, [search, g, focus, vault])
-  const folders = files.filter((f) => !f.deleted && f.kind === 'folder')
-  const choices = data?.nodes
-    .filter((n) => n.path.toLowerCase().includes(search.toLowerCase()))
-    .slice(0, 8)
+  const folders = useMemo(() => files.filter((f) => !f.deleted && f.kind === 'folder'), [files])
+  const choices = useMemo(() => {
+    if (!data || !search) return []
+    const term = search.toLowerCase()
+    const matches: Vertex[] = []
+    for (const node of data.nodes) {
+      if (node.path.toLowerCase().includes(term)) matches.push(node)
+      if (matches.length === 8) break
+    }
+    return matches
+  }, [data, search])
   return (
     <div className="graphWrap">
       <div className="graphHead row">
         <Network />
-        <h2>Graph</h2>
+        <h1>Graph</h1>
         <select
           aria-label="Graph view"
           value={g.mode}
@@ -237,6 +306,16 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
           />
         )}
         <span className="grow" />
+        <IconButton
+          label="Browse graph"
+          disabled={!data?.nodes.length}
+          onClick={() => {
+            controls(false)
+            browse(true)
+          }}
+        >
+          <ListTree />
+        </IconButton>
         <IconButton label="Graph settings" aria-pressed={settings} onClick={() => controls(!settings)}>
           <Settings2 />
         </IconButton>
@@ -249,8 +328,26 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Note network. Use search for keyboard navigation."
+          aria-label="Note network. Arrows change node. Enter opens a note. Space browses connections. Plus and minus zoom. Zero fits the map."
         />
+        <span className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </span>
+        {data && browsing && (
+          <GraphBrowser
+            data={data}
+            focus={hover?.id ?? focus}
+            close={() => browse(false)}
+            choose={choose}
+            reveal={(node) => {
+              find('')
+              requestAnimationFrame(() => {
+                canvas.current?.focus()
+                methods.current.reveal(node)
+              })
+            }}
+          />
+        )}
         {!!data && !data.nodes.length && <div className="emptyGraph">No notes match this view.</div>}
         <div className="graphSearch">
           <label>
@@ -372,12 +469,16 @@ export function GraphView({ data, files, focus, options: g, set, tags, vault, sa
           </IconButton>
         </div>
         <div className="legend">
-          {data ? `${data.nodes.length} nodes · ${data.edges.length} connections` : 'Arranging graph…'}
+          {data
+            ? countLabel(data.nodes.length, 'node') +
+              ' · ' +
+              countLabel(data.edges.length, 'connection')
+            : 'Arranging graph…'}
         </div>
         {hover && (
           <div className="hoverCard">
             <b>{title(hover.path)}</b>
-            <small>{hover.degree} connections</small>
+            <small>{countLabel(hover.degree, 'connection')}</small>
             <p>{files.find((f) => f.id === hover.id)?.text.slice(0, 155)}</p>
           </div>
         )}

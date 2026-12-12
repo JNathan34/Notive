@@ -107,10 +107,10 @@ export function ServerPanel({
     <>
       {c.provider === 'server' && (
         <>
-          <h3>
+          <h2 className="sectionTitle">
             <Database />
             Server backups
-          </h3>
+          </h2>
           <p>
             Snapshots contain files already on the server. Sync pending edits first. Restore always
             creates a separate vault.
@@ -213,7 +213,7 @@ export function ServerPanel({
           )}
         </>
       )}
-      <h3>Connection details</h3>
+      <h2 className="sectionTitle">Connection details</h2>
       <p className="muted">
         {c.origin}
         {info && (

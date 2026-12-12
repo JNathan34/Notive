@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js'
 import { readZip } from '../../packages/storage/archive.ts'
+import { testPdf } from '../../packages/testing/pdf.ts'
 import { fieldAtlas } from '../../packages/testing/field-atlas.ts'
 import { button, createVault, dialog, editor, fits, note, operate } from './steps.ts'
 
@@ -272,4 +273,116 @@ test('recompleting a task in live editing does not duplicate the next occurrence
   await button(page, 'Source').click()
   await expect(editor(page)).toContainText('- [ ] Inspect headlamp @due(2027-02-28)')
   await expect(editor(page)).toContainText('Keep spare batteries.')
+})
+
+test('renders a local PDF and keeps malformed originals downloadable', async ({ page }) => {
+  await createVault(page)
+  await note(page, 'Trails', 'Hiking map\n')
+  const input = page.locator('input[type=file][aria-label="Attachments"]')
+  await input.setInputFiles([
+    { name: 'Hills.pdf', mimeType: 'application/pdf', buffer: Buffer.from(testPdf()) },
+    { name: 'Damaged.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\ntruncated') },
+  ])
+  await button(page, 'Source').click()
+  await expect(editor(page)).toContainText('Hills.pdf')
+  await page.locator('.leaf[title="Attachments/Hills.pdf"]').click()
+  const text = page.locator('.pdfView pre')
+  await expect(text).toHaveText('Ridge line')
+  await button(page, 'Next PDF page').click()
+  await expect(text).toHaveText('Valley floor')
+  await expect(button(page, 'Next PDF page')).toBeDisabled()
+  await button(page, 'Zoom PDF in').click()
+  await expect(button(page, '125%')).toBeVisible()
+  await expect(page.locator('.pdfView canvas')).toHaveAttribute('aria-busy', 'false')
+  await button(page, 'Previous PDF page').click()
+  await expect(text).toHaveText('Ridge line')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Next PDF page').click()
+  await expect(text).toHaveText('Valley floor')
+  await fits(page)
+  await page.setViewportSize({ width: 1440, height: 920 })
+  await page.locator('.leaf[title="Attachments/Damaged.pdf"]').click()
+  await expect(page.locator('.pdfView [role=alert]')).toContainText('could not be previewed')
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    button(page, 'Download attachment').click(),
+  ])
+  expect(await readFile(await download.path(), 'utf8')).toBe('%PDF-1.4\ntruncated')
+})
+
+test('attachment reads stay with the originating note and remain cancellable', async ({ page }) => {
+  await createVault(page)
+  await note(page, 'Neighbour', 'Keep this note untouched')
+  await note(page, 'Journal', 'Morning walk\n')
+  await page.evaluate(() => {
+    const stream = File.prototype.stream
+    File.prototype.stream = function () {
+      if (!this.name.startsWith('Late')) return stream.call(this)
+      return new ReadableStream<Uint8Array<ArrayBuffer>>({
+        start(controller) {
+          document.body.dataset.reading = 'yes'
+          document.addEventListener(
+            'finish-reading',
+            () => {
+              controller.enqueue(new TextEncoder().encode('late'))
+              controller.close()
+            },
+            { once: true },
+          )
+        },
+      })
+    }
+  })
+  const choose = (name: string) =>
+    page.locator('input[type=file][aria-label="Attachments"]').setInputFiles({
+      name,
+      mimeType: 'text/plain',
+      buffer: Buffer.from('late'),
+    })
+  const progress = page.locator('.attachmentProgress')
+  await choose('Late arrival.txt')
+  await expect(progress).toContainText('Journal.md')
+  await expect(page.locator('body')).toHaveAttribute('data-reading', 'yes')
+  await page.locator('.leaf[title="Neighbour.md"]').click()
+  await expect(editor(page)).toContainText('Keep this note untouched')
+  await page.evaluate(() => document.dispatchEvent(new Event('finish-reading')))
+  await expect(progress).toHaveCount(0)
+  await expect(editor(page)).not.toContainText('Late arrival')
+  await page.locator('.leaf[title="Journal.md"]').click()
+  await button(page, 'Source').click()
+  await expect(editor(page)).toContainText('Attachments/Late arrival.txt')
+  await choose('Late cancel.txt')
+  await button(progress, 'Cancel').click()
+  await expect(page.getByText(/Transfer cancelled/)).toBeVisible()
+  await page.reload()
+  await expect(editor(page)).toContainText('Late arrival.txt')
+  await expect(editor(page)).not.toContainText('Late cancel.txt')
+  await expect(page.locator('.leaf[title="Attachments/Late cancel.txt"]')).toHaveCount(0)
+})
+
+test('browses incoming and outgoing links, then reveals and opens a node with the keyboard', async ({
+  page,
+}) => {
+  await createVault(page)
+  await note(page, 'Alpine peat', '[[Getting started]] [[Water]]')
+  await note(page, 'Water', '[[Alpine peat]]')
+  await button(page, 'Graph').click()
+  await expect(page.locator('.legend')).toContainText('3 nodes')
+  await button(page, 'Browse graph').click()
+  const picker = dialog(page)
+  await expect(picker.getByRole('heading', { name: 'Water.md' })).toBeVisible()
+  await button(picker, 'Links here · 1').click()
+  await expect(picker.locator('.browseRows button')).toHaveCount(1)
+  await picker.locator('.browseRows button').click()
+  await button(picker, 'Links from here · 2').click()
+  await expect(picker.locator('.browseRows button')).toHaveCount(2)
+  await button(picker, 'Show on graph').click()
+  const canvas = page.locator('.graphPlot canvas[tabindex]')
+  await expect(canvas).toBeFocused()
+  await expect(page.locator('.graphPlot [role=status]')).toContainText('Alpine peat.md')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.graphPlot [role=status]')).not.toContainText('Alpine peat.md')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.breadcrumb')).toContainText('Alpine peat')
 })
