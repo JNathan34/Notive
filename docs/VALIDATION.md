@@ -39,9 +39,19 @@ A repeat of the accessibility and website suite on Windows passed four cases. Ax
 
 ### Two independent offline edits
 
-Run `node scripts/check-replicas.mjs` from a production build. This [drill](../scripts/check-replicas.mjs) uses two isolated persistent Chromium profiles, a temporary database and three distinct Node server processes on a dynamic loopback port. The first server creates a note and a second browser signs in. With the server process terminated and both browsers offline, each app edits the same line. Both profiles close completely and restart before any server is available.
+Run `node scripts/check-replicas.mjs` from a production build. This [drill](../scripts/check-replicas.mjs) uses two isolated persistent Chromium profiles, a temporary database and four distinct Node server processes on a dynamic loopback port. The first three cover the conflict and restart checks. A further restart covers migration. The first server creates a note and a second browser signs in. With the server process terminated and both browsers offline, each app edits the same line. Both profiles close completely and restart before any server is available.
 
 On Windows 11, each exported ZIP contained its own exact draft and the server file still had the original bytes. After a server restart the first edit published. The second browser received a conflict, retained both alternatives and saved a draft without changing the server. A further process termination and restart preserved the draft. After explicit approval the two independent ZIPs and the server file agreed. This verifies actual process and profile restarts on one PC. It leaves physical-device failures and real storage providers to their own drills.
+
+### Migration, interruption and independent backup
+
+The same command continues into a [browser migration](../scripts/check-migration.mjs) against the real server. The production editor imports two synthetic Markdown files, a canvas, a zero-byte attachment, a 5 MiB attachment and a nested empty folder. The fixture includes Unicode, unknown frontmatter, a byte-order mark and CRLF. The occupied server vault stays intact. An empty server vault has no files after **Prepare local snapshot**.
+
+The browser holds the first successful ordinary upload response while the operator stops the copy. The test confirms a partial transfer on disk and restarts both browsers and the server. The first profile opens the review offline. On reconnect the app completes verification. The test checks each of three multipart hashes and the [received lengths](../tests/manual/observe-parts.mjs) independently. Adding a new folder after verification blocks activation. After removing only that empty test folder and verifying again, explicit activation succeeds. The test compares full file hashes on disk and in both exports.
+
+The second profile chooses to download attachments manually. It refuses an incomplete ZIP before and after interrupting the first read with an offline reload. The test reconnects, checks both response lengths, waits for download progress and pending files to clear and reloads offline again. An independent ZIP reader then verifies all five files, the empty folder and the archive manifest.
+
+On Windows 11 the early test incorrectly treated a hidden pending count as download completion. Another attempt lacked upload lengths in Chromium's client diagnostics. The test now checks actual server receipts and waits for completed downloads. The production app required no change. This validates local-to-server migration and recovery. Cloud-provider migration still requires the [separate account exercise](CLOUD.md#required-live-checks).
 
 ### Reading the history
 

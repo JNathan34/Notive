@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path'
 import { chromium, expect as baseExpect } from '@playwright/test'
 import { readZip } from '../packages/storage/archive.ts'
 import { button, dialog, editor, note } from '../tests/e2e/steps.ts'
+import { checkMigration } from './check-migration.mjs'
 
 const expect = baseExpect.configure({ timeout: 20000 })
 const root = resolve(import.meta.dirname, '..')
@@ -32,24 +33,30 @@ const right = original + ' — 東京'
 const title = 'Survey'
 const path = title + '.md'
 const pids = new Set()
+const acceptedParts = []
 let child,
   phase = 'server startup'
 
 async function start() {
-  const app = spawn(process.execPath, ['apps/server/main.ts'], {
-    windowsHide: true,
-    cwd: root,
-    stdio: ['ignore', 'pipe', 'ignore'],
-    env: {
-      SystemRoot: process.env.SystemRoot,
-      HOST: host,
-      PORT: String(port),
-      PUBLIC_ORIGIN: origin,
-      DATA_DIR: storage,
-      SETUP_KEY: setup,
-      BACKUP_INTERVAL_HOURS: '0',
+  const app = spawn(
+    process.execPath,
+    ['--import', './tests/manual/observe-parts.mjs', 'apps/server/main.ts'],
+    {
+      windowsHide: true,
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore', 'ipc'],
+      env: {
+        SystemRoot: process.env.SystemRoot,
+        HOST: host,
+        PORT: String(port),
+        PUBLIC_ORIGIN: origin,
+        DATA_DIR: storage,
+        SETUP_KEY: setup,
+        BACKUP_INTERVAL_HOURS: '0',
+      },
     },
-  })
+  )
+  app.on('message', (message) => acceptedParts.push(message))
   child = app
   await new Promise((accept, reject) => {
     const timer = setTimeout(() => reject(Error('Startup timeout')), 30000)
@@ -232,9 +239,28 @@ try {
   console.log(
     'Two real server restarts, conflict draft recovery, deliberate merge and independent exports passed.',
   )
+  await checkMigration({
+    page: a,
+    acceptedParts,
+    storage,
+    origin,
+    peer: () => open('B', false),
+    phase: (step) => {
+      phase = step
+    },
+    restart: async () => {
+      await closeAll()
+      await stop()
+      const review = await open('A', true)
+      await start()
+      assert.equal(pids.size, 4)
+      return review
+    },
+  })
+  assert.equal(await onDisk(), merged)
 } catch (error) {
   // A failed locator may include credentials. Print only the phase and code location.
-  const line = error.stack?.match(/check-replicas\.mjs:\d+:\d+/)?.[0] ?? 'unknown'
+  const line = error.stack?.match(/check-(?:replicas|migration)\.mjs:\d+:\d+/)?.[0] ?? 'unknown'
   console.error('Replica check failed during ' + phase + ' (' + error.name + ', ' + line + ').')
   process.exitCode = 1
 } finally {
