@@ -1,0 +1,68 @@
+# Standalone HTTPS host. Merge with compose.yaml using Docker Compose 2.24.4+.
+# The public origin, project and separate secret directory are operator choices.
+name: ${NOTIVE_PROJECT:?Set a new NOTIVE_PROJECT for this deployment}
+services:
+  vault:
+    ports: !reset []
+    environment:
+      PUBLIC_ORIGIN: https://${NOTIVE_HOST:?Set the approved hostname without scheme, path or port}
+      TRUSTED_PROXIES: ${NOTIVE_PROXY_IP:-172.28.184.2}
+      ALLOWED_ORIGINS: ''
+      SETUP_KEY_FILE: /run/secrets/notive/setup.key
+      TOKEN_KEY_FILE: /run/secrets/notive/tokens.key
+      GOOGLE_CLIENT_SECRET: ''
+      DROPBOX_CLIENT_SECRET: ''
+      ONEDRIVE_CLIENT_SECRET: ''
+      OIDC_CLIENT_SECRET: ''
+      GOOGLE_CLIENT_SECRET_FILE: ${GOOGLE_CLIENT_ID:+/run/secrets/notive/google}
+      ONEDRIVE_CLIENT_SECRET_FILE: ${ONEDRIVE_CLIENT_ID:+/run/secrets/notive/onedrive}
+      DROPBOX_CLIENT_SECRET_FILE: ${DROPBOX_CLIENT_ID:+/run/secrets/notive/dropbox}
+      OIDC_CLIENT_SECRET_FILE: ${OIDC_CLIENT_ID:+/run/secrets/notive/oidc}
+    volumes:
+      - type: bind
+        source: ${NOTIVE_SECRET_DIR:?Set the absolute path to the private Notive secret directory}
+        target: /run/secrets/notive
+        read_only: true
+        bind:
+          create_host_path: false
+
+  edge:
+    build:
+      context: ./deploy
+      dockerfile: edge.Dockerfile
+    image: ${NOTIVE_EDGE_IMAGE:-notive-edge:local}
+    depends_on:
+      vault:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 45s
+    init: true
+    ports:
+      - '${NOTIVE_BIND:-127.0.0.1}:${NOTIVE_HTTP_PORT:-80}:8080'
+      - '${NOTIVE_BIND:-127.0.0.1}:${NOTIVE_TLS_PORT:-443}:8443'
+    networks:
+      default:
+        ipv4_address: ${NOTIVE_PROXY_IP:-172.28.184.2}
+    environment:
+      NOTIVE_HOST: ${NOTIVE_HOST:?Set an approved hostname}
+    volumes:
+      - certificates:/data
+      - proxy-config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: '5m'
+        max-file: '3'
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NOTIVE_SUBNET:-172.28.184.0/29}
+volumes:
+  certificates:
+  proxy-config:

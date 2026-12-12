@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { access, lstat } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { access, lstat, realpath } from 'node:fs/promises'
+import { existsSync, constants } from 'node:fs'
 import Fastify from 'fastify'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
@@ -38,6 +38,7 @@ const storageStart = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/authorize$
 export async function createServer(
   config: Config,
   observeRoute?: (method: string, path: string) => void,
+  onFailure?: (kind: 'request' | 'readiness', status: number) => void,
 ) {
   const app = Fastify({
     logger: false,
@@ -55,7 +56,14 @@ export async function createServer(
           observeRoute(method, route.url)
     })
   const path = join(config.state, 'folio.sqlite')
-  if (existsSync(path) && (await lstat(path)).isSymbolicLink()) throw Error('Unsafe database path.')
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    const file = path + suffix
+    const info = await lstat(file).catch((error) => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    if (info && (!info.isFile() || info.nlink !== 1 || (await realpath(file)) !== file))
+      throw Error('Unsafe database path.')
+  }
   const db = openRegistry(path)
   const sessions = new Sessions(db, config),
     broker = new Broker(sessions),
@@ -63,12 +71,17 @@ export async function createServer(
     backups = new Backups(vaults)
   const cloudBackup = new CloudBackup(sessions, broker, backups)
   backups.onSnapshot = (user, entry) => cloudBackup.onSnapshot(user, entry)
-  const stop = backups.start()
+  let stop: ReturnType<Backups['start']> | undefined
   app.addHook('onClose', async () => {
-    await stop()
-    db.close()
+    try {
+      await stop?.()
+    } finally {
+      db.close()
+    }
   })
   try {
+    await broker.checkKey()
+    stop = backups.start()
     await app.register(cookie)
     await app.register(helmet, {
       contentSecurityPolicy: {
@@ -109,6 +122,7 @@ export async function createServer(
             : err.statusCode && err.statusCode >= 400 && err.statusCode < 500
               ? err.statusCode
               : 500
+      if (status >= 500) onFailure?.('request', status)
       const messages: Record<number, string> = {
         400: 'Check the request fields and try again.',
         401: 'Sign in to continue.',
@@ -194,10 +208,15 @@ export async function createServer(
       try {
         db.one('SELECT 1')
         await Promise.all(
-          [config.root, config.state, config.config, config.backups].map((dir) => access(dir)),
+          [config.root, config.state, config.config, config.backups].map(async (dir) => {
+            if (!(await lstat(dir)).isDirectory() || (await realpath(dir)) !== dir)
+              throw Error('Unavailable volume.')
+            await access(dir, constants.R_OK | constants.W_OK | constants.X_OK)
+          }),
         )
         return { ok: true }
       } catch {
+        onFailure?.('readiness', 503)
         return reply.code(503).send({ ok: false })
       }
     })

@@ -63,3 +63,5 @@ jobs:
       - run: docker build --target runtime --tag folio-vault:local .
       - name: Exercise setup, restart, recovery, schema migration and rollback
         run: bash scripts/verify-container.sh
+      - name: Verify the hosted HTTPS stack and separate key mounts
+        run: bash scripts/verify-hosted.sh

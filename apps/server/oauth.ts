@@ -166,6 +166,23 @@ export class Broker {
       throw new RequestError(403, 'The signed-in account changed. Reconnect the original account.')
     return stored.account
   }
+  // Check an existing encrypted record before the server accepts new writes.
+  // A restored database paired with the wrong key must never appear healthy.
+  async checkKey() {
+    const { db, conf } = this.sessions
+    const row = db.one<Encrypted & { provider: Cloud }>(
+      'SELECT user,provider,account,encrypted FROM cloud LIMIT 1',
+    )
+    if (!row) return
+    try {
+      await unseal(conf.key, this.context(row.user, row.provider, row.account), row.encrypted)
+    } catch {
+      throw Object.assign(
+        Error('Provider key verification failed. Restore matching state and configuration.'),
+        { code: 'KEY_MISMATCH' },
+      )
+    }
+  }
   private context(user: string, kind: Cloud, account: string) {
     return JSON.stringify(['cloud', user, kind, account])
   }

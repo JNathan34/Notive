@@ -4,7 +4,14 @@ import { createServer } from './app.ts'
 process.umask(0o077)
 try {
   const settings = await config()
-  const server = await createServer(settings)
+  const last = new Map<string, number>()
+  const server = await createServer(settings, undefined, (kind, status) => {
+    // Do not include URLs, headers, identities, request payloads or upstream text.
+    const key = kind + ' ' + status
+    if (Date.now() - (last.get(key) ?? 0) < 30000) return
+    last.set(key, Date.now())
+    console.warn(JSON.stringify({ time: new Date().toISOString(), event: kind, status }))
+  })
   let closing = false
   const close = async () => {
     if (closing) return

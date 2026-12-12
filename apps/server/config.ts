@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile, realpath, lstat } from 'node:fs/promises'
-import { resolve, join, relative, isAbsolute } from 'node:path'
+import { constants } from 'node:fs'
+import { mkdir, open, writeFile, realpath, lstat } from 'node:fs/promises'
+import { resolve, join, relative, isAbsolute, sep } from 'node:path'
 import { z } from 'zod'
 import { safeOrigin } from '../../packages/security/paths.ts'
 import { credentialKey, secret } from '../../packages/security/secrets.ts'
@@ -16,7 +17,7 @@ const envSchema = z.object({
   CONFIG_DIR: z.string().optional(),
   ALLOWED_ORIGINS: z.string().default(''),
   TRUSTED_PROXIES: z.string().default(''),
-  SETUP_KEY: z.string().min(24).optional(),
+  SETUP_KEY: z.string().min(24).max(200).optional(),
   TOKEN_KEY: z.string().optional(),
   BACKUP_INTERVAL_HOURS: z.coerce.number().min(0).max(8760).default(24),
   BACKUP_RETENTION: z.coerce.number().int().min(2).max(365).default(14),
@@ -52,18 +53,56 @@ export interface Config {
   providers: Partial<Record<Cloud, Registration>>
   mcp?: { issuer: string; resource: string; jwks: string }
 }
-async function diskSecret(dir: string, file: string) {
+function inside(dir: string, file: string) {
+  const r = relative(dir, file)
+  return !isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)
+}
+
+// Keep file-backed secrets out of the environment, vault and backup snapshots.
+// Check the opened handle as well as the path so a substitution cannot pass by race.
+async function privateValue(path: string) {
+  if (!isAbsolute(path) || resolve(path) !== path || (await realpath(path)) !== path)
+    throw Error('Use an absolute, canonical secret file path.')
+  const before = await lstat(path)
+  if (!before.isFile() || before.nlink !== 1 || before.size > 16384) throw Error('Unsafe secret file.')
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+  try {
+    const info = await file.stat()
+    if (
+      !info.isFile() ||
+      info.dev !== before.dev ||
+      info.ino !== before.ino ||
+      info.nlink !== 1 ||
+      info.size > 16384
+    )
+      throw Error('Unsafe secret file.')
+    const value = (await file.readFile('utf8')).replace(/\r?\n$/, '')
+    if (
+      !value.trim() ||
+      value.trim() !== value ||
+      /[\x00-\x1f\x7f]/.test(value) ||
+      value.length > 16384
+    )
+      throw Error('Use one nonempty secret per file.')
+    return value
+  } finally {
+    await file.close()
+  }
+}
+
+async function diskSecret(dir: string, file: string, existing = false) {
   const path = join(dir, file)
+  if (existing) return privateValue(path)
   try {
     await writeFile(path, secret() + '\n', { flag: 'wx', mode: 0o600 })
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
   }
-  if ((await lstat(path)).isSymbolicLink()) throw Error('Unsafe key path.')
-  return (await readFile(path, 'utf8')).trim()
+  return privateValue(path)
 }
 export async function config(raw: NodeJS.ProcessEnv = process.env): Promise<Config> {
-  const env = envSchema.parse(raw)
+  const input = { ...raw }
+  const env = envSchema.parse(input)
   const origin = safeOrigin(env.PUBLIC_ORIGIN),
     secure = origin.startsWith('https:')
   const state = resolve(env.STATE_DIR ?? join(env.DATA_DIR, 'state')),
@@ -71,27 +110,41 @@ export async function config(raw: NodeJS.ProcessEnv = process.env): Promise<Conf
     backups = resolve(env.BACKUP_DIR ?? join(env.DATA_DIR, 'backups')),
     config = resolve(env.CONFIG_DIR ?? join(env.DATA_DIR, 'config'))
   const volumes = [root, state, backups, config]
+  for (const [i, a] of volumes.entries())
+    for (const [j, b] of volumes.entries()) {
+      if (i !== j && inside(a, b)) throw Error('Use separate non-overlapping server volumes.')
+    }
   for (const dir of volumes) {
     await mkdir(dir, { recursive: true, mode: 0o700 })
     if ((await realpath(dir)) !== dir) throw Error('Use canonical volume paths without symlinks.')
   }
-  for (const [i, a] of volumes.entries())
-    for (const [j, b] of volumes.entries()) {
-      const r = relative(a, b)
-      if (i !== j && !isAbsolute(r) && !r.startsWith('..'))
-        throw Error('Use separate non-overlapping server volumes.')
-    }
+  for (const name of [
+    'SETUP_KEY',
+    'TOKEN_KEY',
+    'GOOGLE_CLIENT_SECRET',
+    'DROPBOX_CLIENT_SECRET',
+    'ONEDRIVE_CLIENT_SECRET',
+    'OIDC_CLIENT_SECRET',
+  ]) {
+    const path = input[name + '_FILE']
+    if (!path) continue
+    if (input[name]) throw Error('Configure either the value or the file for ' + name + '.')
+    if ([state, root, backups].some((dir) => inside(dir, path)))
+      throw Error('Keep secret files outside vault, state and backup directories.')
+    input[name] = await privateValue(path)
+  }
+  const secrets = envSchema.parse(input)
   const providers: Config['providers'] = {}
   for (const p of ['google', 'dropbox', 'onedrive'] as const) {
     const prefix = p.toUpperCase(),
-      clientId = raw[prefix + '_CLIENT_ID'],
-      clientSecret = raw[prefix + '_CLIENT_SECRET']
+      clientId = input[prefix + '_CLIENT_ID'],
+      clientSecret = input[prefix + '_CLIENT_SECRET']
     if (!!clientId !== !!clientSecret) throw Error('Configure both OAuth parameters for ' + p + '.')
     if (clientId && clientSecret) providers[p] = { clientId, clientSecret }
   }
   let oidc: Config['oidc']
-  if (env.OIDC_ISSUER || env.OIDC_CLIENT_ID || env.OIDC_CLIENT_SECRET) {
-    const { OIDC_ISSUER: issuer, OIDC_CLIENT_ID: clientId, OIDC_CLIENT_SECRET: clientSecret } = env
+  if (env.OIDC_ISSUER || env.OIDC_CLIENT_ID || secrets.OIDC_CLIENT_SECRET) {
+    const { OIDC_ISSUER: issuer, OIDC_CLIENT_ID: clientId, OIDC_CLIENT_SECRET: clientSecret } = secrets
     if (!issuer || !clientId || !clientSecret || !secure)
       throw Error('Set HTTPS and all three OIDC parameters.')
     const u = new URL(issuer)
@@ -123,6 +176,18 @@ export async function config(raw: NodeJS.ProcessEnv = process.env): Promise<Conf
     .map((s) => s.trim())
     .filter(Boolean)
     .map(safeOrigin)
+  if (secure && allowed.some((item) => !item.startsWith('https://')))
+    throw Error('Use only HTTPS origins with an HTTPS server.')
+  const prior = await lstat(join(state, 'folio.sqlite')).catch((error) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  // An existing database must keep its original encryption key. Never silently
+  // generate a replacement when an external key or config volume is missing.
+  const key = await credentialKey(
+    secrets.TOKEN_KEY ?? (await diskSecret(config, 'tokens.key', !!prior)),
+  )
+  const setup = secrets.SETUP_KEY ?? (await diskSecret(config, 'setup.key'))
+  if (setup.length < 24 || setup.length > 200) throw Error('Invalid setup key length.')
   return {
     host: env.HOST,
     port: env.PORT,
@@ -136,8 +201,8 @@ export async function config(raw: NodeJS.ProcessEnv = process.env): Promise<Conf
     proxies: env.TRUSTED_PROXIES.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
-    setup: env.SETUP_KEY ?? (await diskSecret(config, 'setup.key')),
-    key: await credentialKey(env.TOKEN_KEY ?? (await diskSecret(config, 'tokens.key'))),
+    setup,
+    key,
     interval: env.BACKUP_INTERVAL_HOURS * 3600000,
     retention: env.BACKUP_RETENTION,
     providers,
