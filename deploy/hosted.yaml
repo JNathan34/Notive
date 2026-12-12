@@ -4,6 +4,9 @@ name: ${NOTIVE_PROJECT:?Set a new NOTIVE_PROJECT for this deployment}
 services:
   vault:
     ports: !reset []
+    networks:
+      default:
+        ipv4_address: ${NOTIVE_VAULT_IP:-172.28.184.3}
     environment:
       PUBLIC_ORIGIN: https://${NOTIVE_HOST:?Set the approved hostname without scheme, path or port}
       TRUSTED_PROXIES: ${NOTIVE_PROXY_IP:-172.28.184.2}

@@ -1,36 +1,41 @@
 {
-    admin off
-    persist_config off
-    skip_install_trust
-    http_port 8080
-    https_port 8443
-    log default {
-        exclude http.log.access http.log.error
-    }
-    servers {
-        protocols h1 h2
-        timeouts {
-            read_header 12s
-            read_body 3m
-            idle 90s
-        }
-    }
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	skip_install_trust
+	http_port 8080
+	https_port 8443
+	log default {
+		exclude http.log.access http.log.error
+	}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 12s
+			read_body 3m
+			idle 90s
+		}
+	}
+}
+
+http://{$NOTIVE_HOST}:8080 {
+	redir https://{$NOTIVE_HOST}{uri} 308
 }
 
 {$NOTIVE_HOST} {
-    # Preserve legacy query-bearing sign-in callbacks at the application root.
-    @home expression `{http.request.uri} == "/"`
-    redir @home /welcome/ 302
-    @private path /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
-    respond @private 404
-    request_body {
-        max_size 96MiB
-    }
-    encode zstd gzip
-    reverse_proxy vault:4180 {
-        transport http {
-            dial_timeout 5s
-            response_header_timeout 3m
-        }
-    }
+	# Preserve legacy query-bearing sign-in callbacks at the application root.
+	@home expression `{http.request.uri} == "/"`
+	redir @home /welcome/ 302
+	@private path /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	respond @private 404
+	request_body {
+		max_size 96MiB
+	}
+	encode zstd gzip
+	reverse_proxy vault:4180 {
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 3m
+		}
+	}
 }

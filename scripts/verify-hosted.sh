@@ -35,6 +35,7 @@ cleanup() {
   rmdir "$settings" "$scratch"
 }
 trap cleanup EXIT
+trap 'echo "Hosted validation failed at script line $LINENO." >&2' ERR
 compose config --quiet
 compose build edge
 compose run --rm -T --no-deps edge validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -55,18 +56,24 @@ proxy(){
        --connect-to localhost:443:127.0.0.1:12443 "$@"
 }
 verify() {
+  echo 'Checking TLS, redirects, static assets and API isolation.'
   for _ in {1..20}; do
     if compose exec -T edge cat /data/caddy/pki/authorities/local/root.crt > "$scratch/root.crt" 2>/dev/null && test -s "$scratch/root.crt"; then break; fi
     sleep 1
   done
   test -s "$scratch/root.crt"
   proxy --fail --retry 10 --retry-all-errors --retry-delay 1 https://localhost/readyz | grep '"ok":true' > /dev/null
-  [[ "$(proxy -o /dev/null -w '%{response_code} %{redirect_url}' https://localhost/)" == '302 https://localhost/welcome/' ]]
+  local upgrade home
+  upgrade=$(curl --silent --show-error --noproxy '*' --max-time 10 --connect-to localhost:80:127.0.0.1:12880 -o /dev/null -w '%{response_code} %{redirect_url}' http://localhost/app/)
+  [[ "$upgrade" == '308 https://localhost/app/' ]] || { echo 'Wrong HTTP redirect destination.' >&2; exit 1; }
+  home=$(proxy -o /dev/null -w '%{response_code} %{redirect_url}' https://localhost/)
+  [[ "$home" == '302 https://localhost/welcome/' ]] || { echo 'Wrong homepage redirect destination.' >&2; exit 1; }
   proxy --fail https://localhost/welcome/ | grep 'Your notes,' > /dev/null
   proxy --fail https://localhost/app/ | grep 'id="root"' > /dev/null
   proxy --fail 'https://localhost/?connected=google' | grep 'id="root"' > /dev/null
   proxy --fail https://localhost/welcome/media/Field-atlas.zip > "$scratch/sample.zip"
   cmp "$scratch/sample.zip" docs/screenshots/Field-atlas.zip
+  echo 'Checking the restricted provider list and allowed origin.'
   proxy --fail -H 'Origin: https://localhost' -H 'X-Folio-Client: 1' https://localhost/api/v1/setup | grep '"available":\["google"\]' > /dev/null
   [[ "$(proxy -o /dev/null -w '%{response_code}' -H 'Origin: https://other.invalid' -H 'X-Folio-Client: 1' https://localhost/api/v1/setup)" == 403 ]]
   [[ "$(proxy -o /dev/null -w '%{response_code}' https://localhost/mcp)" == 404 ]]
