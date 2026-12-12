@@ -14,8 +14,16 @@ pub fn excluded(name: &str) -> bool {
 }
 
 fn device(name: &str) -> bool {
-    let head = name.split('.').next().unwrap_or("").trim_end().to_ascii_lowercase();
-    if matches!(head.as_str(), "aux" | "con" | "nul" | "prn" | "conout$" | "conin$" | "clock$") {
+    let head = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_lowercase();
+    if matches!(
+        head.as_str(),
+        "aux" | "con" | "nul" | "prn" | "conout$" | "conin$" | "clock$"
+    ) {
         return true;
     }
     head.strip_prefix("com")
@@ -24,15 +32,25 @@ fn device(name: &str) -> bool {
 }
 
 pub fn check(path: &str) -> Result<()> {
-    if path.encode_utf16().count() > 1024 || path.split('/').count() > 64 ||
-        !path.nfc().eq(path.chars()) {
+    if path.encode_utf16().count() > 1024
+        || path.split('/').count() > 64
+        || !path.nfc().eq(path.chars())
+    {
         return Err(invalid());
     }
     for name in path.split('/') {
-        if name.is_empty() || name.len() > 240 || name.trim() != name ||
-            name.ends_with('.') || excluded(name) || device(name) ||
-            name.chars().any(|c| c.is_control() || r#"<>:"\|?*"#.contains(c) ||
-                matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')) {
+        if name.is_empty()
+            || name.len() > 240
+            || name.trim() != name
+            || name.ends_with('.')
+            || excluded(name)
+            || device(name)
+            || name.chars().any(|c| {
+                c.is_control()
+                    || r#"<>:"\|?*"#.contains(c)
+                    || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+            })
+        {
             return Err(invalid());
         }
     }
@@ -44,8 +62,24 @@ mod tests {
     use super::*;
     #[test]
     fn relative_portable_names_only() {
-        for bad in ["", "//net", "/foo", "a/../x", "a//x", "a/./b", r"..\bad", "x\u{0000}",
-            "C:/dir", "x/.vault/state", "foo:bar", "AUX.md", "com¹.txt", ".GIT", "x. ", "a/.obsidian/config.js"] {
+        for bad in [
+            "",
+            "//net",
+            "/foo",
+            "a/../x",
+            "a//x",
+            "a/./b",
+            r"..\bad",
+            "x\u{0000}",
+            "C:/dir",
+            "x/.vault/state",
+            "foo:bar",
+            "AUX.md",
+            "com¹.txt",
+            ".GIT",
+            "x. ",
+            "a/.obsidian/config.js",
+        ] {
             assert!(check(bad).is_err(), "accepted {bad}");
         }
         assert!(check("Ideas/Field work 旅.md").is_ok());

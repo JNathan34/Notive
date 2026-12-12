@@ -1,45 +1,91 @@
 name: Desktop build checks
 on:
   workflow_dispatch:
+    inputs:
+      architecture:
+        description: Run on native Windows hardware for each selected architecture
+        type: choice
+        options: [x64, arm64, both]
+        required: true
+        default: x64
 
 permissions:
   contents: read
+
+env:
+  VITE_HOSTED_ORIGIN: ${{ vars.VITE_HOSTED_ORIGIN }}
+  CARGO_PROFILE_DEV_DEBUG: '0'
 
 jobs:
   native:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm, macos-15-intel, macos-15]
-    runs-on: ${{ matrix.runner }}
+        architecture: ${{ fromJSON(inputs.architecture == 'both' && '["x64","arm64"]' || inputs.architecture == 'arm64' && '["arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.architecture == 'arm64' && 'windows-11-arm' || 'windows-2025' }}
+    env:
+      CPU: ${{ matrix.architecture }}
+      TOOLCHAIN: ${{ matrix.architecture == 'arm64' && '1.100.1-aarch64-pc-windows-msvc' || '1.100.1-x86_64-pc-windows-msvc' }}
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.0
-      - name: Linux prerequisites
-        if: runner.os == 'Linux'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/tools/package-lock.json
+      - name: Require a matching native host
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-      - run: rustup toolchain install stable --profile minimal
-      - run: rustup default stable
+          if ($env:RUNNER_ARCH -ne $env:CPU) { throw 'The runner does not match the package architecture.' }
+      - run: rustup toolchain install $env:TOOLCHAIN --profile minimal --component rustfmt,clippy
+      - run: rustup override set $env:TOOLCHAIN
       - run: rustc -vV
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm exec --yes --package=@tauri-apps/cli@2.13.0 -- tauri icon ../web/public/icon-512.png
-        working-directory: apps/desktop
-      - run: npm exec --yes --package=@tauri-apps/cli@2.13.0 -- tauri build --no-bundle
-        working-directory: apps/desktop
+      - run: npm --prefix apps/desktop/tools ci --ignore-scripts --no-audit --no-fund
+      - run: npm --prefix apps/desktop/tools audit --audit-level=high
+      - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check
+      - name: Audit locked Rust dependencies
+        shell: pwsh
+        run: |
+          $folder = 'cargo-audit-x86_64-pc-windows-msvc-v0.23.0'
+          $archive = Join-Path $env:RUNNER_TEMP "$folder.zip"
+          Invoke-WebRequest "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/$folder.zip" -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne 'aafeb61206730029601a72e669a12231f8674427e6248d02f6cb382cb36d56b4') {
+            throw 'The cargo-audit archive failed SHA-256 verification.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP
+          $env:Path = (Join-Path $env:RUNNER_TEMP $folder) + ';' + $env:Path
+          cargo audit --file apps/desktop/src-tauri/Cargo.lock
+      - name: Package the unsigned installer
+        shell: pwsh
+        run: ./scripts/desktop-build.ps1 -Architecture $env:CPU
+      - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Install for the test user and compare the payload
+        shell: pwsh
+        run: |
+          $release = 'apps/desktop/src-tauri/target/release'
+          $folder = Join-Path $release 'bundle/nsis'
+          $destination = Join-Path $env:LOCALAPPDATA 'Notive'
+          if (Test-Path -LiteralPath $destination) { throw 'Unexpected existing application.' }
+          $hash, $file = (Get-Content -LiteralPath (Join-Path $folder 'SHA256SUMS')) -split '  ', 2
+          $installer = Join-Path $folder $file
+          if ($hash -ne (Get-FileHash -LiteralPath $installer).Hash) { throw 'Installer hash mismatch.' }
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/S','/NS') -WindowStyle Hidden -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Installer failed.' }
+          node scripts/desktop-verify.ts $env:CPU $release $destination
+      - name: Drive installed WebView2, native picker and local HTTPS pairing
+        run: node scripts/desktop-test.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: desktop-check-${{ matrix.runner }}-${{ github.sha }}
+          name: windows-${{ matrix.architecture }}-unsigned-review-${{ github.sha }}
           path: |
-            apps/desktop/src-tauri/target/release/folio-desktop
-            apps/desktop/src-tauri/target/release/folio-desktop.exe
-            apps/desktop/src-tauri/Cargo.lock
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            apps/desktop/src-tauri/target/release/bundle/nsis/SHA256SUMS
           if-no-files-found: error
           retention-days: 5

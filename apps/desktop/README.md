@@ -1,33 +1,48 @@
-# Desktop preview
+# Notive for Windows
 
-The Tauri 2 host embeds the same frontend as the web edition. This code has not been compiled here. The web app and installed PWA are the primary targets. Do not use a live vault for first-build testing.
+Notive embeds the same Markdown workspace as the browser edition. Local vaults work without an account or a server. The installed app keeps its own working copies. Opening a website in a browser does not open the same local database.
 
-## Build a local binary
+## Install the private review build
 
-Install [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS, a current stable Rust toolchain and Node 26 with npm. Work from the repository root.
+1. Open **Settings → System → About** and look at **System type**. Choose `Notive_0.1.0_x64-setup.exe` for an Intel or AMD 64-bit PC, or `Notive_0.1.0_arm64-setup.exe` for Windows on Arm.
+2. Obtain the installer and SHA-256 checksum from the trusted private review channel. These builds are **unsigned**. Windows may warn about an unknown publisher. Stop if the source or checksum is uncertain. Leave Windows security settings enabled.
+3. Run the installer for your Windows account. The first installation needs internet access if [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) is missing. No Node.js, developer account or provider key is needed.
+4. Launch **Notive**. Choose **Create a local vault** for an offline notebook or **Import an existing vault** for a ZIP. Start with a copy when evaluating a review build.
 
-```sh
-npm ci --ignore-scripts
-cd apps/desktop
-npm exec --yes --package=@tauri-apps/cli@2.13.0 -- tauri icon ../web/public/icon-512.png
-npm exec --yes --package=@tauri-apps/cli@2.13.0 -- tauri build --no-bundle
-cargo test --locked --manifest-path src-tauri/Cargo.toml
-```
+The Windows 11 x64 installer was exercised locally. The ARM64 package was built on x64 and inspected after extraction. A native ARM64 run is a separate acceptance check. Both use Tauri’s [32-bit NSIS setup launcher](https://v2.tauri.app/distribute/windows-installer/). The installed app is native to the chosen architecture.
 
-The first Cargo resolution must be reviewed, audited and its `src-tauri/Cargo.lock` committed before release. Direct versions are pinned. Review the generated icon changes before staging. Use the manual desktop checks workflow only on runners available to your repository. No signing keys or auto-updater are configured. A local executable or a passing CI job alone does not establish platform support.
+## Work with a folder
 
-## Scope and recovery
+Choose **Create a local vault → Use a folder on this device**, then select a dedicated local directory. An ordinary NTFS folder is a good choice. Check the proposed changes before approving them. A local save may still be waiting for a folder write. Open **Sync activity** to review that queue.
 
-Choose **Create a local vault → Use a folder on this device**. There are no shell, filesystem-plugin or network grants to the page. A [native dialog](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html) opens a directory and the Rust host keeps a [directory capability](https://docs.rs/cap-std/latest/cap_std/fs/struct.Dir.html) for that session. Folder identities are derived from the canonical path. Reselect the same folder in Sync activity after restart. Moving the root requires a new connection. Users of the desktop preview should open the web edition in their system browser for remote and cloud connections. External web navigation and popups are disabled in this host.
+After reopening Notive, use **Grant folder access** in Sync activity and choose the same folder. Access is limited to the current process. Moving a vault to a different path requires a new connection. If a drive is missing, keep the local copy and reconnect the drive before syncing.
 
-The host accepts relative, portable UTF-8 names, rejects links and skips app state. It needs a filesystem with hard links and reliable rename behavior. It scans file hashes in the background, one file at a time, including attachments up to 96 MiB. It stores a backup under `.vault/recovery/<operation>/<path>` before replacing or removing a file. A move first creates the destination, then preserves and removes the original. Interruptions can leave both paths or a hidden `.folio-*.tmp` file. If the volume reports multiple hard links after a crash, stop all editors and copy the folder to separate storage. Inspect the hidden staged file and destination bytes before removing any extra links. Reopen the copy to verify recovery. A filesystem that lacks hard links cannot safely publish new files in this build.
+- Use portable, NFC-normalised names. Windows device names, links, junctions, cloud placeholders, multiple hard links, trailing spaces and reserved app directories are rejected or skipped. Keep attachments within 96 MiB each.
+- A new file is staged, flushed and verified before it becomes visible at the requested path. Publishing a new file requires hard links. FAT and exFAT are unsuitable for this workflow.
+- Close other editors while applying changes. A stale hash, locked file, read-only file or interrupted operation can block a write. Check the original file and resolve the cause before retrying.
+- Before a replacement or deletion, the previous bytes are kept under `.vault/recovery/<operation>/<path>`. Moving a note publishes its destination first. An interruption can leave two copies.
+- If Notive reports multiple links after a crash, stop writing to the folder. Copy it to independent storage, including hidden files. Inspect both the destination and any `.folio-*.tmp` files. Resolve the extra link on the copy only after verifying the contents. Reopen and check the copy before retiring the original.
 
-Native file writes share the browser’s review requirement for outside edits. Recovery copies are readable and need independent backups. Protect the containing folder and its parent from other writers. Native folder names and hashes are saved in the device database only. A malicious process with local write privileges or simultaneous writes from unrelated editors remain outside these guarantees.
+The app opens folders through the [Windows picker](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html) and keeps a [directory handle](https://docs.rs/cap-std/latest/cap_std/fs/struct.Dir.html) for each grant. Files are read relative to those handles. The app checks paths and versions again before changing data. A malicious local process with write access can still race the final operation. Protect the folder, its parent and the Windows account.
 
-## Acceptance checks per OS and architecture
+## Connect an account
 
-1. Build on the matching runner, inspect `rustc -vV` and the generated binary architecture. Run the Rust and JS tests.
-2. Disconnect networking. Create a folder, add Markdown and an image, approve an edit, rename, restart, reselect the folder and compare the saved bytes.
-3. Check missing permissions, a stale file, unusual Unicode names, hard links, full media and a crash at each write stage. Verify backups and delayed edits survive.
-4. Test the native file picker, app-storage persistence, export downloads, clipboard, keyboard navigation, WebGL fallback, high DPI and accessibility with the OS webview.
-5. Verify codesigning and installer integrity before distribution. Record results in the platform matrix.
+Select **Self-hosted server** and enter its trusted HTTPS address. Complete first-owner setup in a browser before pairing. Provider sign-in also needs a configured [cloud broker](../../docs/CLOUD.md). A distributor can set the public `VITE_HOSTED_ORIGIN` at build time. The app contains no confidential provider credentials.
+
+Complete sign-in in the browser opened by Windows. Check the domain and account, then enter the eight digits shown in your own app. Never approve a code supplied by somebody else. The request expires after ten minutes. Return to Notive and select or create the vault.
+
+The browser receives a short-lived request ticket. An independent proof stays in the app and is needed to collect the result over HTTPS. The Windows bridge accepts only a narrowly validated HTTPS pairing URL. External navigation and popups in the app are blocked. The installed app uses cookieless requests from `https://tauri.localhost` and keeps the short-lived session in Windows Credential Manager, scoped to the user, machine and server. It expires within twelve hours. Sign out in Sync activity to revoke it on this device. Local working copies remain on disk.
+
+Synthetic HTTPS pairing verifies the server flow independently of live Google Drive, OneDrive and Dropbox consent. Check the [release record](../../docs/RELEASE.md) for tested providers and current availability.
+
+## Back up, update or remove
+
+Use **Export vault** regularly. Keep an independent copy off the working drive. Resolve missing or deferred attachments first. Test restoring the ZIP into a **new** vault. Local recovery copies and synchronisation alone cannot recover a lost disk.
+
+Updates are manual. Export each vault, finish pending sync, close Notive and run the newer installer for the same architecture and Windows user. Keep application data when prompted. Open the app, check the notes and re-grant folder access. Downgrades are blocked. If an update fails, keep the data directory and verified ZIPs, then reinstall a compatible build. Avoid opening a newer database with an older client.
+
+The package retains the `local.folio.workspace` application identifier. Early development builds that used an HTTP WebView origin have separate browser storage. Export from the old build **before** replacing it, then import the ZIP in the HTTPS build.
+
+Before uninstalling through **Settings → Apps**, sign out of connected servers and verify your backups. Removing app data can permanently erase local-only vaults.
+
+See [building, testing and signing](BUILD.md) for release engineering instructions.
