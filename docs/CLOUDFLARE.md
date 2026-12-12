@@ -39,6 +39,15 @@ The shared site serves the website at `/`, the app at `/app/` and help at `/welc
 
 ### Site updates
 
+Before updating, unpack a trusted copy of the previous static archive outside the project. Run the [local upgrade exercise](../cloudflare/check-upgrade.mjs) from the repository root with two different builds.
+
+```sh
+node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/site-only
+node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/site-only chrome
+```
+
+The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. Keep the old archive until recovery checks pass.
+
 Confirm the account, existing version, free plans, route, Worker name and bindings in **Cloudflare → Workers & Pages → notive**. Stop on any unexpected existing service or changed resource. Use the specific configuration for the target.
 
 ```sh
