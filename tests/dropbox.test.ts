@@ -47,7 +47,7 @@ it('exercises scoped Dropbox requests with a simulated HTTP service', async () =
         headers: { 'Dropbox-API-Result': JSON.stringify(m) },
       })
     if (url.endsWith('move_v2')) {
-      m = { ...m, path_display: args.to_path }
+      m = { ...m, path_display: args.to_path, name: args.to_path.split('/').at(-1) }
       return Response.json({ metadata: m })
     }
     if (url.endsWith('delete_v2')) {

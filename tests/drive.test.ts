@@ -75,7 +75,7 @@ it('simulates Graph AppFolder, limited delta, revision-bound uploads and preauth
     folder: {},
     eTag: 'etag1',
     size: 0,
-    parentReference: { id: parent },
+    parentReference: { id: parent, driveId: 'owner' },
     lastModifiedDateTime: '2026-01-01',
   })
   const home = folder('home', 'Apps'),

@@ -1,26 +1,39 @@
-import { checked, cloudId, type Send } from './cloud.ts'
-import { TreeAccount, type CloudItem } from './tree.ts'
+import { checked, cloudId, readFile, validCursor, type Send } from './cloud.ts'
+import { cloudItem, TreeAccount, type CloudItem } from './tree.ts'
 import { cloudCapabilities } from './index.ts'
 import type { Capabilities } from './index.ts'
 import { RequestError } from './http.ts'
-import { checkRevision } from './cloud.ts'
 const api = 'https://graph.microsoft.com/v1.0/me/drive'
 interface DriveItem {
   id: string
   name: string
   folder?: unknown
-  file?: { hashes?: { sha256Hash?: string } }
+  file?: { hashes?: { quickXorHash?: string } }
   remoteItem?: unknown
-  parentReference?: { id: string }
+  parentReference?: { id: string; driveId?: string }
+  deleted?: unknown
+  package?: unknown
   eTag: string
   size: number
   lastModifiedDateTime: string
 }
-function asItem(f: DriveItem): CloudItem {
-  if (!f.id || !f.parentReference?.id || !f.eTag || f.remoteItem || (!f.file && !f.folder))
-    throw Error('Graph returned an unsupported or incomplete file.')
-  const hash = f.file?.hashes?.sha256Hash
-  return {
+type GraphItem = CloudItem & { quickXorHash?: string }
+function asItem(f: DriveItem, owner: string): GraphItem {
+  if (
+    !f.id ||
+    !f.parentReference?.id ||
+    !f.eTag ||
+    f.remoteItem ||
+    f.deleted ||
+    f.package ||
+    !!f.file === !!f.folder ||
+    (f.parentReference.driveId !== undefined && f.parentReference.driveId !== owner)
+  )
+    throw new RequestError(
+      400,
+      'OneDrive returned an unsupported or incomplete item. Check the original folder.',
+    )
+  const item = cloudItem({
     id: f.id,
     name: f.name,
     folder: !!f.folder,
@@ -28,25 +41,60 @@ function asItem(f: DriveItem): CloudItem {
     rev: f.eTag,
     modified: Date.parse(f.lastModifiedDateTime),
     size: f.size,
-    hash: hash && /^[a-f\d]{64}$/i.test(hash) ? hash.toLowerCase() : undefined,
-  }
+  })
+  return { ...item, quickXorHash: f.file?.hashes?.quickXorHash }
 }
-const metadata = (m: CloudItem) => ({ ...m, path: m.name })
-export async function signedTransfer(url: string, init: RequestInit) {
+// Graph documents sha256Hash as unsupported. QuickXorHash checks transport
+// errors when provided. The app independently verifies file bytes with SHA-256.
+// https://learn.microsoft.com/onedrive/developer/code-snippets/quickxorhash
+export async function quickXorHash(data: Blob) {
+  const hash = new Uint8Array(20)
+  let bit = 0
+  const chunk = 1024 * 1024
+  for (let off = 0; off < data.size; off += chunk) {
+    const bytes = new Uint8Array(await data.slice(off, off + chunk).arrayBuffer())
+    for (const byte of bytes) {
+      const position = bit >>> 3,
+        shift = bit & 7
+      hash[position] ^= byte << shift
+      hash[(position + 1) % hash.length] ^= byte >>> (8 - shift)
+      bit = (bit + 11) % 160
+    }
+  }
+  const view = new DataView(hash.buffer)
+  view.setBigUint64(12, view.getBigUint64(12, true) ^ BigInt(data.size), true)
+  return btoa(String.fromCharCode(...hash))
+}
+async function checkBytes(item: GraphItem, data: Blob) {
+  if (item.quickXorHash != null && item.quickXorHash !== (await quickXorHash(data)))
+    throw new RequestError(502, 'OneDrive checksum mismatch. Verify the original and retry.')
+  return item
+}
+function transferUrl(url: string) {
   const u = new URL(url)
   if (
     u.protocol !== 'https:' ||
     u.port ||
     u.username ||
     u.password ||
+    u.hash ||
     !['.1drv.com', '.sharepoint.com', '.onedrive.com', '.storage.live.com', '.onedrive.live.com'].some(
       (d) => u.hostname.endsWith(d),
     )
   )
-    throw Error('Unexpected file transfer host. Reconnect OneDrive.')
+    throw new RequestError(502, 'Unexpected file transfer host. Reconnect OneDrive.')
+  return u
+}
+export async function signedTransfer(url: string, init: RequestInit) {
+  const u = transferUrl(url)
+  const headers = new Headers(init.headers)
+  headers.delete('Authorization')
+  headers.delete('Cookie')
   return checked(
     await fetch(u, {
       ...init,
+      headers,
+      cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
@@ -69,7 +117,7 @@ export class OneDriveAccount extends TreeAccount {
   private async call<T>(path: string, method = 'GET', body?: unknown, rev?: string): Promise<T> {
     const url = path.startsWith('https:') ? path : api + path
     if (!url.startsWith('https://graph.microsoft.com/v1.0/'))
-      throw Error('Unexpected Graph paging endpoint.')
+      throw new RequestError(502, 'Unexpected OneDrive paging endpoint.')
     const r = await checked(
       await this.send(url, {
         method,
@@ -87,14 +135,26 @@ export class OneDriveAccount extends TreeAccount {
   }
   async home() {
     const root = await this.call<DriveItem>('/special/approot')
-    if (!root.id || !root.folder) throw Error('App folder is unavailable on this Microsoft account.')
+    if (
+      !root.id ||
+      !root.folder ||
+      root.file ||
+      root.remoteItem ||
+      root.deleted ||
+      root.parentReference?.driveId !== this.owner
+    )
+      throw new RequestError(
+        403,
+        'The OneDrive app folder is unavailable. Reconnect the original account.',
+      )
+    cloudId(root.id)
     return root.id
   }
   async health() {
     return { account: this.owner, capabilities: this.capabilities }
   }
   async get(id: string) {
-    return asItem(await this.call<DriveItem>(this.path(id)))
+    return asItem(await this.call<DriveItem>(this.path(id)), this.owner)
   }
   async mkdir(parent: string, name: string) {
     return asItem(
@@ -103,38 +163,95 @@ export class OneDriveAccount extends TreeAccount {
         folder: {},
         '@microsoft.graph.conflictBehavior': 'fail',
       }),
+      this.owner,
     )
   }
-  private async pages(url: string, delta: boolean) {
-    let next = url,
+  // The cursor comes back through the device. A Graph hostname on its own
+  // cannot bind an opaque continuation link to this drive and this folder.
+  private continuation(url: string, path: string) {
+    if (!validCursor(url) || !url.startsWith('https://graph.microsoft.com/v1.0/')) return false
+    try {
+      const u = new URL(url)
+      if (u.hash) return false
+      const endpoint = decodeURIComponent(u.pathname)
+      const local = decodeURIComponent(path)
+      const targets = ['/v1.0/me/drive' + local, '/v1.0/drives/' + this.owner + local]
+      const delta = path.endsWith('/delta')
+      let token: string | undefined
+      if (!targets.includes(endpoint)) {
+        // Graph also emits OData function syntax, e.g. /delta(token='...').
+        const fn = /\(token=(?:'([^'()/]+)'|([^'()/]+))\)$/.exec(endpoint)
+        if (!delta || !fn || !targets.includes(endpoint.slice(0, fn.index))) return false
+        token = fn[1] ?? fn[2]
+      }
+      for (const [key, value] of u.searchParams) {
+        if (key === '$top' && /^\d+$/.test(value)) continue
+        if (
+          token !== undefined ||
+          !(/^\$skiptoken$/i.test(key) || (delta && /^(token|\$deltatoken)$/i.test(key)))
+        )
+          return false
+        token = value
+      }
+      return validCursor(token) && token.trim().toLowerCase() !== 'latest'
+    } catch {
+      return false
+    }
+  }
+  private async pages(id: string, delta: boolean, cursor?: string) {
+    const path = this.path(id) + (delta ? '/delta' : '/children')
+    if (cursor !== undefined && !this.continuation(cursor, path))
+      throw new RequestError(410, 'Invalid OneDrive cursor. A fresh scan is required.')
+    let next = cursor ?? path + (delta ? '?token=latest' : '?$top=200'),
       changed = false
     const files: CloudItem[] = [],
       seen = new Set<string>()
     for (let n = 0; n < 1000; n++) {
-      if (seen.has(next)) throw Error('Graph pagination did not advance.')
+      if (seen.has(next))
+        throw new RequestError(
+          cursor ? 410 : 502,
+          'OneDrive pagination did not advance. Retry the scan.',
+        )
       seen.add(next)
       const page = await this.call<{
         value: DriveItem[]
         '@odata.nextLink'?: string
         '@odata.deltaLink'?: string
       }>(next)
-      if (!Array.isArray(page.value)) throw Error('Incomplete Microsoft Graph response.')
+      if (!Array.isArray(page.value))
+        throw new RequestError(502, 'Incomplete OneDrive response. Retry the scan.')
       changed ||= !!page.value.length
-      if (!delta) files.push(...page.value.map(asItem))
-      if (!page['@odata.nextLink']) return { files, cursor: page['@odata.deltaLink'], changed }
-      next = page['@odata.nextLink']
+      if (!delta) {
+        if (files.length + page.value.length > 60000)
+          throw new RequestError(413, 'Split this cloud folder before syncing.')
+        files.push(...page.value.map((item) => asItem(item, this.owner)))
+      }
+      const more = page['@odata.nextLink'],
+        checkpoint = page['@odata.deltaLink']
+      if (more === undefined) {
+        // Some Graph accounts only support drive-wide delta. Such a token
+        // cannot be used for a vault, so keep doing scoped scans instead.
+        const scoped = delta && checkpoint && this.continuation(checkpoint, path)
+        if (!delta && checkpoint !== undefined)
+          throw new RequestError(502, 'Unexpected change feed in the OneDrive folder listing.')
+        return { files, cursor: scoped ? checkpoint : undefined, changed }
+      }
+      if (checkpoint !== undefined || !this.continuation(more, path))
+        throw new RequestError(409, 'OneDrive returned an invalid continuation link.')
+      next = more
     }
-    throw Error('Graph listing exceeded the page limit.')
+    throw new RequestError(
+      cursor ? 410 : 413,
+      'OneDrive listing exceeded the page limit. Check the vault size.',
+    )
   }
   async children(parent: string) {
-    return (await this.pages(this.path(parent) + '/children?$top=200', false)).files
+    return (await this.pages(parent, false)).files
   }
   async probe(root: string, cursor?: string) {
     if (cursor === 'scan') return { unchanged: false, cursor }
-    if (cursor && !cursor.startsWith('https://graph.microsoft.com/v1.0/'))
-      throw new RequestError(410, 'Invalid delta cursor.')
     try {
-      const result = await this.pages(cursor ?? this.path(root) + '/delta?token=latest', true)
+      const result = await this.pages(root, true, cursor)
       if (result.cursor) {
         this.capabilities.changes = 'cursor'
         return { cursor: result.cursor, unchanged: !!cursor && !result.changed }
@@ -144,23 +261,34 @@ export class OneDriveAccount extends TreeAccount {
     }
     // AppFolder grants are not universally accepted by delta. The directory
     // scan must itself succeed with the same least-privilege token.
+    this.capabilities.changes = 'scan'
     return { unchanged: false, cursor: 'scan' }
   }
-  async download(m: CloudItem) {
-    const r = await this.send(api + this.path(m.id) + '/content', {
+  async download(m: GraphItem) {
+    let r = await this.send(api + this.path(m.id) + '/content', {
       method: 'GET',
       headers: { 'If-Match': m.rev },
     })
     if (r.status === 302) {
       const location = r.headers.get('Location')
-      if (!location) throw Error('Missing OneDrive download URL.')
-      return (await this.transfer(location, { method: 'GET' })).blob()
+      await r.body?.cancel()
+      if (!location) throw new RequestError(502, 'Missing OneDrive download URL.')
+      r = await this.transfer(transferUrl(location).href, { method: 'GET' })
     }
-    return (await checked(r)).blob()
+    const data = await readFile(r, m.size, m.hash)
+    await checkBytes(m, data)
+    return data
   }
-  async upload(parent: string, name: string, data: Blob, old?: CloudItem) {
+  async upload(
+    parent: string,
+    name: string,
+    data: Blob,
+    old: CloudItem | undefined,
+    beforeCommit: () => Promise<void>,
+  ) {
     const path = old ? this.path(old.id) : this.path(parent) + ':/' + encodeURIComponent(name) + ':'
     if (data.size === 0) {
+      await beforeCommit()
       const r = await checked(
         await this.send(
           api + path + '/content?%40microsoft.graph.conflictBehavior=' + (old ? 'replace' : 'fail'),
@@ -174,7 +302,7 @@ export class OneDriveAccount extends TreeAccount {
           },
         ),
       )
-      return asItem((await r.json()) as DriveItem)
+      return checkBytes(asItem((await r.json()) as DriveItem, this.owner), data)
     }
     const u = await this.call<{ uploadUrl: string }>(
       path + '/createUploadSession',
@@ -182,19 +310,49 @@ export class OneDriveAccount extends TreeAccount {
       { item: { name, '@microsoft.graph.conflictBehavior': old ? 'replace' : 'fail' } },
       old?.rev,
     )
-    const chunk = 10 * 1024 * 1024
+    const chunk = 32 * 320 * 1024
+    const session = transferUrl(u.uploadUrl).href
     for (let off = 0; off < data.size; off += chunk) {
-      if (old && off + chunk >= data.size)
-        checkRevision(metadata(await this.get(old.id)), metadata(old))
       const to = Math.min(off + chunk, data.size)
-      const r = await this.transfer(u.uploadUrl, {
-        method: 'PUT',
-        headers: { 'Content-Range': `bytes ${off}-${to - 1}/${data.size}` },
-        body: data.slice(off, to),
-      })
-      if (r.status === 200 || r.status === 201) return asItem((await r.json()) as DriveItem)
+      if (to === data.size) await beforeCommit()
+      let r: Response
+      let statusCheck = false
+      try {
+        r = await checked(
+          await this.transfer(session, {
+            method: 'PUT',
+            headers: { 'Content-Range': `bytes ${off}-${to - 1}/${data.size}` },
+            body: data.slice(off, to),
+          }),
+        )
+      } catch (error) {
+        // Never replay a possibly committed final fragment. Sync reconciles
+        // uncertain results against the next complete listing.
+        if (error instanceof RequestError && error.status === 404)
+          throw new RequestError(409, 'The OneDrive upload expired. Retry from the working copy.')
+        if (
+          to === data.size ||
+          !(
+            error instanceof TypeError ||
+            (error instanceof DOMException && error.name === 'TimeoutError')
+          )
+        )
+          throw error
+        statusCheck = true
+        r = await checked(await this.transfer(session, { method: 'GET' }))
+      }
+      if (!statusCheck && (r.status === 200 || r.status === 201)) {
+        if (to !== data.size) throw new RequestError(409, 'OneDrive closed an incomplete upload.')
+        return checkBytes(asItem((await r.json()) as DriveItem, this.owner), data)
+      }
       const received = (await r.json()) as { nextExpectedRanges?: string[] }
-      if (r.status !== 202 || received.nextExpectedRanges?.[0]?.split('-')[0] !== String(to))
+      const ranges = received.nextExpectedRanges
+      if (
+        r.status !== (statusCheck ? 200 : 202) ||
+        !Array.isArray(ranges) ||
+        ranges.length !== 1 ||
+        ranges[0] !== String(to) + '-'
+      )
         throw new RequestError(409, 'OneDrive upload interrupted.')
     }
     throw new RequestError(409, 'OneDrive did not confirm the upload.')
@@ -207,6 +365,7 @@ export class OneDriveAccount extends TreeAccount {
         { name, ...(parent !== m.parent ? { parentReference: { id: parent } } : {}) },
         m.rev,
       ),
+      this.owner,
     )
   }
   async discard(m: CloudItem) {
