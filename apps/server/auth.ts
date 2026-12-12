@@ -8,6 +8,7 @@ import type { Config } from './config.ts'
 
 import { accountInfo, removeAccount, removal } from './accounts.ts'
 import { invalid, api } from './protocol.ts'
+import { deviceDigest, nativeOrigins } from './device.ts'
 export { invalid, api }
 export const random = () => randomBytes(32).toString('base64url')
 function same(a: string, b: string) {
@@ -49,12 +50,25 @@ export class Sessions {
   needsSetup() {
     return !this.db.one('SELECT id FROM users WHERE password IS NOT NULL LIMIT 1')
   }
-  async current(req: FastifyRequest) {
+  async digest(req: FastifyRequest) {
+    const origin = req.headers.origin
+    if (origin && nativeOrigins.has(origin)) {
+      if (!this.conf.secure || req.cookies[this.cookie]) throw invalid(403)
+      const token = req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1]
+      if (!token) return
+      return deviceDigest(origin, token)
+    }
+    if (req.headers.authorization) throw invalid(403)
     const raw = req.cookies[this.cookie]
     if (!raw || raw.length > 100) return
+    return sha(raw)
+  }
+  async current(req: FastifyRequest) {
+    const digest = await this.digest(req)
+    if (!digest) return
     return this.db.one<{ user: string }>(
       'SELECT user FROM sessions WHERE digest=? AND expires>?',
-      await sha(raw),
+      digest,
       Date.now(),
     )?.user
   }
@@ -84,6 +98,16 @@ export class Sessions {
       user,
       needsSetup: this.needsSetup(),
       available: Object.keys(this.conf.providers),
+      linked: user
+        ? [
+            ...(this.db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user)
+              ? ['server']
+              : []),
+            ...Object.keys(this.conf.providers).filter((kind) =>
+              this.db.one('SELECT user FROM cloud WHERE user=? AND provider=?', user, kind),
+            ),
+          ]
+        : [],
       hosted: this.conf.hosted,
       oidc:
         this.conf.oidc &&
@@ -119,7 +143,7 @@ export class Sessions {
     })
     app.post(api + '/auth/logout', async (req, reply) => {
       await this.require(req)
-      db.run('DELETE FROM sessions WHERE digest=?', await sha(req.cookies[this.cookie]!))
+      db.run('DELETE FROM sessions WHERE digest=?', (await this.digest(req))!)
       reply.clearCookie(this.cookie, this.options)
       return { ok: true }
     })
@@ -132,7 +156,7 @@ export class Sessions {
     app.get(api + '/auth/account', async (req) => {
       const user = await this.require(req)
       return {
-        ...accountInfo(db, user, await sha(req.cookies[this.cookie]!)),
+        ...accountInfo(db, user, (await this.digest(req))!),
         oidc: conf.oidc?.issuer,
         linked: db.one<{ issuer: string }>('SELECT issuer FROM oidc_identities WHERE user=?', user)
           ?.issuer,

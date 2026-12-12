@@ -1,0 +1,167 @@
+import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { Remote } from '../../packages/types/index.ts'
+import { RequestError } from '../../packages/providers/http.ts'
+import type { Sessions } from './auth.ts'
+import { api, invalid } from './protocol.ts'
+import { deviceStart, deviceDetails, deviceApprove, devicePoll } from './inputs.ts'
+
+export const nativeOrigins = new Set([
+  'https://tauri.localhost',
+  'https://notive.localhost',
+  'capacitor://notive.localhost',
+])
+const random = () => randomBytes(32).toString('base64url')
+const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+export const deviceDigest = (origin: string, value: string) =>
+  hash(JSON.stringify(['device', origin, value]))
+const limited = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }
+type Pending = {
+  provider: Remote
+  origin: string
+  proof: string
+  code: string
+  expires: number
+  attempts: number
+  approval?: { user: string; session: string; account: string }
+}
+const failure = () =>
+  new RequestError(410, 'This sign-in expired or was cancelled. Start again in the app.')
+// Short-lived app authorization. The browser never receives the polling secret or the native token.
+// A restart discards unfinished sign-ins. Established sessions live in the revocable session table.
+export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
+  const { db, conf } = sessions
+  const pending = new Map<string, Pending>()
+  const base = api + '/auth/device'
+  const read = (ticket: string) => {
+    const row = pending.get(ticket)
+    if (!row || row.expires <= Date.now()) {
+      pending.delete(ticket)
+      throw failure()
+    }
+    return row
+  }
+  const browser = (req: FastifyRequest) => {
+    if (!conf.secure || req.headers.origin !== conf.origin || req.headers.authorization)
+      throw invalid(403)
+  }
+  const native = (req: FastifyRequest) => {
+    const origin = req.headers.origin
+    if (!conf.secure || !origin || !nativeOrigins.has(origin)) throw invalid(403)
+    return origin
+  }
+  const account = (provider: Remote, user: string) => {
+    if (provider === 'server')
+      return db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user) ? user : undefined
+    return db.one<{ account: string }>(
+      'SELECT account FROM cloud WHERE user=? AND provider=?',
+      user,
+      provider,
+    )?.account
+  }
+  app.post(base + '/start', limited, async (req) => {
+    const origin = native(req)
+    const { provider } = deviceStart.parse(req.body)
+    if (sessions.needsSetup())
+      throw new RequestError(403, 'Finish owner setup on the server before connecting a device.')
+    if (provider !== 'server' && !conf.providers[provider])
+      throw new RequestError(503, 'This storage connection is not available on this server.')
+    for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key)
+    if (pending.size >= 512)
+      throw new RequestError(429, 'Too many sign-ins in progress. Try again shortly.', 60000)
+    const proof = random(),
+      ticket = random(),
+      code = String(randomInt(100000000)).padStart(8, '0'),
+      expires = Date.now() + 600000
+    pending.set(ticket, {
+      provider,
+      origin,
+      proof: hash(proof),
+      code: hash(code),
+      expires,
+      attempts: 0,
+    })
+    return { ticket, proof, code, expires }
+  })
+  app.post(base + '/details', async (req) => {
+    browser(req)
+    const { ticket } = deviceDetails.parse(req.body)
+    const user = await sessions.current(req)
+    const row = read(ticket)
+    if (row.approval) throw failure()
+    const local = user
+      ? db.one<{ username: string }>(
+          'SELECT username FROM users WHERE id=? AND password IS NOT NULL',
+          user,
+        )?.username
+      : undefined
+    return {
+      provider: row.provider,
+      platform: row.origin.includes('tauri')
+        ? 'Windows'
+        : row.origin.startsWith('capacitor')
+          ? 'iOS'
+          : 'Android',
+      signedIn: !!user,
+      username: local,
+      storageAccount: user && row.provider !== 'server' ? account(row.provider, user) : undefined,
+      linked: !!(user && account(row.provider, user)),
+      hosted: conf.hosted,
+      expires: row.expires,
+    }
+  })
+  app.post(base + '/approve', limited, async (req) => {
+    browser(req)
+    const { ticket, code, provider } = deviceApprove.parse(req.body)
+    const user = await sessions.require(req)
+    const session = await sessions.digest(req)
+    const row = read(ticket)
+    if (row.approval || row.provider !== provider || !session) throw invalid(403)
+    const bound = account(provider, user)
+    if (!bound) throw new RequestError(403, 'Sign in to the requested storage account first.')
+    if (!timingSafeEqual(Buffer.from(hash(code)), Buffer.from(row.code))) {
+      if (++row.attempts >= 4) pending.delete(ticket)
+      throw new RequestError(403, 'The code does not match. Check the code shown in your app.')
+    }
+    row.approval = { user, session, account: bound }
+    return { ok: true }
+  })
+  app.post(
+    base + '/poll',
+    { config: { rateLimit: { max: 90, timeWindow: '1 minute' } } },
+    async (req) => {
+      const origin = native(req)
+      const { ticket, proof, cancel } = devicePoll.parse(req.body)
+      const row = read(ticket)
+      if (origin !== row.origin || !timingSafeEqual(Buffer.from(hash(proof)), Buffer.from(row.proof)))
+        throw invalid(403)
+      if (cancel) {
+        pending.delete(ticket)
+        return { state: 'cancelled' }
+      }
+      if (!row.approval) return { state: 'pending' }
+      pending.delete(ticket)
+      const { user, session, account: expected } = row.approval
+      const token = random()
+      const expires = Date.now() + 12 * 3600000
+      db.tx(() => {
+        if (
+          !db.one(
+            'SELECT user FROM sessions WHERE user=? AND digest=? AND expires>?',
+            user,
+            session,
+            Date.now(),
+          ) ||
+          account(row.provider, user) !== expected
+        )
+          throw invalid(403)
+        db.run('DELETE FROM sessions WHERE expires<=?', Date.now())
+        db.run('INSERT INTO sessions VALUES (?,?,?,?)', deviceDigest(origin, token), user, expires, 0)
+      })
+      return { state: 'approved', token, expires }
+    },
+  )
+  app.addHook('onClose', async () => {
+    pending.clear()
+  })
+}

@@ -304,7 +304,7 @@ function Desk({
         signal: ctl.signal,
         progress: (n, total) => setBacking('Verifying ZIP · ' + n + ' / ' + total),
       })
-      download(blob, (leaf(folder) || v.name) + ' ' + dateKey() + '.zip')
+      await download(blob, (leaf(folder) || v.name) + ' ' + dateKey() + '.zip')
       say('ZIP verified. Keep the download somewhere safe.')
     } catch (e) {
       if (!ctl.signal.aborted) throw e

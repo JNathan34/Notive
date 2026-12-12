@@ -2,8 +2,8 @@
   "openapi": "3.1.2",
   "info": {
     "title": "Folio private HTTP API",
-    "version": "1.2.0",
-    "description": "Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration."
+    "version": "1.3.0",
+    "description": "Browser sessions use HTTP-only cookies. Native sessions use origin-bound bearer credentials over HTTPS. Browser-only routes include account changes and device approval. Each callback requires browser-bound state. OIDC requires operator configuration."
   },
   "servers": [
     {
@@ -16,9 +16,278 @@
     },
     {
       "LocalSession": []
+    },
+    {
+      "DeviceSession": []
     }
   ],
   "paths": {
+    "/auth/device/start": {
+      "post": {
+        "summary": "Begin a ten-minute device sign-in",
+        "tags": ["Native sign-in"],
+        "operationId": "post_auth_device_start",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": ["server", "google", "dropbox", "onedrive"]
+                  }
+                },
+                "required": ["provider"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "type": "string"
+                    },
+                    "proof": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "expires": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["ticket", "proof", "code", "expires"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/auth/device/details": {
+      "post": {
+        "summary": "Check a requested sign-in in the browser",
+        "tags": ["Native sign-in"],
+        "operationId": "post_auth_device_details",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": ["ticket"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string",
+                      "enum": ["server", "google", "dropbox", "onedrive"]
+                    },
+                    "platform": {
+                      "type": "string",
+                      "enum": ["Windows", "Android", "iOS"]
+                    },
+                    "signedIn": {
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "storageAccount": {
+                      "type": "string"
+                    },
+                    "linked": {
+                      "type": "boolean"
+                    },
+                    "hosted": {
+                      "type": "boolean"
+                    },
+                    "expires": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["provider", "platform", "signedIn", "linked", "hosted", "expires"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/auth/device/approve": {
+      "post": {
+        "summary": "Approve a device from a signed-in browser with the matching code",
+        "tags": ["Native sign-in"],
+        "operationId": "post_auth_device_approve",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": ["server", "google", "dropbox", "onedrive"]
+                  },
+                  "ticket": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{8}$"
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": ["provider", "ticket", "code", "confirm"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": ["ok"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/auth/device/poll": {
+      "post": {
+        "summary": "Redeem a device approval once or cancel it",
+        "tags": ["Native sign-in"],
+        "operationId": "post_auth_device_poll",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppClient"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "proof": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
+                  "cancel": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["ticket", "proof"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operation succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": ["cancelled", "approved", "pending"]
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "expires": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["state"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
     "/setup": {
       "get": {
         "summary": "Inspect setup and sign-in state",
@@ -51,6 +320,13 @@
                         "enum": ["google", "onedrive", "dropbox"]
                       }
                     },
+                    "linked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["server", "google", "dropbox", "onedrive"]
+                      }
+                    },
                     "hosted": {
                       "type": "boolean"
                     },
@@ -58,7 +334,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["needsSetup", "available", "hosted"]
+                  "required": ["needsSetup", "available", "linked", "hosted"]
                 }
               }
             }
@@ -128,6 +404,13 @@
                         "enum": ["google", "onedrive", "dropbox"]
                       }
                     },
+                    "linked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["server", "google", "dropbox", "onedrive"]
+                      }
+                    },
                     "hosted": {
                       "type": "boolean"
                     },
@@ -135,7 +418,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["needsSetup", "available", "hosted"]
+                  "required": ["needsSetup", "available", "linked", "hosted"]
                 }
               }
             }
@@ -203,6 +486,13 @@
                         "enum": ["google", "onedrive", "dropbox"]
                       }
                     },
+                    "linked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["server", "google", "dropbox", "onedrive"]
+                      }
+                    },
                     "hosted": {
                       "type": "boolean"
                     },
@@ -210,7 +500,7 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["needsSetup", "available", "hosted"]
+                  "required": ["needsSetup", "available", "linked", "hosted"]
                 }
               }
             }
@@ -5310,6 +5600,11 @@
   },
   "components": {
     "securitySchemes": {
+      "DeviceSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Native devices only. App session, never a provider access token."
+      },
       "Session": {
         "type": "apiKey",
         "in": "cookie",

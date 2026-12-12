@@ -118,6 +118,7 @@ export function requireAccess(grant: Grant, vault: string, path: string, permiss
 export function safeOrigin(value: string) {
   const u = new URL(value)
   if (
+    !/^https?:\/\/[^\\/?#@\s]+\/?$/i.test(value) ||
     u.username ||
     u.password ||
     u.search ||

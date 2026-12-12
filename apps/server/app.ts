@@ -12,6 +12,7 @@ import { openRegistry } from '../../packages/storage/node-sql.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import { api, invalid, Sessions } from './auth.ts'
 import { oidcRoutes } from './oidc.ts'
+import { deviceRoutes, nativeOrigins } from './device.ts'
 import { verifyPassword } from './auth.ts'
 import { Broker } from './oauth.ts'
 import { Vaults } from './vaults.ts'
@@ -23,8 +24,16 @@ import { rest } from './rest.ts'
 import type { Config } from './config.ts'
 
 const version = '0.1.0'
-const publicRoutes = new Set([api + '/setup', api + '/auth/login', api + '/auth/oidc/authorize'])
+const publicRoutes = new Set([
+  api + '/setup',
+  api + '/auth/login',
+  api + '/auth/oidc/authorize',
+  api + '/auth/device/start',
+  api + '/auth/device/details',
+  api + '/auth/device/poll',
+])
 const storageCallback = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/callback$/
+const nativeActions = new Set(['account', 'logout', 'revoke-all', 'device/start', 'device/poll'])
 const storageStart = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/authorize$/
 export async function createServer(
   config: Config,
@@ -141,12 +150,14 @@ export async function createServer(
       )
         return
       const origin = req.headers.origin
-      if (origin && !config.allowed.includes(origin)) throw invalid(403)
+      const native = !!origin && config.secure && nativeOrigins.has(origin)
+      if (origin && !native && !config.allowed.includes(origin)) throw invalid(403)
+      if (native && req.cookies[sessions.cookie]) throw invalid(403)
       if (origin) {
         reply
           .header('Access-Control-Allow-Origin', origin)
-          .header('Access-Control-Allow-Credentials', 'true')
           .header('Access-Control-Expose-Headers', 'X-Content-SHA256, Retry-After')
+        if (!native) reply.header('Access-Control-Allow-Credentials', 'true')
       }
       if (req.method === 'OPTIONS') {
         if (!origin) throw invalid(403)
@@ -154,13 +165,20 @@ export async function createServer(
           .header('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS')
           .header(
             'Access-Control-Allow-Headers',
-            'Content-Type, X-Folio-Client, X-Content-SHA256, X-Folio-Account, X-Folio-Link',
+            'Content-Type, X-Folio-Client, X-Content-SHA256, X-Folio-Account, X-Folio-Link' +
+              (native ? ', Authorization' : ''),
           )
           .header('Access-Control-Max-Age', '600')
           .code(204)
           .send()
       }
       if (req.headers['x-folio-client'] !== '1') throw invalid(403)
+      if (
+        native &&
+        ((path === api + '/setup' && req.method !== 'GET') ||
+          (path.startsWith(api + '/auth/') && !nativeActions.has(path.slice((api + '/auth/').length))))
+      )
+        throw invalid(403)
       if ((path === api + '/cloud/:kind/authorize' || storageStart.test(path)) && sessions.needsSetup())
         throw new RequestError(403, 'The site owner must finish setup before enabling cloud storage.')
       if (
@@ -200,6 +218,7 @@ export async function createServer(
       }
     })
     sessions.register(app)
+    deviceRoutes(app, sessions)
     oidcRoutes(app, sessions, verifyPassword)
     broker.register(app)
     cloudBackup.register(app)
@@ -207,7 +226,7 @@ export async function createServer(
     rest(app, sessions, vaults, backups)
     aiRoutes(app, sessions, vaults)
     const root = fileURLToPath(new URL('../web/dist/', import.meta.url))
-    if (existsSync(join(root, 'index.html')))
+    if (existsSync(join(root, 'index.html'))) {
       await app.register(staticFiles, {
         root,
         index: 'index.html',
@@ -217,6 +236,13 @@ export async function createServer(
             res.header('Cache-Control', 'no-cache')
         },
       })
+      app.get('/pair/', async (_req, reply) =>
+        reply.header('Cache-Control', 'no-store').sendFile('index.html'),
+      )
+      app.get('/app/', async (_req, reply) =>
+        reply.header('Cache-Control', 'no-cache').sendFile('index.html'),
+      )
+    }
     await app.ready()
     return app
   } catch (error) {

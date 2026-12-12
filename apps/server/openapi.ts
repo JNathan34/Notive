@@ -28,6 +28,7 @@ const session = z.object({
   user: z.string().optional(),
   needsSetup: z.boolean(),
   available: z.array(input.cloudKind),
+  linked: z.array(input.deviceStart.shape.provider),
   hosted: z.boolean(),
   oidc: z.boolean().optional(),
 })
@@ -74,6 +75,44 @@ function endpoints() {
       result.push({ method, path: prefix + path, group: name, title, ...opts })
     }
   const account = group('Account')
+  const device = group('Native sign-in', '/auth/device')
+  device('POST', '/start', 'Begin a ten-minute device sign-in', {
+    body: input.deviceStart,
+    anonymous: true,
+    response: z.object({
+      ticket: z.string(),
+      proof: z.string(),
+      code: z.string(),
+      expires: z.number(),
+    }),
+  })
+  device('POST', '/details', 'Check a requested sign-in in the browser', {
+    body: input.deviceDetails,
+    anonymous: true,
+    response: z.object({
+      provider: input.deviceStart.shape.provider,
+      platform: z.enum(['Windows', 'Android', 'iOS']),
+      signedIn: z.boolean(),
+      username: z.string().optional(),
+      storageAccount: z.string().optional(),
+      linked: z.boolean(),
+      hosted: z.boolean(),
+      expires: z.number(),
+    }),
+  })
+  device('POST', '/approve', 'Approve a device from a signed-in browser with the matching code', {
+    body: input.deviceApprove,
+    response: ok,
+  })
+  device('POST', '/poll', 'Redeem a device approval once or cancel it', {
+    body: input.devicePoll,
+    anonymous: true,
+    response: z.object({
+      state: z.enum(['cancelled', 'approved', 'pending']),
+      token: z.string().optional(),
+      expires: z.number().optional(),
+    }),
+  })
   account('GET', '/setup', 'Inspect setup and sign-in state', { anonymous: true, response: session })
   account('POST', '/setup', 'Create the first administrator', {
     anonymous: true,
@@ -330,15 +369,20 @@ export function openApi() {
     openapi: '3.1.2',
     info: {
       title: 'Folio private HTTP API',
-      version: '1.2.0',
+      version: '1.3.0',
       description:
-        'Use HTTPS and a trusted origin. Sessions are HTTP-only. JSON Schema describes wire inputs. Server rules additionally validate paths, ownership, revision pairs and authorization. Each callback requires a browser-bound state. OIDC routes require operator configuration.',
+        'Browser sessions use HTTP-only cookies. Native sessions use origin-bound bearer credentials over HTTPS. Browser-only routes include account changes and device approval. Each callback requires browser-bound state. OIDC requires operator configuration.',
     },
     servers: [{ url: api }],
-    security: [{ Session: [] }, { LocalSession: [] }],
+    security: [{ Session: [] }, { LocalSession: [] }, { DeviceSession: [] }],
     paths,
     components: {
       securitySchemes: {
+        DeviceSession: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Native devices only. App session, never a provider access token.',
+        },
         Session: { type: 'apiKey', in: 'cookie', name: '__Host-folio-session' },
         LocalSession: {
           type: 'apiKey',

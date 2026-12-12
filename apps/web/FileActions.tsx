@@ -121,7 +121,7 @@ export async function saveOne(f: Entry) {
   if (f.deferred) throw Error('Open this file and choose Save offline before downloading.')
   const { download } = await import('../../packages/storage/archive.ts')
   const blob = f.blob ? await db.blob(f.vault, f.blob) : new Blob([f.text], { type: mediaType(f.path) })
-  download(blob, leaf(f.path))
+  await download(blob, leaf(f.path))
 }
 export function FileActions({ task, commands: c }: { task: Action; commands: Commands }) {
   const { vault, files, open, close, action, drafts, report, backup } = c

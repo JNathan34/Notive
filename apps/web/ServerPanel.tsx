@@ -84,7 +84,7 @@ export function ServerPanel({
     if (body.size !== b.size || (await sha(body)) !== b.hash)
       throw Error('The downloaded ZIP did not match its checksum. Retry the download.')
     const { download } = await import('../../packages/storage/archive.ts')
-    download(body, 'folio-backup-' + new Date(b.created).toISOString().slice(0, 10) + '.zip')
+    await download(body, 'notive-backup-' + new Date(b.created).toISOString().slice(0, 10) + '.zip')
     say('Checksum verified. Keep a copy off the server.')
   }
   const restore = async () => {

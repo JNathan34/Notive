@@ -800,3 +800,51 @@ p.error,
     height: 54%;
   }
 }
+
+.pairPage {
+  display: grid;
+  place-items: safe center;
+  height: 100dvh;
+  overflow: auto;
+  padding: clamp(16px, 5vw, 60px);
+  background: var(--surface);
+}
+.pairPage section {
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  max-width: 480px;
+  width: 100%;
+  padding: clamp(22px, 4vw, 42px);
+  overflow-wrap: anywhere;
+}
+.pairPage h1 {
+  font-size: 1.7rem;
+  line-height: 1.2;
+  margin: 20px 0 10px;
+  letter-spacing: -0.025em;
+}
+.pairPage button,
+.pairPage a {
+  margin: 12px 0 0;
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  align-items: center;
+}
+.pairPage a {
+  color: var(--accentInk);
+}
+.pairPage input {
+  font-size: 16px;
+}
+.pairCode {
+  border-radius: var(--radius);
+  background: var(--wash);
+  font: 600 1.8rem/2.6 monospace;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--accentInk);
+}

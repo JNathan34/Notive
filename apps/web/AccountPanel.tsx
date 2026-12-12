@@ -1,3 +1,4 @@
+import { nativeShell } from '../../packages/providers/shell.ts'
 import { useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { json, api } from '../../packages/providers/http.ts'
@@ -172,14 +173,20 @@ export function AccountPanel({ c, active, ended }: Props) {
                 clients have separate permissions in AI Connections.
               </p>
               <div className="menu">
-                {local && (account.oidc || account.linked) && (
+                {!nativeShell() && local && (account.oidc || account.linked) && (
                   <button onClick={() => show('identity')}>
                     {account.linked ? 'Unlink' : 'Link'} single sign-on
                   </button>
                 )}
-                {local && <button onClick={() => show('password')}>Change password</button>}
+                {!nativeShell() && local && (
+                  <button onClick={() => show('password')}>Change password</button>
+                )}
                 <button onClick={() => show('revoke')}>Sign out on all devices</button>
-                <button onClick={() => show('delete')}>Delete account…</button>
+                {nativeShell() ? (
+                  <p>Manage your sign-in methods and account at {c.origin} in a browser.</p>
+                ) : (
+                  <button onClick={() => show('delete')}>Delete account…</button>
+                )}
               </div>
             </>
           ) : (

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { ArrowRight, Lock, Server } from 'lucide-react'
 import type { Remote, Vault } from '../../packages/types/index.ts'
+import { DeviceSignIn, startDevice } from './DeviceSignIn.tsx'
+import { nativeShell, providerLogin } from '../../packages/providers/shell.ts'
 import { AttachmentPolicy } from './Offline.tsx'
 import { db } from '../../packages/storage/db.ts'
 import { Modal, Danger } from '../../packages/ui/controls.tsx'
@@ -20,6 +22,7 @@ interface Setup {
   oidc?: boolean
   user?: string
   available: Remote[]
+  linked?: Remote[]
   hosted: boolean
 }
 interface Location {
@@ -44,7 +47,15 @@ export function Connect({
   const [mode, policy] = useState<NonNullable<Vault['attachmentMode']>>(() =>
     matchMedia('(pointer: coarse)').matches ? 'large' : 'all',
   )
-  const [origin, setOrigin] = useState(initial ?? location.origin)
+  const native = nativeShell()
+  const preset =
+    native && kind !== 'server' ? ((import.meta.env.VITE_HOSTED_ORIGIN || '') as string) : ''
+  const [origin, setOrigin] = useState(initial ?? (native ? preset : location.origin))
+  const [pair, setPair] = useState<{
+    challenge: Awaited<ReturnType<typeof startDevice>>
+    renew: boolean
+  }>()
+  const [pairing, setPairing] = useState(false)
   const [setup, setSetup] = useState<Setup>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
@@ -71,10 +82,21 @@ export function Connect({
       setBusy(false)
     }
   }
-  const discover = async (info: Setup, renew = false) => {
+  const discover = async (info: Setup, renew = false, afterPair = false) => {
     if (!Array.isArray(info.available) || typeof info.needsSetup !== 'boolean')
       throw Error('This address is not a compatible Folio server.')
     setSetup(info)
+    if (native && kind !== 'server' && !info.available.includes(kind))
+      throw Error(
+        providerNames[kind] + ' is not enabled on this server. Local vaults are still available.',
+      )
+    if (native && info.needsSetup)
+      throw Error('The site owner needs to finish setup in a browser first.')
+    if (native && (renew || !info.user || !info.linked?.includes(kind))) {
+      if (afterPair) throw Error('This server could not confirm the app session. Try connecting again.')
+      setPair({ challenge: await startDevice(safeOrigin(origin), kind), renew })
+      return
+    }
     if (kind === 'server') {
       if (!info.user) return
       setAccount(info.user)
@@ -91,16 +113,10 @@ export function Connect({
     const auth = await json<{ url?: string; account?: string; link?: string }>(
       origin,
       '/cloud/' + kind + '/authorize',
-      { returnOrigin: location.origin, renew },
+      { returnOrigin: native ? safeOrigin(origin) : location.origin, renew },
     )
     if (auth.url) {
-      const u = new URL(auth.url)
-      if (
-        u.protocol !== 'https:' ||
-        !['accounts.google.com', 'www.dropbox.com', 'login.microsoftonline.com'].includes(u.hostname)
-      )
-        throw Error('Unexpected sign-in host.')
-      location.assign(u.href)
+      location.assign(providerLogin(kind, auth.url))
       return
     }
     if (!auth.account || !auth.link) throw Error('Storage authorisation incomplete.')
@@ -170,7 +186,10 @@ export function Connect({
       })
   }, [])
   const signIn =
-    setup && !setup.user && (kind === 'server' || (!setup.hosted && setup.available.includes(kind)))
+    !native &&
+    setup &&
+    !setup.user &&
+    (kind === 'server' || (!setup.hosted && setup.available.includes(kind)))
   const sso = () =>
     run(async () => {
       if (location.origin !== safeOrigin(origin))
@@ -203,176 +222,209 @@ export function Connect({
       await discover(info)
     })
   return (
-    <Modal title={providerNames[kind]} close={() => !busy && close()}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
-        {locations ? (
-          <>
-            <p>
-              {kind === 'server'
-                ? 'Connected to ' + new URL(origin).host + (user ? ' as ' + user : '')
-                : 'Connected as ' + account}
-              . Select a vault or create an empty folder. Existing files stay intact.
-            </p>
-            <AttachmentPolicy value={mode} choose={policy} />
-            <div className="menu">
-              {locations.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  disabled={busy}
-                  onClick={() => run(() => chooseRoot(item))}
-                >
-                  <Server />
-                  {item.name}
-                </button>
-              ))}
-            </div>
-            <label className="field">
-              New vault name
-              <input value={name} onChange={(e) => setName(e.target.value)} required />
-            </label>
-          </>
-        ) : !signIn ? (
-          <>
-            {kind === 'server' ? (
-              <>
-                <p>
-                  Enter the secure address of your server. Use the app at that address if your browser
-                  blocks cross-site cookies.
-                </p>
+    <Modal title={providerNames[kind]} close={() => !busy && !pairing && close()}>
+      {pair ? (
+        <DeviceSignIn
+          origin={safeOrigin(origin)}
+          challenge={pair.challenge}
+          renew={pair.renew}
+          cancel={() => {
+            setError('')
+            setPair(undefined)
+          }}
+          complete={async () => {
+            setPairing(true)
+            try {
+              await discover(await json<Setup>(origin, '/setup'), false, true)
+              setPair(undefined)
+            } finally {
+              setPairing(false)
+            }
+          }}
+        />
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit()
+          }}
+        >
+          {locations ? (
+            <>
+              <p>
+                {kind === 'server'
+                  ? 'Connected to ' + new URL(origin).host + (user ? ' as ' + user : '')
+                  : 'Connected as ' + account}
+                . Select a vault or create an empty folder. Existing files stay intact.
+              </p>
+              <AttachmentPolicy value={mode} choose={policy} />
+              <div className="menu">
+                {locations.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    disabled={busy}
+                    onClick={() => run(() => chooseRoot(item))}
+                  >
+                    <Server />
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+              <label className="field">
+                New vault name
+                <input value={name} onChange={(e) => setName(e.target.value)} required />
+              </label>
+            </>
+          ) : !signIn ? (
+            <>
+              {(kind === 'server' || (native && !preset && !initial)) && (
+                <>
+                  <p>
+                    {native
+                      ? 'Use the HTTPS address from your host. You’ll sign in using your device’s browser.'
+                      : 'Enter the secure address of your server. Use the app at that address if your browser blocks cross-site cookies.'}
+                  </p>
+                  <label className="field">
+                    Server address
+                    <input
+                      data-focus
+                      type="url"
+                      placeholder="https://"
+                      required
+                      disabled={busy}
+                      value={origin}
+                      onChange={(e) => setOrigin(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+              {kind !== 'server' && (
+                <>
+                  <p>
+                    {providerNames[kind]} will store your Markdown and attachments in an app folder.
+                    This device keeps a working copy.
+                    {kind === 'google' &&
+                      ' Only files shared with or created by this app are visible. To bring in an existing folder, import it first.'}
+                  </p>
+                  <p>
+                    The configured server handles sign-in, stores encrypted provider tokens and
+                    processes files during sync. Large uploads use encrypted temporary chunks that
+                    expire after one hour. Your files are readable by the storage provider.
+                    Disconnecting leaves cloud notes intact.
+                  </p>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <p>
+                {setup.needsSetup
+                  ? 'Create the administrator account. Use the key in config/setup.key on the server. Keep the key private. After setup you can sign in on other devices.'
+                  : 'Sign in to your personal server.'}
+              </p>
+              {setup.oidc &&
+                kind === 'server' &&
+                !setup.needsSetup &&
+                (origin === location.origin ? (
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => void sso()}
+                  >
+                    <Lock />
+                    Use single sign-on
+                  </button>
+                ) : (
+                  <p>For single sign-on, open {origin} in your browser.</p>
+                ))}
+              {setup.needsSetup && (
                 <label className="field">
-                  Server address
+                  Setup key
                   <input
-                    data-focus
-                    type="url"
+                    type="password"
+                    autoComplete="off"
+                    value={key}
+                    onChange={(e) => setKey(e.target.value)}
                     required
-                    value={origin}
-                    onChange={(e) => setOrigin(e.target.value)}
                   />
                 </label>
-              </>
-            ) : (
-              <>
-                <p>
-                  {providerNames[kind]} will store your Markdown and attachments in a visible app
-                  folder. This device keeps a working copy.
-                </p>
-                <p>
-                  The configured server handles sign-in, stores encrypted provider tokens and processes
-                  files during sync. Large uploads use encrypted temporary chunks that expire after one
-                  hour. Your files are readable by the storage provider. Disconnecting leaves cloud
-                  notes intact.
-                </p>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <p>
-              {setup.needsSetup
-                ? 'Create the administrator account. Use the key in config/setup.key on the server. Keep the key private. After setup you can sign in on other devices.'
-                : 'Sign in to your personal server.'}
-            </p>
-            {setup.oidc &&
-              kind === 'server' &&
-              !setup.needsSetup &&
-              (origin === location.origin ? (
-                <button type="button" className="secondary" disabled={busy} onClick={() => void sso()}>
-                  <Lock />
-                  Use single sign-on
-                </button>
-              ) : (
-                <p>For single sign-on, open {origin} in your browser.</p>
-              ))}
-            {setup.needsSetup && (
+              )}
               <label className="field">
-                Setup key
+                Username
                 <input
-                  type="password"
-                  autoComplete="off"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
+                  autoComplete="username"
                   required
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
                 />
               </label>
-            )}
-            <label className="field">
-              Username
-              <input
-                autoComplete="username"
-                required
-                value={user}
-                onChange={(e) => setUser(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              Password
-              <input
-                type="password"
-                minLength={setup.needsSetup ? 12 : 1}
-                autoComplete={setup.needsSetup ? 'new-password' : 'current-password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        {setup?.needsSetup && signIn && (
-          <details>
-            <summary>Optional cloud setup</summary>
-            <p>
-              After setup, register only the services you need. Configure the client ID and secret in
-              the server’s environment. The redirect address for each provider is shown below.
-            </p>
-            {['google', 'onedrive', 'dropbox'].map((k) => (
-              <p key={k}>
-                <code>
-                  {origin}/api/v1/cloud/{k}/callback
-                </code>
+              <label className="field">
+                Password
+                <input
+                  type="password"
+                  minLength={setup.needsSetup ? 12 : 1}
+                  autoComplete={setup.needsSetup ? 'new-password' : 'current-password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          {setup?.needsSetup && signIn && (
+            <details>
+              <summary>Optional cloud setup</summary>
+              <p>
+                After setup, register only the services you need. Configure the client ID and secret in
+                the server’s environment. The redirect address for each provider is shown below.
               </p>
-            ))}
-            <p>
-              See docs/CLOUD.md for the required app-folder permissions. Never enter secrets in a vault.
-            </p>
-          </details>
-        )}
-        <Danger message={error} />
-        {error && setup?.user && kind !== 'server' && setup.available.includes(kind) && (
-          <button
-            type="button"
-            className="secondary"
-            disabled={busy}
-            onClick={() => run(() => discover(setup, true))}
-          >
-            Sign in to {providerNames[kind]} again
-          </button>
-        )}
-        <div className="actions">
-          <button type="button" disabled={busy} className="plain" onClick={close}>
-            Cancel
-          </button>
-          <button disabled={busy} className="primary">
-            {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
-            {busy
-              ? 'Connecting…'
-              : locations
-                ? 'Create vault'
-                : signIn
-                  ? setup.needsSetup
-                    ? 'Create administrator'
-                    : 'Sign in'
-                  : kind === 'server'
-                    ? 'Connect'
-                    : 'Continue to ' + providerNames[kind]}
-          </button>
-        </div>
-      </form>
+              {['google', 'onedrive', 'dropbox'].map((k) => (
+                <p key={k}>
+                  <code>
+                    {origin}/api/v1/cloud/{k}/callback
+                  </code>
+                </p>
+              ))}
+              <p>
+                See docs/CLOUD.md for the required app-folder permissions. Never enter secrets in a
+                vault.
+              </p>
+            </details>
+          )}
+          <Danger message={error} />
+          {error && setup?.user && kind !== 'server' && setup.available.includes(kind) && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => run(() => discover(setup, true))}
+            >
+              Sign in to {providerNames[kind]} again
+            </button>
+          )}
+          <div className="actions">
+            <button type="button" disabled={busy} className="plain" onClick={close}>
+              Cancel
+            </button>
+            <button disabled={busy} className="primary">
+              {signIn && setup.needsSetup ? <Lock /> : <ArrowRight />}
+              {busy
+                ? 'Connecting…'
+                : locations
+                  ? 'Create vault'
+                  : signIn
+                    ? setup.needsSetup
+                      ? 'Create administrator'
+                      : 'Sign in'
+                    : kind === 'server'
+                      ? 'Connect'
+                      : 'Continue to ' + providerNames[kind]}
+            </button>
+          </div>
+        </form>
+      )}
     </Modal>
   )
 }

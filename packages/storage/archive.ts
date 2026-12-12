@@ -211,7 +211,10 @@ export async function exportZip(db: Library, vault: string, folder = '', options
     throw Error('Export verification failed.')
   return blob
 }
-export function download(blob: Blob, name: string) {
+import { mobileHost } from '../providers/shell.ts'
+export async function download(blob: Blob, name: string) {
+  const mobile = mobileHost()
+  if (mobile) return mobile.save(blob, name)
   const url = URL.createObjectURL(blob),
     a = document.createElement('a')
   a.href = url

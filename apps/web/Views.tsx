@@ -1,3 +1,4 @@
+import { nativeShell } from '../../packages/providers/shell.ts'
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import {
   Search,
@@ -876,7 +877,7 @@ export function SettingsView({
         <button className="secondary" onClick={() => go('ai')}>
           AI Connections
         </button>
-        {install ? (
+        {nativeShell() ? null : install ? (
           <button className="secondary" onClick={install}>
             Install {brand.name}
           </button>

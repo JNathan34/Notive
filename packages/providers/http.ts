@@ -1,3 +1,4 @@
+import { getSession, nativeShell, secureOrigin, storeSession } from './shell.ts'
 import { safeOrigin } from '../security/paths.ts'
 import { sha } from '../core/bytes.ts'
 import type { Cloud } from '../types/index.ts'
@@ -47,10 +48,20 @@ export async function api(
   headers.set('X-Folio-Client', '1')
   if (typeof init.body === 'string' && !headers.has('content-type'))
     headers.set('content-type', 'application/json')
-  const res = await transport(safeOrigin(origin) + '/api/v1' + route, {
+  const base = safeOrigin(origin)
+  const native = nativeShell()
+  if (native) {
+    secureOrigin(base)
+    headers.delete('authorization')
+    if (!route.startsWith('/auth/device/')) {
+      const token = await getSession(base)
+      if (token) headers.set('Authorization', 'Bearer ' + token)
+    }
+  }
+  const res = await transport(base + '/api/v1' + route, {
     ...init,
     headers,
-    credentials: 'include',
+    credentials: native ? 'omit' : 'include',
     cache: 'no-store',
     redirect: 'error',
     signal: init.signal ?? AbortSignal.timeout(30000),
@@ -65,6 +76,8 @@ export async function api(
       retryAfter(res.headers.get('retry-after')),
     )
   }
+  if (native && (route === '/auth/logout' || route === '/auth/revoke-all'))
+    await storeSession(base, null)
   return res
 }
 export async function json<T>(

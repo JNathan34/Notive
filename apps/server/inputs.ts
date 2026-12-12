@@ -5,6 +5,17 @@ import { username, newPassword } from './accounts.ts'
 // The server parses with these validators. The HTTP reference emits the input
 // side only, so normalization and authorization remain server responsibilities.
 export const cloudKind = z.enum(['google', 'onedrive', 'dropbox'])
+const deviceKey = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+export const deviceStart = z.strictObject({
+  provider: z.enum(['server', 'google', 'dropbox', 'onedrive']),
+})
+export const deviceDetails = z.strictObject({ ticket: deviceKey })
+export const deviceApprove = deviceStart.extend({
+  ticket: deviceKey,
+  code: z.string().regex(/^\d{8}$/),
+  confirm: z.literal(true),
+})
+export const devicePoll = deviceDetails.extend({ proof: deviceKey, cancel: z.boolean().optional() })
 export const login = z.strictObject({ username, password: z.string().min(1).max(1024) })
 export const first = login.extend({ key: z.string().max(200), password: newPassword })
 

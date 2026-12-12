@@ -1,7 +1,8 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { X } from 'lucide-react'
-import { onDesktop } from '../../packages/providers/native.ts'
+import { nativeShell, mobileHost } from '../../packages/providers/shell.ts'
+import { Pairing, pairingRequest } from './Pairing.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useData, usePreference } from './hooks.ts'
 import { IconButton, Loading } from '../../packages/ui/controls.tsx'
@@ -224,14 +225,15 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
     )
   }
 }
+const pair = pairingRequest()
+if (mobileHost()) document.documentElement.dataset.mobile = mobileHost()!.platform
 createRoot(document.getElementById('root')!).render(
-  <Guard>
-    <App />
-  </Guard>,
+  <Guard>{pair ? <Pairing {...pair} /> : <App />}</Guard>,
 )
 if (
   import.meta.env.PROD &&
-  !onDesktop() &&
+  !nativeShell() &&
+  !pair &&
   /^https?:$/.test(location.protocol) &&
   'serviceWorker' in navigator
 )

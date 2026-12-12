@@ -1,3 +1,4 @@
+import { mobileHost } from '../../packages/providers/shell.ts'
 import { useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -112,6 +113,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
     skipped: number
   }>()
   const desktop = onDesktop()
+  const mobile = !!mobileHost()
   const [step, setStep] = useState<'new' | 'import' | 'privacy' | null>(null)
   const [name, setName] = useState('My vault'),
     [intro, setIntro] = useState(true),
@@ -281,25 +283,18 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
             Import an existing vault
             <ChevronRight />
           </button>
-          {desktop ? (
-            <p>
-              The desktop preview can sync a local folder. To connect a server or cloud account, open
-              the web edition in your browser.
-            </p>
-          ) : (
-            <>
-              <div className="separator">Connect storage</div>
-              <div className="pickList">
-                {providers.map((p) => (
-                  <button key={p.id} onClick={() => connect(p.id)}>
-                    <span className="providerIcon">{p.icon}</span>
-                    {p.label}
-                    <ChevronRight />
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          <>
+            <div className="separator">Connect storage</div>
+            <div className="pickList">
+              {providers.map((p) => (
+                <button key={p.id} onClick={() => connect(p.id)}>
+                  <span className="providerIcon">{p.icon}</span>
+                  {p.label}
+                  <ChevronRight />
+                </button>
+              ))}
+            </div>
+          </>
         </section>
       </div>
       <footer>
@@ -423,7 +418,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
                   />
                 </label>
                 {step === 'new' &&
-                  (desktop || supportsFolders()) &&
+                  (desktop || (!mobile && supportsFolders())) &&
                   (device ? (
                     <div className="notice">
                       <strong>
@@ -460,7 +455,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
                     Include a getting started note
                   </label>
                 )}
-                {!desktop && (
+                {!desktop && !mobile && (
                   <label className="check">
                     <input
                       type="checkbox"

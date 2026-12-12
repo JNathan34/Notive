@@ -308,21 +308,20 @@ export function SyncView({
           </p>
           {onDesktop() ? (
             <p>Use Add vault and choose a folder on this device to sync Markdown files.</p>
-          ) : (
-            <>
-              <p>
-                To connect a separate vault, choose a storage location. Your existing vault stays local.
-              </p>
-              <div className="menu">
-                {(Object.keys(providerNames).filter((k) => k !== 'directory') as Remote[]).map((k) => (
-                  <button key={k} onClick={() => connect(k)}>
-                    <ArrowRight />
-                    {providerNames[k]}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          ) : null}
+          <>
+            <p>
+              To connect a separate vault, choose a storage location. Your existing vault stays local.
+            </p>
+            <div className="menu">
+              {(Object.keys(providerNames).filter((k) => k !== 'directory') as Remote[]).map((k) => (
+                <button key={k} onClick={() => connect(k)}>
+                  <ArrowRight />
+                  {providerNames[k]}
+                </button>
+              ))}
+            </div>
+          </>
         </>
       ) : (
         engine && (

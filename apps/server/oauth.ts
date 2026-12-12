@@ -181,6 +181,8 @@ export class Broker {
       if (stored)
         return { account: stored.account, link: await sha(user + ':' + kind + ':' + stored.account) }
     }
+    if (req.headers.origin && req.headers.origin !== conf.origin)
+      throw new RequestError(403, 'Use the server’s own sign-in page to connect storage.')
     const state = oauth.generateRandomState(),
       verifier = oauth.generateRandomCodeVerifier(),
       binding = oauth.generateRandomState()
