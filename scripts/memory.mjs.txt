@@ -1,0 +1,24 @@
+// All input is the fixed ZIP literal above. No downloaded code or external paths.
+const archive = new Uint8Array(Buffer.from(encoded, 'base64'))
+const checksum = Array.from(
+  new Uint8Array(await crypto.subtle.digest('SHA-256', archive)),
+  n => n.toString(16).padStart(2, '0'),
+).join('')
+if (checksum !== expected) throw Error('Incomplete copy. Copy the entire Folio code block again.')
+const bundle = new Map()
+for (const [path, offset, length, method, size] of sections) {
+  const input = archive.subarray(offset, offset + length)
+  const value = method === 0 ? input : new Uint8Array(await new Response(
+    new Blob([input]).stream().pipeThrough(new DecompressionStream('deflate-raw')),
+  ).arrayBuffer())
+  if (value.byteLength !== size) throw Error('Unexpected length for ' + path)
+  bundle.set(path, value)
+}
+bundle.set('/folio-local.zip', archive)
+console.log('Verified local archive ' + checksum)
+if (process.argv.includes('--verify')) {
+  console.log('Application files ready. No server started.')
+} else {
+  serve(path => bundle.get(path))
+  console.log('The /folio-local.zip and /THIRD-PARTY-NOTICES.txt paths contain the original package and notices.')
+}

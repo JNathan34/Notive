@@ -2,7 +2,15 @@
 
 This private development build contains a precompiled local web app, an offline cache manifest, bundled fonts and a small Node HTTP server. It can be tried with no package installation. It uses the same application source as the full repository, bundled with esbuild-wasm for this preview.
 
-1. Install Node 26 LTS if necessary.
+## Open the one-file build
+
+Save the complete launcher code block as `folio.mjs` using a plain text editor. With Node 26 installed, run `node folio.mjs --verify` to check the ZIP checksum and decode the assets without opening a port. Run `node folio.mjs` to perform the same check and serve Folio at http://127.0.0.1:4173. That file contains the precompiled build and starts the loopback server in memory. It does not write project files to disk. Use the same browser profile on future visits.
+
+Open http://127.0.0.1:4173/folio-local.zip to save the original portable ZIP and http://127.0.0.1:4173/THIRD-PARTY-NOTICES.txt for the bundled software notices. This download contains the application only. Use **Export vault** in the workspace to save your own notes. The launcher validates embedded bytes against its included checksum. Only run code obtained from a trusted source.
+
+## Open the extracted build
+
+1. Install Node 26 if necessary.
 2. Extract the full ZIP to a fresh directory on your computer.
 3. Open a terminal in that directory. Run `node scripts/serve.mjs`.
 4. Visit http://127.0.0.1:4173 in a current browser. Choose **Create a local vault**. To try an existing vault, import a separate folder or ZIP. Originals are never modified during import.
@@ -18,4 +26,4 @@ This launcher binds to loopback only. It does not provide provider sign-in, an O
 
 ## Verification
 
-This is an experimental build, not a production release. The application and shared modules were exercised in Chromium. The Node launcher and installed service worker still need verification on a Node host. Use only disposable data until you have verified backup and restore in your environment. The archive contains SHA256SUMS and third-party notices. No permanent licence is selected.
+This is an experimental build, not a production release. The application and shared modules were exercised in Chromium. The Node launcher and installed service worker still need verification on a Node host. Use only disposable data until you have verified backup and restore in your environment. The source project includes a launcher generator. From that root, use `node scripts/make-launcher.ts path/to/folio-local.zip folio.mjs` on a trusted portable package. It requires a new output name and does not overwrite an existing file. The archive contains SHA256SUMS and third-party notices. No permanent licence is selected.
