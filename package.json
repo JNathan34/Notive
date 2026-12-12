@@ -21,6 +21,7 @@
     "start": "node apps/server/main.ts",
     "mcp": "node apps/mcp/main.ts",
     "e2e": "playwright test",
+    "check:pairing": "node scripts/check-pairing.mjs",
     "check:cloud": "node scripts/live-cloud.ts",
     "openapi": "node scripts/openapi.ts",
     "benchmark": "node scripts/benchmark.ts",

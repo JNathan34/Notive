@@ -99,11 +99,13 @@ export function DeviceSignIn({
     timer = setTimeout(poll, 2000)
     document.addEventListener('visibilitychange', resume)
     window.addEventListener('online', resume)
+    window.addEventListener('notive-resume', resume)
     return () => {
       stopped = true
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('online', resume)
+      window.removeEventListener('notive-resume', resume)
       if (!consumed) void json(origin, base + 'poll', { ticket, proof, cancel: true }).catch(() => {})
     }
   }, [origin, challenge])

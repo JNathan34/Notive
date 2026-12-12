@@ -31,6 +31,8 @@ const defaults: Preferences = {
 }
 function theme(p: Preferences, dark: boolean) {
   const root = document.documentElement
+  const transitioning = root.dataset.theme && root.dataset.theme !== (dark ? 'dark' : 'light')
+  if (transitioning) root.dataset.appearanceChange = 'true'
   root.dataset.theme = dark ? 'dark' : 'light'
   root.dataset.contrast = String(p.contrast)
   root.dataset.reduce = String(p.reduceMotion)
@@ -47,8 +49,8 @@ function theme(p: Preferences, dark: boolean) {
   style.setProperty(
     '--accentInk',
     dark
-      ? lum < 0.35
-        ? 'color-mix(in srgb,var(--accent) 35%,#f1edff)'
+      ? lum < 0.45
+        ? 'color-mix(in srgb,var(--accent) 50%,#f1edff)'
         : hex
       : lum > 0.15
         ? 'color-mix(in srgb,var(--accent) 42%,#1b1248)'
@@ -65,6 +67,8 @@ function theme(p: Preferences, dark: boolean) {
   )
   style.setProperty('--editorSize', p.size + 'px')
   style.setProperty('--spacing', String(p.spacing))
+  if (transitioning)
+    requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.appearanceChange))
 }
 function App() {
   const [error, warn] = useState(''),

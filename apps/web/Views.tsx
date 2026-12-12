@@ -805,13 +805,17 @@ export function SettingsView({
       ))}
       <h2 className="sectionTitle">Storage &amp; backups</h2>
       <p>
-        {v.name} · {v.connection?.provider ?? 'Local browser storage'}
+        {v.name} ·{' '}
+        {v.connection?.provider ?? (nativeShell() ? 'Local app storage' : 'Local browser storage')}
         <br />
         <small>{capacity}</small>
       </p>
       <p className="warning">
-        Browser storage may be cleared. Export a verified ZIP regularly and store a copy separately.
-        Exports contain active files, without the local trash or revision history.
+        {nativeShell()
+          ? 'Removing the app or clearing its data can delete your vaults.'
+          : 'Browser storage may be cleared.'}{' '}
+        Export a verified ZIP regularly and store a copy separately. Exports contain active files,
+        without the local trash or revision history.
       </p>
       <div className="row wrap">
         <button className="secondary" onClick={backup}>

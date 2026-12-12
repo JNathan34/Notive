@@ -1,12 +1,21 @@
 # Project status
 
+## 12 December 2026 · private 0.1.0 review
+
+The supplied Notive artwork is now used across the interface. The Git repository, vault format, database names and API headers retain their Folio identifiers. No public deployment, licence, store release or production credential is included.
+
+- [Windows and browser baseline](https://github.com/JNathan34/folio/actions/runs/48999883462) passed the application and advisory checks. Independent x64 and ARM64 Linux Docker jobs exercised setup, persistence, cold volume restore, schema migration, a rejected future schema and rollback. Both [container jobs passed again](https://github.com/JNathan34/folio/actions/runs/49001851112) after the identity change. The latter run found low contrast in the selected file in dark mode.
+- The current HTTP contract has 67 operations. Added guardrails against stale account sessions, incomplete listings, delayed deletes and activating a migration after the source changes. The HTTPS pairing drill uses Chromium, the real backend, two isolated sessions and a simulated mobile bridge. It reproduced stale browser state on a second pairing link. After correction, cancellation, wrong-code rejection, approval, session isolation, sync and reload all passed. Provider credentials stay at the server.
+- An unsigned Windows NSIS build installed and ran on Windows 11. A disposable installed WebView2 exercised HTTPS sign-in through a separate Edge profile and Windows Credential Manager. Android APK and unsigned AAB builds passed locally. Local Android emulators could not boot on this host. The first [Linux Android run](https://github.com/JNathan34/folio/actions/runs/49001859613) lacked the SDK tool on PATH. A corrected SDK selection is under verification.
+- Cloud tests currently use synthetic accounts and provider responses. No live consent, registered hosting target or signed distribution is implied.
+
 ## 12 December 2026 · host verification
 
 The [release checklist](docs/RELEASE.md) tracks the private follow-up to R5. Node 26.15.0 and npm 11.21.3 were installed side by side on Windows 11 x64. Clean `npm ci --ignore-scripts --no-audit --no-fund`, `npm audit` (zero findings), strict types, OpenAPI (63 routes), 123 baseline Vitest tests, the Vite production build and Node benchmark through 50,000 synthetic notes passed. Compared all 254 locked external integrity records and URLs to the npm registry and the three workflow SHAs to upstream tags.
 
 The first native Playwright run passed 19 cases, skipped one Chromium-only case in WebKit and failed five. Reproduced missing first-load chunks when a folder was opened offline, the WebKit IndexedDB Blob failure and a theme label mismatch. The fixes passed targeted desktop and WebKit tests including ZIP bytes, PDF handling and offline folder edits. The accessibility test now waits for the actual lazy view heading and passed in Chromium. A new mixed-format attachment test and 41 related storage and sync tests passed. Browser schema 4 reads previous Blob records and stores new bytes as ArrayBuffers with MIME information. Export before changing builds.
 
-The HTTP portion of the new container drill passed with a disposable Windows Node server. Container verification requires the native runner jobs. Prior browser-only evidence below is historical.
+The HTTP portion of the new container drill also passed with a disposable Windows Node server. Prior browser-only evidence below is historical.
 
 ## 12 December 2026 · private development snapshot R5
 

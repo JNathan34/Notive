@@ -47,7 +47,12 @@ export default defineConfig({
     {
       name: 'server',
       testMatch: /server\.spec\.ts/,
-      use: { baseURL: service, viewport: { width: 1440, height: 920 } },
+      use: {
+        baseURL: service,
+        trace: 'off',
+        screenshot: 'off',
+        viewport: { width: 1440, height: 920 },
+      },
     },
   ],
 })

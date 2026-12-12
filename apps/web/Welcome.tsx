@@ -120,7 +120,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
     [error, setError] = useState('')
   const [report, setReport] = useState<Report>(),
     [busy, setBusy] = useState(''),
-    [persist, setPersist] = useState(true)
+    [persist, setPersist] = useState(!mobile && !desktop)
   const zip = useRef<HTMLInputElement>(null),
     folder = useRef<HTMLInputElement>(null),
     cancel = useRef<AbortController | null>(null)
@@ -252,8 +252,8 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
           </div>
           {lost && (
             <p role="alert" className="warning">
-              Your previous vault is missing from browser storage. Import a backup or reconnect its
-              storage location.
+              Your previous vault is missing from this device. Import a backup or reconnect its storage
+              location.
             </p>
           )}
           {vaults.length > 0 && (
@@ -310,8 +310,10 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
       {step === 'privacy' && (
         <Modal title="Storage & privacy" close={close}>
           <p>
-            Local vaults stay in this browser profile. The app has no advertising or analytics. Clearing
-            site data, private browsing and device storage pressure can remove your local copy.
+            {desktop || mobile
+              ? 'Local vaults use this app’s storage. Removing the app, clearing its data or running out of space can put the local copy at risk.'
+              : 'Local vaults stay in this browser profile. Clearing site data, private browsing and device storage pressure can remove your local copy.'}{' '}
+            The app has no advertising or analytics.
           </p>
           <p>
             Use Export vault regularly. Keep your verified ZIP somewhere separate. Markdown and
@@ -342,8 +344,10 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
             {step === 'import' && (
               <>
                 <p>
-                  Choose an Obsidian or Markdown folder, or restore an exported ZIP. We’ll make a
-                  separate copy and skip plugins and app settings.
+                  {mobile
+                    ? 'Choose a ZIP from Files. Keep folders inside the archive to preserve note paths and attachment links.'
+                    : 'Choose an Obsidian or Markdown folder, or restore an exported ZIP.'}{' '}
+                  We’ll make a separate copy and skip plugins and app settings.
                 </p>
                 <div className="row wrap">
                   <button
@@ -355,15 +359,17 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
                     <FileArchive />
                     Choose ZIP
                   </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={!!busy}
-                    onClick={() => folder.current?.click()}
-                  >
-                    <FolderOpen />
-                    Choose folder
-                  </button>
+                  {!mobile && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={!!busy}
+                      onClick={() => folder.current?.click()}
+                    >
+                      <FolderOpen />
+                      Choose folder
+                    </button>
+                  )}
                 </div>
                 <input
                   type="file"
@@ -375,17 +381,19 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
                     e.target.value = ''
                   }}
                 />
-                <input
-                  type="file"
-                  ref={folder}
-                  hidden
-                  multiple
-                  {...{ webkitdirectory: '' }}
-                  onChange={(e) => {
-                    void scan(Array.from(e.target.files ?? []), true)
-                    e.target.value = ''
-                  }}
-                />
+                {!mobile && (
+                  <input
+                    type="file"
+                    ref={folder}
+                    hidden
+                    multiple
+                    {...{ webkitdirectory: '' }}
+                    onChange={(e) => {
+                      void scan(Array.from(e.target.files ?? []), true)
+                      e.target.value = ''
+                    }}
+                  />
+                )}
                 {report && (
                   <div className="notice">
                     <b>

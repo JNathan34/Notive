@@ -5,7 +5,7 @@ export const brand = {
   logo: '/mark-light.png',
   darkLogo: '/mark-dark.png',
   accent: '#6a3ff3',
-  darkAccent: '#b398ff',
+  darkAccent: '#a476ff',
   description: 'A local-first Markdown workspace',
   canvas: '#f8f8ff',
 }

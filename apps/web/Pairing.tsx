@@ -78,7 +78,13 @@ export function Pairing({ ticket, failure }: { ticket: string; failure: boolean 
     document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
       ? 'dark'
       : 'light'
+    // Some system browsers reuse the pairing tab and only replace its fragment.
+    const newRequest = () => {
+      if (/^#[a-zA-Z0-9_-]{43}$/.test(location.hash)) location.reload()
+    }
+    window.addEventListener('hashchange', newRequest)
     void refresh().catch((e) => warn(errorText(e)))
+    return () => window.removeEventListener('hashchange', newRequest)
   }, [])
   const run = async (fn: () => Promise<void>) => {
     if (busy) return

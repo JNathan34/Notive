@@ -53,7 +53,7 @@
   --line: #3b3554;
   --deep: #120e25;
   --accentInk: color-mix(in srgb, var(--accent) 42%, #f1edff);
-  --wash: color-mix(in srgb, var(--accent) 32%, var(--bg));
+  --wash: color-mix(in srgb, var(--accent) 18%, var(--bg));
   --warning: #f2c28a;
   --warningbg: #3a3025;
   --danger: #ff9988;
@@ -491,7 +491,8 @@ p.error,
 .cover {
   position: relative;
   isolation: isolate;
-  background: #eae5ff;
+  --cover: #eae5ff;
+  background: var(--cover);
   color: #1b1248;
   overflow: hidden;
 }
@@ -696,16 +697,16 @@ p.error,
     height: clamp(128px, 20dvh, 185px);
   }
   .landscape {
-    width: 100%;
-    height: 100%;
-    inset: auto -12% -18% auto;
+    width: 81%;
+    height: 119%;
+    inset: auto -8% -10% auto;
     mask-image: linear-gradient(90deg, transparent, #000 47%);
   }
   .coverCopy {
     padding: 22px 20px;
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, #eae5ff 31%, transparent 79%);
+    background: linear-gradient(105deg, var(--cover) 36%, transparent 82%);
   }
   .cover h1 {
     font-size: clamp(31px, 8.9vw, 42px);
@@ -858,7 +859,7 @@ p.error,
   display: block;
 }
 :root[data-theme='dark'] .cover {
-  background: #2a2052;
+  --cover: #2a2052;
   color: #faf8ff;
 }
 :root[data-theme='dark'] .cover em {
@@ -889,5 +890,47 @@ p.error,
   }
   button:active:not(:disabled) {
     opacity: 0.8;
+  }
+}
+
+:root[data-appearance-change] * {
+  transition: none !important;
+}
+@media (min-width: 731px) and (max-height: 800px) {
+  .welcome {
+    gap: clamp(14px, 2.5vh, 20px);
+    padding-block: clamp(16px, 3vh, 24px);
+  }
+  .startPanel {
+    padding-block: clamp(28px, 5vh, 40px);
+  }
+  .coverCopy {
+    padding-top: clamp(32px, 6vh, 48px);
+  }
+  .cover h1 {
+    font-size: clamp(42px, 4.7vw, 66px);
+  }
+}
+@media (max-width: 730px) and (orientation: landscape) {
+  .welcome {
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  }
+}
+@media (max-width: 375px) {
+  .welcome {
+    padding-inline: 12px;
+  }
+  .welcome > footer {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .welcome > footer .plain {
+    padding-inline: 4px;
+  }
+  .startPanel {
+    padding-inline: 18px;
+  }
+  .coverCopy {
+    padding-inline: 18px;
   }
 }

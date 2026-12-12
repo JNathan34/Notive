@@ -95,6 +95,7 @@ export function useSync(v: Vault, pending: number, error: (msg: string) => void)
     }
     const off = () => change(false)
     window.addEventListener('online', on)
+    window.addEventListener('notive-resume', on)
     window.addEventListener('offline', off)
     document.addEventListener('visibilitychange', on)
     const periodic = setInterval(
@@ -107,6 +108,7 @@ export function useSync(v: Vault, pending: number, error: (msg: string) => void)
     return () => {
       clearInterval(periodic)
       window.removeEventListener('online', on)
+      window.removeEventListener('notive-resume', on)
       window.removeEventListener('offline', off)
       document.removeEventListener('visibilitychange', on)
     }
