@@ -10,7 +10,7 @@
 - The Docker probe now requires a direct HTTP 200 from readiness. Failed test boots report health timing and exit codes without container output. Added 13 offline handbook chapters to the private review package.
 - Fixed a sign-in race during password changes. Session creation now checks that the verified password is still current in the same transaction as the session write.
 - Added account-bound native pairing, protected session storage, stale session rejection, safer folder and deletion checks, migration revalidation and resumed encrypted transfers. A separate Cloudflare broker was exercised locally with simulated providers. Hosted provider sign-in stays off.
-- Added private offline Docker kits for Linux AMD64 and ARM64 with architecture-specific Compose files and ZimaOS templates. Added a local download page and an offline sample. Reduced the two website illustrations by 61% and made their coordinates reproducible across both architectures.
+- Added private offline Docker kits for Linux AMD64 and ARM64 with architecture-specific Compose files and ZimaOS templates. Added an offline sample and a [private download page](docs/RELEASE.md#offline-review-folder) that checks package bytes on the device. Reduced the two website illustrations by 61% and made their coordinates reproducible across both architectures.
 - Added container restart, independent restore, failed migration and HTTPS checks. Verified scoped MCP reads, approval and undo with the SDK and Codex CLI. Added a separate owner browser check for stale approvals.
 - Updated operator instructions, provider restrictions, OpenAPI, private packaging and checksums. Workflows are manual. See [compatibility and recovery](docs/RELEASE.md#compatibility-and-recovery) before changing versions.
 

@@ -77,6 +77,61 @@ for (const engine of [chromium, webkit]) {
           /^[0-9a-f]{64}$/.test(d),
         ),
       )
+      const checker = page.locator('#file-check')
+      const picker = checker.getByLabel('Choose a file to check')
+      const status = checker.getByRole('status')
+      assert(await picker.isVisible(), 'SHA-256 is available in the local page')
+      await page.keyboard.press('Tab')
+      assert(await picker.evaluate((el) => document.activeElement === el))
+      const apk = await page.locator('a.download[href$=".apk"]').getAttribute('href')
+      const original = join(root, apk)
+      const name = apk.split('/').at(-1)
+      const file = { name, mimeType: 'application/octet-stream' }
+      async function verdict(input, expected, message) {
+        await picker.setInputFiles(input)
+        await page.waitForFunction(
+          (expected) => document.querySelector('#file-check [role=status]').dataset.state === expected,
+          expected,
+        )
+        assert.match(await status.innerText(), message)
+        assert(await picker.isEnabled())
+        assert.equal(await picker.inputValue(), '')
+      }
+      await verdict(original, 'match', /Android APK matches/)
+      assert(await picker.evaluate((el) => document.activeElement === el))
+      await page.evaluate(() => {
+        Object.defineProperty(File.prototype, 'arrayBuffer', {
+          configurable: true,
+          value: async () => {
+            throw new DOMException('Simulated read failure', 'NotReadableError')
+          },
+        })
+      })
+      await verdict(original, 'error', /Could not read/)
+      await page.evaluate(() => {
+        delete File.prototype.arrayBuffer
+      })
+      const damaged = await readFile(original)
+      damaged[Math.floor(damaged.length / 2)] ^= 1
+      await verdict({ ...file, buffer: damaged }, 'mismatch', /Android APK does not match/)
+      await verdict(
+        { ...file, buffer: damaged.subarray(0, 32) },
+        'mismatch',
+        /Stop and get a fresh copy/,
+      )
+      await verdict(
+        { ...file, name: 'another.apk', buffer: Buffer.from('unrelated') },
+        'unknown',
+        /original file name/,
+      )
+      await verdict(original, 'match', /Android APK matches/)
+      if (engine === chromium && colorScheme === 'light') {
+        const image = await page.locator('a.download[href*="/amd64/"]').getAttribute('href')
+        await verdict(join(root, image), 'match', /Linux x64 matches/)
+      }
+      await picker.dispatchEvent('cancel')
+      assert.match(await status.innerText(), /No file selected/)
+      await summary.focus()
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 880 })
         assert(await handbook.last().isVisible())
@@ -84,7 +139,7 @@ for (const engine of [chromium, webkit]) {
           await page.evaluate(
             () =>
               document.documentElement.scrollWidth <= innerWidth &&
-              [...document.querySelectorAll('article,.download,dd')].every(
+              [...document.querySelectorAll('article,.download,dd,#file-check,[role=status]')].every(
                 (el) => el.scrollWidth <= el.clientWidth + 1,
               ),
           ),
@@ -108,6 +163,8 @@ for (const engine of [chromium, webkit]) {
       await audit.goto(pageUrl)
       await audit.addScriptTag({ content: axe })
       await audit.locator('summary').click()
+      await audit.locator('#file-check input').setInputFiles(original)
+      await audit.locator('[data-state=match]').waitFor()
       for (const width of [390, 1440]) {
         await audit.setViewportSize({ width, height: 900 })
         const failures = await audit.evaluate(async () =>
@@ -123,10 +180,17 @@ for (const engine of [chromium, webkit]) {
         if (failures.length) issues.push({ engine: engine.name(), colorScheme, width, failures })
       }
       await audit.close()
+      const basic = await browser.newPage({ javaScriptEnabled: false, offline: true, colorScheme })
+      await basic.goto(pageUrl)
+      await basic.locator('summary').click()
+      assert(await basic.locator('#file-check').isHidden())
+      assert.equal(await basic.locator('details[open] code').count(), 6)
+      assert.equal(await basic.locator('a.download:visible').count(), 6)
+      await basic.close()
       console.log(
         engine.name(),
         colorScheme,
-        'checked local links, images, fonts, keyboard, widths and axe.',
+        'checked SHA-256, changed bytes, truncation, wrong names, retry, links, images, fonts, keyboard, widths and axe.',
       )
     }
   } finally {

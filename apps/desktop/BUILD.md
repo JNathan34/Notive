@@ -87,7 +87,7 @@ The manual MSVC workflow builds test installers without this GNU-specific review
 
 ## Checks and acceptance
 
-On 12 December 2026 the private [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52) x64 setup upgraded the earlier review on Windows 11. The installed payload and all three notice files matched. The installed test below passed with a disposable WebView2 profile and a separate Edge profile. [Package checksums](../../docs/review-0.1.0.sha256) identify the private builds. The owner deferred Windows ARM64 execution.
+On 12 December 2026 the private [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac) x64 setup upgraded `82f57ec` on Windows 11. The installed payload and all three notice files matched. The installed test below passed with a disposable WebView2 profile and a separate Edge profile. [Package checksums](../../docs/review-0.1.0.sha256) identify the private builds. The owner deferred Windows ARM64 execution.
 
 Run from the repository root after building. The [manual workflow](../../.github/workflows/desktop.yml) selects `x64`, `arm64` or `both`, validates on matching hosts and retains private artifacts for five days. It uses a SHA-256-verified cargo-audit 0.23.0 binary. Review the runner quota before dispatch.
 

@@ -2,7 +2,7 @@
 
 ## Offline ZIP transfers on Windows
 
-On 12 December 2026 the [browser exercise](../tests/manual/portability.mjs) loaded a synthetic folder tree in a production tab, disconnected the network, imported the ZIP, searched for the last note, edited it, reloaded offline, exported it and checked the files outside the app. A new browser profile then restored that export, found the edit, reloaded and exported again. The test uses fresh IndexedDB databases. The fixture contains a 12 MiB random attachment, a zero-byte attachment, an empty Unicode folder, an excluded plugin directory, a canvas, frontmatter, links, tasks, mixed line endings and byte-order marks. The independent checks compare every expected file with Node SHA-256 and check the manifest and directory inventory.
+On 12 December 2026 the [browser exercise](../tests/manual/portability.mjs) loaded a synthetic folder tree in a production tab, disconnected the network, imported the ZIP, searched for the last note, edited it, reloaded offline, exported it and checked the files outside the app. A new browser profile then restored that export, found the edit, reloaded and exported again. The test uses fresh IndexedDB databases. The first series used a 12 MiB random attachment and the second used 36 MiB. Both included a zero-byte attachment, an empty Unicode folder, an excluded plugin directory, a canvas, frontmatter, links, tasks, mixed line endings and byte-order marks. The independent checks compare every expected file with Node SHA-256 and check the manifest and directory inventory.
 
 | Browser on Windows 11 |  Notes | Version | Import and open | Verified export | Restore and open | Second export |
 | --------------------- | -----: | ------- | --------------: | --------------: | ---------------: | ------------: |
@@ -13,7 +13,14 @@ On 12 December 2026 the [browser exercise](../tests/manual/portability.mjs) load
 | Chromium              | 10,000 | Earlier |        176.35 s |        127.92 s |         170.60 s |      125.95 s |
 | Chromium              | 10,000 | Revised |         14.33 s |         20.77 s |          14.27 s |       20.48 s |
 
-These are single observations during other local builds, with different random attachment bytes. They include Playwright interaction and download retrieval. They exclude fixture generation, browser startup, the edit, search, reload and independent verification. The earlier editor was built from `5d6da59`. Search and opening the last note took about 2.1 seconds in the revised 10,000-note run, including UI work and initial indexing. The timed runs do not establish phone performance or maximum capacity.
+A separate run raised the random attachment to 36 MiB and kept all 10,000 notes. Both engines again verified every expected file in both exports. The slowest part on Windows WebKit was storing and opening the vault. Of the initial 181.39 seconds, 20.57 seconds elapsed before review and 160.48 seconds after storage confirmation. Searching for and opening the last note took 5.26 seconds on that first pass. Leave the app open until it finishes and retain the original archive.
+
+| Browser on Windows 11 |  Notes | Attachment | Import and open | Verified export | Restore and open | Second export |
+| --------------------- | -----: | ---------: | --------------: | --------------: | ---------------: | ------------: |
+| Chromium              | 10,000 |     36 MiB |         17.52 s |         18.78 s |          15.91 s |       24.53 s |
+| WebKit                | 10,000 |     36 MiB |        181.39 s |         59.89 s |         183.22 s |       46.98 s |
+
+These are single observations during other local builds, with different random attachment bytes. They include Playwright interaction and download retrieval. They exclude fixture generation, browser startup, the edit, search, reload and independent verification. The earlier editor was built from `5d6da59`. Search and opening the last note took about 2.1 seconds in the revised Chromium run with 10,000 notes and the 12 MiB attachment, including UI work and initial indexing. The timed runs do not establish phone performance or maximum capacity.
 
 Profiling in a separate WebKit session showed repeated Blob reads, sequential digest waits and two redundant lookups per imported entry. The [archive reader](../packages/storage/archive.ts) now retains one 256 KiB read-ahead window and checks small inputs in batches of up to 32, totalling at most 1 MiB. The ZIP parser and individual attachment reads can still allocate larger buffers. A [new vault](../packages/storage/db.ts) uses insert-only writes in a single transaction, so a key collision aborts the entire import. Existing vault edits retain their revision and conflict checks. [Tests](../tests/archive.test.ts) cover range reads, cancellation, CRC and hash failures, invalid UTF-8 and transaction rollback.
 
@@ -22,7 +29,7 @@ After the production build and local Playwright setup, repeat with the commands 
 ```sh
 node tests/manual/portability.mjs 1000 both
 node tests/manual/portability.mjs 10000 chromium
-node tests/manual/portability.mjs 10000 chromium 36
+node tests/manual/portability.mjs 10000 both 36
 ```
 
 ## Windows with Node 26

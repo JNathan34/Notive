@@ -77,7 +77,7 @@ _Android 16 emulator captures from [69757d5](https://github.com/JNathan34/folio/
 | Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Docker on Linux AMD64 and ARM64. Setup, restart, migration, restore, rollback and HTTPS passed. [Test environments](docs/VALIDATION.md). |
 | Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                               |
 
-The badges link to the latest completed workflow runs. Subsequent checks use local tools. Check the [evidence log](PROGRESS.md) for exact revisions and remaining tests. Before installing a private build, verify the supplied checksum, export existing vaults and read its platform guide.
+The badges link to the latest completed workflow runs. Subsequent checks use local tools. Check the [evidence log](PROGRESS.md) for exact revisions and remaining tests. Before installing a private build, use the [offline file checker](docs/RELEASE.md#offline-review-folder), compare the [private checksums](docs/review-0.1.0.sha256), export existing vaults and read its platform guide.
 
 ## Run your own server
 

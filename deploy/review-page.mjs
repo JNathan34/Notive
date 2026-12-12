@@ -54,7 +54,7 @@ async function verify(path) {
   for await (const bytes of createReadStream(file)) hash.update(bytes)
   const digest = hash.digest('hex')
   if (trusted.get(path) !== digest) throw Error('Use the exact reviewed package for ' + path)
-  return { digest, size: (stat.size / 1048576).toFixed(1) + ' MiB' }
+  return { digest, bytes: stat.size, size: (stat.size / 1048576).toFixed(1) + ' MiB' }
 }
 for (const path of supporting) await verify(path)
 const sample = join(kit, 'Evidence/Field-atlas.zip')
@@ -66,7 +66,7 @@ if (
 const links = {}
 const sums = []
 for (const [slot, [path, title]] of Object.entries(files)) {
-  const { digest, size } = await verify(path)
+  const { digest, bytes, size } = await verify(path)
   links[slot] =
     '<a class="download" download href="' +
     path +
@@ -77,9 +77,15 @@ for (const [slot, [path, title]] of Object.entries(files)) {
     '</span><small>' +
     size +
     '</small></a>'
-  sums.push('<div><dt>' + title + '</dt><dd><code>' + digest + '</code></dd></div>')
+  sums.push(
+    `<div data-file="${path.split('/').at(-1)}" data-bytes="${bytes}"><dt>${title}</dt><dd><code>${digest}</code></dd></div>`,
+  )
 }
+const checker = (await read('deploy/review-verify.js')).toString().replaceAll('\r\n', '\n').trim()
+if (/<\/script/i.test(checker)) throw Error('Unexpected closing tag in offline check')
 const tokens = {
+  checker: '<script>' + checker + '</script>',
+  scriptHash: createHash('sha256').update(checker).digest('base64'),
   version,
   origin: brand.hostedOrigin,
   icon: await art('mark-light.png'),
