@@ -2,6 +2,7 @@
 
 ## 0.1.0 · Private review · 12 December 2026
 
+- Fixed recovery when several notes cannot be saved. The warning explains a full storage quota, identifies a different affected file and lets you save a separate copy of every pending draft. [Recovery steps](docs/GUIDE.md#when-a-save-fails).
 - Added **Done** beside the formatting controls so phone users can get back to navigation while typing in landscape. Kept the note tappable in short split-screen windows.
 - Rebranded Folio as Notive using the supplied artwork and colours. Existing profile, storage and vault identifiers are retained. Added a [website](https://notive.plexpoint.uk/), [offline app](https://notive.plexpoint.uk/app/), real screenshots, a sample notebook and built-in notices. The website offers local storage only.
 - Fixed first-load offline chunks, WebKit attachment storage, selected-file contrast, long tab lists and keyboard access to the editor. Installed-app tests cover offline edits, independent ZIP restore, update deferral and resuming a queue after compatibility errors.

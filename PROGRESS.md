@@ -2,6 +2,8 @@
 
 ## 12 December 2026 · private release review
 
+The [storage pressure drill](docs/VALIDATION.md#storage-pressure-and-unsaved-drafts) uncovered a wrapped IndexedDB error, overlapping recovery controls and duplicate copies of the first draft when two writes failed. The app now offers every unsaved file separately. Chrome 159 and Chromium 160 passed two real quota refusals, retry, individual draft downloads and ZIP verification after a cold offline restart. The tests use an isolated profile without filling the host disk.
+
 The [touch check](tests/e2e/touch.spec.ts) now uses **Done** in place of a programmatic blur. A 740 × 360 window had no touch route out of the focused editor. A separate 952 × 220 case left the note covered by the toolbar. All six touch and accessibility tests passed. A separate local production-build check passed 20 times across five sizes, both themes, Chromium and WebKit. The instrumented Android tap still needs a device run. The [APK rehearsal](mobile/scripts/web-integration.mjs) also accepts its documented screenshot flag. It checks the sequence without fabricating device captures.
 
 **[Public website](https://notive.plexpoint.uk/) · [Open the local-first app](https://notive.plexpoint.uk/app/) · [Review builds](docs/RELEASE.md) · [Checksums](docs/review-0.1.0.sha256) · [Evidence by platform](docs/VALIDATION.md) · [Remaining work](docs/ROADMAP.md)**

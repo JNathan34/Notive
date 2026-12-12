@@ -32,6 +32,7 @@ import type {
 } from '../../packages/types/index.ts'
 import type { EditorHandle } from '../../packages/editor/Editor.tsx'
 import { useFiles, useData, useDrafts, usePreference, useProjection, useSmall } from './hooks.ts'
+import { SaveFailure } from './SaveFailure.tsx'
 import { Rail, Tree, Tabs, Resize, FileDrawer, pages, type Page } from './navigation.tsx'
 import { NotePane, type Mode } from './NotePane.tsx'
 import { periodNote, type Period } from '../../packages/core/planning.ts'
@@ -607,25 +608,7 @@ function Desk({
           />
         )}
         {failed && (
-          <div role="alert" className="error row">
-            <AlertTriangle />
-            <span className="grow">{failed[1].failed}</span>
-            <button className="plain" onClick={() => drafts.retry()}>
-              Retry
-            </button>
-            <button
-              className="plain"
-              onClick={() =>
-                guard(
-                  import('../../packages/storage/archive.ts').then((m) =>
-                    m.download(new Blob([failed[1].value]), leaf(failed[1].base.path)),
-                  ),
-                )
-              }
-            >
-              Save a copy
-            </button>
-          </div>
+          <SaveFailure drafts={drafts} current={showing && !side ? file.id : undefined} error={error} />
         )}
         <main className="main">
           {showing ? (

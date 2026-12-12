@@ -5,8 +5,28 @@ import { Projector } from '../packages/search/project.ts'
 import { analyse } from '../packages/core/markdown.ts'
 import { Library, change, created } from '../packages/storage/db.ts'
 import { readZip, exportZip } from '../packages/storage/archive.ts'
-import { sha } from '../packages/core/bytes.ts'
+import { errorText, sha } from '../packages/core/bytes.ts'
+import Dexie from 'dexie'
 import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js'
+
+it('explains a direct and wrapped storage refusal without exposing database details', () => {
+  const quota = new DOMException('Private diagnostic', 'QuotaExceededError')
+  for (const failure of [
+    quota,
+    new Dexie.QuotaExceededError('Private diagnostic'),
+    new Dexie.AbortError(quota),
+  ]) {
+    expect(errorText(failure)).toBe('Device storage is full. Free some space and try again.')
+  }
+})
+it('keeps ordinary cancellations and other errors distinct from a storage limit', () => {
+  const cancelled = new DOMException('Cancelled by user', 'AbortError')
+  expect(errorText(cancelled)).toBe('Cancelled by user')
+  expect(errorText(new Error('QuotaExceededError in a note title'))).toBe(
+    'QuotaExceededError in a note title',
+  )
+  expect(errorText('Offline')).toBe('Offline')
+})
 
 async function database(run: (db: Library) => Promise<void>) {
   const db = new Library('db-' + crypto.randomUUID())

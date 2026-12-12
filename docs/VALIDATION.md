@@ -29,6 +29,18 @@ The [ZIP and offline profile measurements](BENCHMARKS.md#offline-zip-transfers-o
 
 In the [upgrade test](../cloudflare/check-upgrade.mjs), a disposable profile opens two windows on the previous static export from `52d10da`. The server then serves only the new files. Both windows see the update and the old graph still loads while the new worker waits. The test closes both windows and stops the server. The new app reopens offline, searches immediately after a query change and exports the original Unicode note intact. Chrome 159.0.8154.58 and Chromium 160.0.8195.19 both passed.
 
+### Storage pressure and unsaved drafts
+
+On Windows 11, Chromium 160 and Chrome 159 each used a new persistent browser profile on a temporary loopback origin. The [pressure test](../tests/manual/storage-pressure.mjs) checks the browser's answer to a request for persistent storage. It stops the server and browser, sets a one-byte origin quota before the next offline launch, then edits two notes. The browser refuses actual IndexedDB writes. Only the origin's quota and connectivity are controlled. No physical disk was filled.
+
+The original alert showed a raw database error and overlapped the retry button at 320px. Saving a copy after a second note failed downloaded the first draft again. The fixed app identifies an inactive draft, offers each unsaved file separately and keeps the close warning active. Both browsers passed separate Markdown byte comparisons, retry under the original limit, cancellation of closing, a successful retry with the quota restored, a second cold offline launch and independent verification of both ZIP entries. The alert and chooser passed automated accessibility checks. This test cannot establish that a physical device preserves a draft after power loss.
+
+```sh
+npm run build
+node tests/manual/storage-pressure.mjs
+node tests/manual/storage-pressure.mjs chrome
+```
+
 ### Sign-in during password changes
 
 The [server regression](../tests/server.test.ts) delays a local sign-in at session creation while a second authenticated request changes the password. With the original code, the delayed request received HTTP 200. The server now checks the verified credential inside the transaction that writes the new session. The delayed request received HTTP 401 with no cookie. The old session and old password were refused. The replacement session and new password both worked. This used the Node routes, Argon2 and real local SQLite. The full local suite passed 196 tests in 36 files after the fix.

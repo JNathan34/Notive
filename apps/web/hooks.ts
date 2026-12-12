@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { liveQuery } from 'dexie'
 import { db, StaleWrite, type VaultSnapshot } from '../../packages/storage/db.ts'
-import { errorText } from '../../packages/core/bytes.ts'
+import { errorText, isStorageFull } from '../../packages/core/bytes.ts'
 import { projectionChanges } from '../../packages/search/feed.ts'
 import type { Projection, Request } from '../../packages/search/project.ts'
 import type { Entry, GraphOptions } from '../../packages/types/index.ts'
@@ -85,7 +85,9 @@ export class Drafts {
         }
         d.settled = d.base
       } catch (e) {
-        d.failed = errorText(e)
+        d.failed = isStorageFull(e)
+          ? 'Storage is full. Save a copy before closing. Free space and retry.'
+          : errorText(e)
       } finally {
         d.saving = false
         this.running.delete(key)

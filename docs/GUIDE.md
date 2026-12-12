@@ -98,6 +98,16 @@ On Android, use **More** for additional actions. Keep Notive in the foreground f
 
 The web app stages an update while you work. Save your changes, export important local files and close **all** Notive windows and tabs for that address. Reopen online, wait for **Ready offline**, then reopen offline as a check. An older client can be asked to update before syncing. Keep its pending data until the new version opens the same vault. Do not clear storage to force the update. Install native updates from the same trusted channel and follow the platform guide before changing editions or signing keys.
 
+## When a save fails
+
+Keep Notive open. A draft may be the only copy of your changes. Do not clear site data, remove the app or switch profiles while a save is pending.
+
+1. Select **Save a copy**. If another file is open, choose **Review file** to confirm which file failed. For several drafts, choose **Save copies** and save each file by name. Choose a location with space, preferably another drive. Check each copy outside Notive.
+2. Free space without deleting your vault or browser data. Select **Retry** or **Retry all** and wait for the failed-save message to clear. Check each edited note.
+3. Export the whole vault and verify the ZIP. Separate draft files protect the text you were editing. They do not include linked attachments, other notes or vault settings.
+
+If the device has no room even for a copy, leave the note open and free space elsewhere. Closing the app or a forced restart can lose a draft that has never been saved.
+
 ## Portability and recovery
 
 - Paths are relative, UTF-8 and Unicode NFC. Collisions after case folding, unsafe separators, Windows device names, trailing dots and other incompatible paths stop the operation. Resolve the conflict on a separate copy. Use ordinary `.md` notes and `.canvas` files. Store other files as attachments.

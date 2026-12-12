@@ -13,7 +13,7 @@ Notive 0.1.0 is available for private evaluation. The [public website and local 
 
 - Test the Windows ARM64 installer on the owner's laptop when requested. Check a signed installer and payload on both Windows architectures, including the default browser, real clipboard, multiple displays, interruption and rollback.
 - Repeat the newest Android document and theme cases on an emulator or phone. On a Galaxy and a Pixel, include real system pickers, keyboard resizing, rotation, large text, TalkBack, offline process death, queued transfers and restart. Review the upload key and store listing separately.
-- Check independent backups on a copy of a realistic vault. Confirm free space, Unicode and case-sensitive path behaviour. Test browser storage pressure, manual recovery after eviction, screen readers and keyboard navigation on target browsers.
+- Check independent backups on a copy of a realistic vault. Confirm free space, Unicode and case-sensitive path behaviour. Repeat the [browser quota drill](VALIDATION.md#storage-pressure-and-unsaved-drafts) on target hardware. Check physical storage exhaustion, manual recovery after eviction, screen readers and keyboard navigation.
 - Recheck package and image advisories. Verify third-party notices, licence obligations, signed checksums, manual update instructions and the owner-approved distribution channel. No software licence or public build has been approved.
 
 ## Operator and client coverage

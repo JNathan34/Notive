@@ -14,12 +14,23 @@ export async function sha(data: Uint8Array | Blob | string) {
 }
 export const lines = (s: string) => s.replace(/\r\n?/g, '\n')
 export const ending = (s: string) => s.match(/\r\n|\r|\n/)?.[0] ?? '\n'
+export function isStorageFull(error: unknown) {
+  // IndexedDB can fail at commit, after the individual writes succeeded.
+  // Dexie then wraps the original DOMException in an AbortError.
+  if (!error || typeof error !== 'object' || !('name' in error)) return false
+  if (error.name === 'QuotaExceededError') return true
+  if (error.name !== 'AbortError' || !('inner' in error)) return false
+  const reason = error.inner
+  return (
+    typeof reason === 'object' &&
+    reason !== null &&
+    'name' in reason &&
+    reason.name === 'QuotaExceededError'
+  )
+}
 export function errorText(e: unknown) {
-  return e instanceof Error
-    ? e.name === 'QuotaExceededError'
-      ? 'Device storage is full. Keep this window open and export your changes.'
-      : e.message
-    : String(e)
+  if (isStorageFull(e)) return 'Device storage is full. Free some space and try again.'
+  return e instanceof Error ? e.message : String(e)
 }
 export function kindOf(path: string) {
   return /\.md$/i.test(path)

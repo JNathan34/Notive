@@ -384,6 +384,61 @@
 .tab.current button.trim svg {
   color: var(--accentInk);
 }
+.draftCopy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.draftCopy > div {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.draftCopy button {
+  min-height: 48px;
+}
+.saveFailure {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  flex: none;
+  padding: 6px 14px;
+  border-radius: 0;
+}
+.saveReason {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.saveReason svg {
+  flex: none;
+}
+.saveFailure button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .saveFailure {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 8px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+  .saveReason {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+  }
+  .saveFailure button {
+    min-height: 48px;
+    font-size: 14px;
+  }
+}
 .main {
   flex: 1;
   display: flex;
