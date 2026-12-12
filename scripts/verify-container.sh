@@ -63,11 +63,29 @@ docker compose run --rm --no-deps -T vault node --input-type=module -e '
   db.exec("PRAGMA user_version=9999")
   db.close()
 '
-if timeout 25 docker compose run --rm --no-deps -T vault node apps/server/main.ts; then
-  echo 'Unexpected acceptance of unknown schema.'; exit 1
-else
-  [[ $? == 1 ]] || { echo 'Expected a failed startup.'; exit 1; }
+# Keep the ordinary runner deadline. Software-emulated Linux can spend
+# most of it loading Node before the application even opens its database.
+deadline=25
+if [[ ${NOTIVE_DISPOSABLE_DOCKER_TEST:-} == yes && ${NOTIVE_EMULATED_LINUX:-} == yes ]]; then
+  deadline=120
 fi
+status=0
+diagnostic=$(timeout "$deadline" docker compose run --rm --no-deps -T vault node apps/server/main.ts 2>&1) || status=$?
+if [[ "$status" != 1 ]]; then
+  echo "Expected a refused startup (exit 1), got exit $status." >&2
+  exit 1
+fi
+grep -Fq 'Startup failed (configuration or server initialisation).' <<<"$diagnostic" || {
+  echo 'The application did not report a rejected startup.' >&2; exit 1
+}
+docker compose run --rm --no-deps -T vault node --input-type=module -e '
+  import { DatabaseSync } from "node:sqlite"
+  const db = new DatabaseSync("/data/state/folio.sqlite", { readOnly: true })
+  const version = db.prepare("PRAGMA user_version").get().user_version
+  db.close()
+  if (version !== 9999) throw Error("Startup changed an unknown database version.")
+'
+echo 'Verified that the application refused the future schema and preserved it.'
 export COMPOSE_PROJECT_NAME=$runid-rollback
 bash deploy/volumes.sh restore "$scratch/cold.tar"
 boot
