@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# This HTTPS drill uses only localhost on a fresh hosted runner. No public
+# This HTTPS drill uses only localhost in a disposable Linux environment. No public
 # certificate order, account, DNS change or host trust installation is made.
 set -euo pipefail
-[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
+if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
+  [[ "${NOTIVE_DISPOSABLE_DOCKER_TEST:-}" == yes && -z "${DOCKER_HOST:-}" ]] || exit 2
+  [[ "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" == unix:///var/run/docker.sock ]] || exit 2
+fi
 umask 077
 scratch=$(mktemp -d)
 [[ -d "$scratch" && -O "$scratch" ]]
