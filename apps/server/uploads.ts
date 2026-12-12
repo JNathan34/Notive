@@ -81,10 +81,17 @@ export class Uploads {
   private remove(row: Row) {
     this.db.run('DELETE FROM uploads WHERE token=? AND user=?', row.token, row.user)
   }
-  async begin(o: Owner, raw: unknown) {
+  async begin(o: Owner, raw: unknown, maxFileBytes = fileLimit) {
     const input = uploadSchema.parse(raw),
       bound = await binding(o),
       key = await signature(bound, input)
+    if (input.size > maxFileBytes)
+      throw new RequestError(
+        413,
+        'This connection supports files up to ' +
+          maxFileBytes / 1048576 +
+          ' MiB. Keep this file locally or use a different destination.',
+      )
     return this.db.tx(() => {
       this.sweep()
       const existing = this.db.one<Row>(

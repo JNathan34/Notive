@@ -1,7 +1,6 @@
 import * as oauth from 'oauth4webapi'
 import { createHash } from 'node:crypto'
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import type {} from '@fastify/cookie'
+import type { ServiceRoutes, ServiceReply, ServiceRequest } from './service.ts'
 import { z } from 'zod'
 import { seal, unseal } from '../../packages/security/secrets.ts'
 import { sha, id } from '../../packages/core/bytes.ts'
@@ -11,7 +10,7 @@ import { OneDriveAccount } from '../../packages/providers/onedrive.ts'
 import { GoogleAccount } from '../../packages/providers/google.ts'
 import { RequestError } from '../../packages/providers/http.ts'
 import type { Cloud } from '../../packages/types/index.ts'
-import type { Sessions } from './auth.ts'
+import type { SessionCore } from './session-core.ts'
 import { invalid, api } from './protocol.ts'
 
 const scope: Record<Cloud, string> = {
@@ -122,10 +121,10 @@ const loginFingerprint = (kind: Cloud, account: string) =>
     .update(JSON.stringify(['hosted-login', kind, account]))
     .digest('hex')
 export class Broker {
-  sessions: Sessions
+  sessions: SessionCore
   refreshing = new Map<string, Promise<string>>()
   private transport: typeof fetch
-  constructor(sessions: Sessions, transport: typeof fetch = globalThis.fetch) {
+  constructor(sessions: SessionCore, transport: typeof fetch = globalThis.fetch) {
     this.sessions = sessions
     this.transport = (...args) => transport(...args)
   }
@@ -148,7 +147,7 @@ export class Broker {
       user,
     )
   }
-  boundAccount(kind: Cloud, user: string, req: FastifyRequest) {
+  boundAccount(kind: Cloud, user: string, req: ServiceRequest) {
     const stored = this.find(kind, user)
     if (!stored) throw new RequestError(401, 'Reconnect your original storage account.')
     const supplied = req.headers['x-folio-account']
@@ -186,7 +185,7 @@ export class Broker {
   private context(user: string, kind: Cloud, account: string) {
     return JSON.stringify(['cloud', user, kind, account])
   }
-  private async begin(kind: Cloud, req: FastifyRequest, reply: FastifyReply) {
+  private async begin(kind: Cloud, req: ServiceRequest, reply: ServiceReply) {
     const { db, conf } = this.sessions
     const user = await this.sessions.current(req)
     if (!user && !conf.hosted)
@@ -239,7 +238,7 @@ export class Broker {
     reply.setCookie(bindingCookie, binding, { ...this.sessions.options, sameSite: 'lax', maxAge: 600 })
     return { url: url.href }
   }
-  private async finish(kind: Cloud, req: FastifyRequest, reply: FastifyReply) {
+  private async finish(kind: Cloud, req: ServiceRequest, reply: ServiceReply) {
     const { db, conf } = this.sessions
     const { server, client, auth, redirect } = this.params(kind)
     const params = new URL(req.url, conf.origin).searchParams,
@@ -350,7 +349,7 @@ export class Broker {
     await this.sessions.open(req, reply, user)
     return reply.redirect(row.purpose === 'backup' ? '/?backupLinked=' + kind : '/?connected=' + kind)
   }
-  private async access(user: string, kind: Cloud, renew: boolean, expected: string) {
+  async access(user: string, kind: Cloud, renew: boolean, expected: string) {
     const { conf, db } = this.sessions
     const row = this.find(kind, user)
     if (!row || row.account !== expected) throw new RequestError(401, 'Reconnect your storage account.')
@@ -428,9 +427,9 @@ export class Broker {
       throw new RequestError(403, 'This folder is reserved for backup archives.')
     return this.account(kind, user).open(root)
   }
-  register(app: FastifyInstance) {
+  register(app: ServiceRoutes) {
     const prefix = api + '/cloud/:kind'
-    const kind = (r: FastifyRequest) => z.object({ kind: cloudKind }).parse(r.params).kind
+    const kind = (r: ServiceRequest) => z.object({ kind: cloudKind }).parse(r.params).kind
     app.post(
       prefix + '/authorize',
       { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
@@ -470,35 +469,52 @@ export class Broker {
       })
       return { ok: true, signedOut }
     })
-    app.get(prefix + '/vaults', async (req) => {
-      const user = await this.sessions.require(req),
-        provider = kind(req)
-      this.boundAccount(provider, user, req)
-      const roots = await this.account(provider, user).roots()
-      this.boundAccount(provider, user, req)
-      const reserved = new Set(
-        this.sessions.db
-          .all<{ root: string }>(
-            'SELECT root FROM backup_targets WHERE provider=? AND account=?',
-            provider,
-            this.find(provider, user)?.account ?? '',
-          )
-          .map((r) => r.root),
-      )
+    registerCloudRoots(app, async (req, provider) => {
+      const user = await this.sessions.require(req)
+      const owner = this.boundAccount(provider, user, req)
       return {
-        vaults: roots.filter(
-          (root) =>
-            !reserved.has(root.id) && !/^(?:Folio|Notive) Backups [a-f0-9-]{36}$/i.test(root.name),
-        ),
+        client: this.account(provider, user),
+        reserved: async () => {
+          if (
+            (await this.sessions.require(req)) !== user ||
+            this.boundAccount(provider, user, req) !== owner
+          )
+            throw invalid(403)
+          return new Set(
+            this.sessions.db
+              .all<{ root: string }>(
+                'SELECT root FROM backup_targets WHERE provider=? AND account=?',
+                provider,
+                owner,
+              )
+              .map((r) => r.root),
+          )
+        },
       }
     })
-    app.post(prefix + '/vaults', async (req) => {
-      const { name } = cloudFolder.parse(req.body)
-      if (/^(?:Folio|Notive) Backups [a-f0-9-]{36}$/i.test(name))
-        throw new RequestError(400, 'Choose a different vault name.')
-      const user = await this.sessions.require(req)
-      this.boundAccount(kind(req), user, req)
-      return this.account(kind(req), user).create(name)
-    })
   }
+}
+
+export function registerCloudRoots(
+  app: ServiceRoutes,
+  resolve: (
+    req: ServiceRequest,
+    provider: Cloud,
+  ) => Promise<{ client: CloudAccount; reserved: () => Promise<Set<string>> }>,
+) {
+  const path = api + '/cloud/:kind/vaults'
+  const provider = (r: ServiceRequest) => z.object({ kind: cloudKind }).parse(r.params).kind
+  const backup = /^(?:Folio|Notive) Backups [a-f0-9-]{36}$/i
+  app.get(path, async (req) => {
+    const { client, reserved } = await resolve(req, provider(req))
+    const roots = await client.roots()
+    const blocked = await reserved()
+    return { vaults: roots.filter((r) => !blocked.has(r.id) && !backup.test(r.name)) }
+  })
+  app.post(path, async (req) => {
+    const { name } = cloudFolder.parse(req.body)
+    if (backup.test(name)) throw new RequestError(400, 'Choose a different vault name.')
+    const { client } = await resolve(req, provider(req))
+    return client.create(name)
+  })
 }

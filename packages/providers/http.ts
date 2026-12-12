@@ -67,10 +67,10 @@ export async function api(
     signal: init.signal ?? AbortSignal.timeout(30000),
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => null)
+    const body: unknown = await res.json().catch(() => null)
     throw new RequestError(
       res.status,
-      typeof body?.message === 'string'
+      body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
         ? body.message.slice(0, 320)
         : 'Server request failed (' + res.status + ').',
       retryAfter(res.headers.get('retry-after')),
@@ -94,11 +94,14 @@ export async function json<T>(
   )
   if (!r.headers.get('Content-Type')?.includes('application/json'))
     throw Error('No compatible server at this address. Open the server edition to connect storage.')
-  const data = await r.json()
+  const data: unknown = await r.json()
   if (
     nativeShell() &&
     /^\/cloud\/(google|dropbox|onedrive)\/disconnect$/.test(route) &&
-    data?.signedOut === true
+    data &&
+    typeof data === 'object' &&
+    'signedOut' in data &&
+    data.signedOut === true
   )
     await storeSession(safeOrigin(origin), null)
   return data as T

@@ -1,8 +1,8 @@
 import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { ServiceRoutes, ServiceRequest } from './service.ts'
 import type { Remote } from '../../packages/types/index.ts'
 import { RequestError } from '../../packages/providers/http.ts'
-import type { Sessions } from './auth.ts'
+import type { SessionCore } from './session-core.ts'
 import { api, invalid } from './protocol.ts'
 import { deviceStart, deviceDetails, deviceApprove, devicePoll } from './inputs.ts'
 
@@ -16,7 +16,7 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const deviceDigest = (origin: string, value: string) =>
   hash(JSON.stringify(['device', origin, value]))
 const limited = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }
-type Pending = {
+export type Pending = {
   provider: Remote
   origin: string
   proof: string
@@ -28,10 +28,19 @@ type Pending = {
 const failure = () =>
   new RequestError(410, 'This sign-in expired or was cancelled. Start again in the app.')
 // Short-lived app authorization. The browser never receives the polling secret or the native token.
-// A restart discards unfinished sign-ins. Established sessions live in the revocable session table.
-export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
+// The local server drops pending attempts on restart. Workers persist them with the same expiry.
+// Established sessions live in the revocable session table.
+export interface SignIns {
+  get(ticket: string): Pending | undefined
+  set(ticket: string, value: Pending): unknown
+  delete(ticket: string): unknown
+  readonly size: number
+  sweep(): void
+}
+export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persistent?: SignIns) {
   const { db, conf } = sessions
-  const pending = new Map<string, Pending>()
+  const local = new Map<string, Pending>()
+  const pending = persistent ?? local
   const base = api + '/auth/device'
   const read = (ticket: string) => {
     const row = pending.get(ticket)
@@ -41,11 +50,11 @@ export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
     }
     return row
   }
-  const browser = (req: FastifyRequest) => {
+  const browser = (req: ServiceRequest) => {
     if (!conf.secure || req.headers.origin !== conf.origin || req.headers.authorization)
       throw invalid(403)
   }
-  const native = (req: FastifyRequest) => {
+  const native = (req: ServiceRequest) => {
     const origin = req.headers.origin
     if (!conf.secure || !origin || !nativeOrigins.has(origin)) throw invalid(403)
     return origin
@@ -66,7 +75,8 @@ export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
       throw new RequestError(403, 'Finish owner setup on the server before connecting a device.')
     if (provider !== 'server' && !conf.providers[provider])
       throw new RequestError(503, 'This storage connection is not available on this server.')
-    for (const [key, value] of pending) if (value.expires <= Date.now()) pending.delete(key)
+    if (persistent) persistent.sweep()
+    else for (const [key, value] of local) if (value.expires <= Date.now()) local.delete(key)
     if (pending.size >= 512)
       throw new RequestError(429, 'Too many sign-ins in progress. Try again shortly.', 60000)
     const proof = random(),
@@ -121,9 +131,11 @@ export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
     if (!bound) throw new RequestError(403, 'Sign in to the requested storage account first.')
     if (!timingSafeEqual(Buffer.from(hash(code)), Buffer.from(row.code))) {
       if (++row.attempts >= 4) pending.delete(ticket)
+      else pending.set(ticket, row)
       throw new RequestError(403, 'The code does not match. Check the code shown in your app.')
     }
     row.approval = { user, session, account: bound }
+    pending.set(ticket, row)
     return { ok: true }
   })
   app.post(
@@ -162,6 +174,6 @@ export function deviceRoutes(app: FastifyInstance, sessions: Sessions) {
     },
   )
   app.addHook('onClose', async () => {
-    pending.clear()
+    local.clear()
   })
 }

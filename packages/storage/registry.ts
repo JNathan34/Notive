@@ -1,6 +1,12 @@
 import type { SQLInputValue } from 'node:sqlite'
 
 export interface SQL {
+  // Embedded runtimes can own the transaction boundary and schema counter.
+  managed?: {
+    transaction<T>(fn: () => T): T
+    version(): number
+    advance(version: number): void
+  }
   exec(sql: string): void
   prepare(sql: string): {
     run(...args: SQLInputValue[]): unknown
@@ -61,15 +67,19 @@ export class Registry {
   sql: SQL
   constructor(sql: SQL) {
     this.sql = sql
-    sql.exec(
-      'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000; PRAGMA trusted_schema=OFF;',
-    )
-    const version = this.one<{ user_version: number }>('PRAGMA user_version')!.user_version
+    if (!sql.managed)
+      sql.exec(
+        'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000; PRAGMA trusted_schema=OFF;',
+      )
+    const version = sql.managed
+      ? sql.managed.version()
+      : this.one<{ user_version: number }>('PRAGMA user_version')!.user_version
     if (version > migrations.length) throw Error('Server state is newer than this application.')
     for (let i = version; i < migrations.length; i++) {
       this.tx(() => {
         sql.exec(migrations[i])
-        sql.exec('PRAGMA user_version=' + (i + 1))
+        if (sql.managed) sql.managed.advance(i + 1)
+        else sql.exec('PRAGMA user_version=' + (i + 1))
       })
     }
   }
@@ -83,6 +93,7 @@ export class Registry {
     this.sql.prepare(query).run(...values)
   }
   tx<T>(fn: () => T): T {
+    if (this.sql.managed) return this.sql.managed.transaction(fn)
     this.sql.exec('BEGIN IMMEDIATE')
     try {
       const result = fn()
