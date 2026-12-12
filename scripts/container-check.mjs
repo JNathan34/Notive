@@ -11,7 +11,7 @@ const password = digest('isolated container fixture' + key)
 const text = '\uFEFF---\r\nodd: [a, b]\r\n---\r\n# Stadt 🌱\r\n'
 const binary = Buffer.from([0, 127, 255, 42, 3])
 let cookie
-async function call(path, body, extra = {}) {
+async function call(path, body, extra = {}, expectRevoked = false) {
   const response = await fetch('http://127.0.0.1:4180/api/v1' + path, {
     method: body === undefined ? 'GET' : 'POST',
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -26,6 +26,12 @@ async function call(path, body, extra = {}) {
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
   })
+  if (expectRevoked) {
+    assert.equal(response.status, 401)
+    assert.equal(response.headers.has('set-cookie'), false)
+    await response.body?.cancel()
+    return
+  }
   if (!response.ok) throw Error('Fixture request failed in ' + phase + ' (' + response.status + ').')
   if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0]
   return response.headers.get('content-type')?.includes('application/json')
@@ -34,7 +40,15 @@ async function call(path, body, extra = {}) {
 }
 assert.equal((await call('/setup')).needsSetup, phase === 'setup')
 if (phase === 'setup') {
-  await call('/setup', { key, username, password })
+  const first = digest('temporary container fixture' + key)
+  const { user } = await call('/setup', { key, username, password: first })
+  const initialCookie = cookie
+  assert.ok(initialCookie && user)
+  await call('/auth/password', { account: user, password: first, next: password })
+  assert.ok(cookie && cookie !== initialCookie)
+  await call('/vaults', undefined, { headers: { cookie: initialCookie } }, true)
+  await call('/auth/login', { username, password: first }, { headers: { cookie: '' } }, true)
+  console.log('Verified password change and rejection of the earlier session and credential.')
   const root = '/vaults/' + (await call('/vaults', { name: 'Ångström' })).id
   await call(root + '/notes', { path: 'Prüfung.md', text })
   const path = new URLSearchParams({ path: 'Media/零.bin', operation: randomUUID() })
