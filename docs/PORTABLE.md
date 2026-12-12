@@ -8,6 +8,10 @@ Save the complete launcher code block as `folio.mjs` using a plain text editor. 
 
 Open http://127.0.0.1:4173/folio-local.zip to save the original portable ZIP and http://127.0.0.1:4173/THIRD-PARTY-NOTICES.txt for the bundled software notices. This download contains the application only. Use **Export vault** in the workspace to save your own notes. The launcher validates embedded bytes against its included checksum. Only run code obtained from a trusted source.
 
+## Get the source from a combined package
+
+The combined R5 file includes the full repository. Run `node folio.mjs --source` from a fresh directory to write the source ZIP and Git bundle inside `Folio-R5`. This mode exits without listening. The `--verify` flag alone checks all three embedded archives without writing. Each output uses a new name and no network transfer. The smaller launchers produced by `scripts/make-launcher.ts` carry the application only. See [source setup](../README.md#open-the-source-package).
+
 ## Open the extracted build
 
 1. Install Node 26 if necessary.
@@ -26,4 +30,4 @@ This launcher binds to loopback only. It does not provide provider sign-in, an O
 
 ## Verification
 
-This is an experimental build, not a production release. The application and shared modules were exercised in Chromium. The Node launcher and installed service worker still need verification on a Node host. Use only disposable data until you have verified backup and restore in your environment. The source project includes a launcher generator. From that root, use `node scripts/make-launcher.ts path/to/folio-local.zip folio.mjs` on a trusted portable package. It requires a new output name and does not overwrite an existing file. The archive contains SHA256SUMS and third-party notices. No permanent licence is selected.
+This is an experimental private build. The application and shared modules were exercised in Chromium. The Node launcher and installed service worker still need verification on a Node host. Use only disposable data until you have verified backup and restore in your environment. The source project includes a launcher generator. From that root, use `node scripts/make-launcher.ts path/to/folio-local.zip folio.mjs` on a trusted portable package. It requires a new output name and does not overwrite an existing file. The archive contains SHA256SUMS and third-party notices. No permanent licence is selected.

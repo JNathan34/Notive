@@ -2,6 +2,13 @@
 
 ## Unreleased · 0.1.0 development snapshot
 
+### R5
+
+- Added a server-generated comparison with affected paths and exact text. The private API requires a matching review digest for approval. Use the R5 web app and server together.
+- Limited the owner queue to metadata and paths, added local `--preview` and removed undo controls on superseded revisions.
+- Preserved section choices in merge history and kept both final paragraphs separate. Server setup and activity now identify the server by hostname.
+- Added approval and conflict regressions, a live UI screenshot with synthetic data and a combined local application and repository package.
+
 ### R4
 
 - Protected the local copy against stale results across pause, resume, disconnection, rebinding and failed attempts. Recheck queued deletions and stop sending further upload parts when an attempt expires.

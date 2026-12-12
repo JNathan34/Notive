@@ -80,7 +80,7 @@ Prefix all routes in this table with `/vaults/:key`, where `key` is the server v
 | GET `/ai`                                  | Endpoint, issuer, connections, at most 100 review records and 50 recent AI changes.                         |
 | POST `/ai/connections`                     | `name`, `subject`, `client`, `folders`, `permissions` and `days`. [Grant validation](../apps/mcp/grants.ts) |
 | POST `/ai/connections/:target`             | `action` of `pause`, `resume` or `revoke`.                                                                  |
-| POST `/ai/requests/:target`                | Owner `action` of `preview`, `reject` or `approve`. Approval requires the preview's `digest`.                                                                    |
+| POST `/ai/requests/:target`                | Owner `action` of `preview`, `reject` or `approve`. Approval requires the preview's `digest`.               |
 | POST `/ai/undo/:target`                    | `confirm` set to true, subject to revision checks.                                                          |
 
 ## Common storage protocol

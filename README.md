@@ -2,7 +2,7 @@
 
 Folio is a local-first Markdown workspace. Write a note, type `[[a related idea]]`, open its backlinks, and follow your connections on a graph. Keep your vault on one device, in a folder you choose, or on a private server. Notes, attachments and canvases can leave the application as ordinary files.
 
-**Private development build · 0.1.0 · R4.** Folio is a working name. The local editor and shared logic have been exercised in Chromium. The cloud adapters still need independent account tests. Native builds, the Node service and Docker have not passed their release checks. Start with a disposable copy. See [progress](PROGRESS.md) before choosing a storage mode.
+**Private development build · 0.1.0 · R5.** Folio is a working name. The local editor and shared logic have been exercised in Chromium. The cloud adapters still need independent account tests. Native builds, the Node service and Docker have not passed their release checks. Start with a disposable copy. See [progress](PROGRESS.md) before choosing a storage mode.
 
 ![The working Folio reader, file tree and note details](docs/screenshots/reading.jpg)
 
@@ -12,22 +12,22 @@ If you received the one-file evaluation build, save the full code block as `foli
 
 ## Open the source package
 
-If you received the source script, copy its complete code block to `folio-source.mjs` in a fresh directory. Run it with Node 26. It has no external dependencies. The first command checks both embedded archives without writing. The second creates a new `Folio-R4` directory and refuses an existing one.
+The combined R5 evaluation file, `folio.mjs`, can also create the complete repository offline. It requires Node 26. Use a fresh folder. The first command checks the archives in memory. The second writes a new `Folio-R5` folder and refuses to replace an existing one.
 
 ```sh
-node folio-source.mjs --verify
-node folio-source.mjs
+node folio.mjs --verify
+node folio.mjs --source
 ```
 
-You can extract `Folio-R4/folio-source.zip` using an ordinary ZIP reader. To keep the Git history, use these commands instead.
+Open `Folio-R5/folio-source.zip` with an ordinary ZIP reader. To keep the Git history, use these commands instead.
 
 ```sh
-git clone --branch main Folio-R4/folio.bundle folio
+git clone --branch main Folio-R5/folio.bundle folio
 cd folio
 git fsck --full
 ```
 
-**Update from R3 before testing sync.** Export a separate backup before switching builds. R4 stops late sync results from changing a vault after a second window pauses or disconnects it. If a request already reached storage, check **Sync activity** and preview the next sync before resuming. See the [verification notes](docs/VALIDATION.md#r4-regressions).
+**Use R5 for further testing.** Export a separate backup before switching builds. R4 fixed a sync race between windows. R5 saves selected conflict sections as drafts and adds an owner-only file comparison before applying AI proposals. Update the web interface and server together. The new approval API refuses an older client that sends no review digest. See the [verification notes](docs/VALIDATION.md#r5-review-and-sync-workflows).
 
 ## Try the web app
 
