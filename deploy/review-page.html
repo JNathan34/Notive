@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Notive {{version}} · Private downloads</title>
+    <link rel="icon" href="{{icon}}" />
+    <style>
+      @font-face {
+        font-family: Inter;
+        src: url('{{inter}}') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: Newsreader;
+        src: url('{{news}}') format('woff2');
+        font-weight: 200 800;
+      }
+      :root {
+        color-scheme: light;
+        --base: #f7f6ff;
+        --panel: #fff;
+        --ink: #201845;
+        --muted: #57536d;
+        --primary: #6034cf;
+        --action: #6137e3;
+        --on: #fff;
+        --tint: #ece8ff;
+        --border: #dad5ed;
+        --photo: #e1dafd;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --base: #141225;
+          --panel: #1f1c35;
+          --ink: #f5f2ff;
+          --muted: #c9c4df;
+          --primary: #c5afff;
+          --action: #c2a9ff;
+          --on: #211348;
+          --tint: #352951;
+          --border: #484060;
+          --photo: #332550;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--base);
+        color: var(--ink);
+        font:
+          1rem/1.55 Inter,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.012em;
+      }
+      .wrap {
+        width: min(1120px, 91vw);
+        margin: auto;
+      }
+      header,
+      .word,
+      nav,
+      .link,
+      .intro,
+      .download,
+      h3,
+      footer,
+      .kicker {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 20px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .word {
+        font-weight: 720;
+        font-size: 1.45rem;
+        letter-spacing: -0.055em;
+        gap: 10px;
+      }
+      .word img {
+        display: block;
+        border-radius: 9px;
+        width: 36px;
+        height: 36px;
+      }
+      .word small {
+        font-size: 0.77rem;
+        letter-spacing: 0;
+        margin-left: 5px;
+        font-weight: 550;
+        color: var(--muted);
+      }
+      nav {
+        gap: clamp(12px, 2.5vw, 28px);
+        flex-wrap: wrap;
+        font-size: 0.91rem;
+      }
+      a {
+        color: var(--primary);
+        font-weight: 600;
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--primary);
+        outline-offset: 4px;
+        border-radius: 6px;
+      }
+      nav a {
+        text-decoration: none;
+        color: var(--ink);
+      }
+      nav a:hover {
+        text-decoration: underline;
+      }
+      .link {
+        display: inline-flex;
+        gap: 0.45rem;
+        min-height: 44px;
+        padding: 0.65rem 1.05rem;
+        border-radius: 11px;
+        background: var(--action);
+        color: var(--on);
+        text-decoration: none;
+      }
+      .link:hover {
+        background: var(--ink);
+        color: var(--panel);
+      }
+      .link svg,
+      .download svg {
+        width: 18px;
+        flex: none;
+      }
+      .intro {
+        padding: clamp(32px, 5vw, 66px) 0;
+        gap: clamp(20px, 5vw, 64px);
+        justify-content: space-between;
+      }
+      .copy {
+        max-width: 31em;
+        flex: 1;
+      }
+      .kicker {
+        font-weight: 650;
+        font-size: 0.81rem;
+        line-height: 1.4;
+        letter-spacing: 0.085em;
+        text-transform: uppercase;
+        color: var(--primary);
+        gap: 10px;
+      }
+      .kicker::before {
+        content: '';
+        width: 22px;
+        border-top: 2px solid;
+      }
+      h1,
+      h2 {
+        font-family: Newsreader, Georgia, serif;
+        font-weight: 520;
+        font-optical-sizing: auto;
+        line-height: 1.04;
+        letter-spacing: -0.045em;
+      }
+      h1 {
+        font-size: clamp(3rem, 5.7vw, 4.8rem);
+        margin: 20px 0 14px;
+      }
+      h2 {
+        font-size: clamp(2rem, 3.2vw, 2.65rem);
+        margin: 0 0 18px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .copy p {
+        max-width: 44ch;
+        font-size: 1.04rem;
+        line-height: 1.63;
+      }
+      figure {
+        flex: 0 1 47%;
+        min-width: 0;
+        background: var(--photo);
+        border-radius: 21px;
+        margin: 0;
+        padding: clamp(11px, 1.65vw, 23px);
+        box-shadow: inset 0 0 0 1px var(--border);
+      }
+      figure img {
+        width: 100%;
+        height: auto;
+        display: block;
+        box-shadow: 0 12px 26px -12px #140d465c;
+        border-radius: 8px;
+        aspect-ratio: 1.6;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+      }
+      article {
+        background: var(--panel);
+        padding: clamp(19px, 2.35vw, 29px);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+      h3 {
+        margin: 0;
+        font-size: 1.25rem;
+        letter-spacing: -0.04em;
+        gap: 11px;
+        font-weight: 655;
+      }
+      h3 svg {
+        padding: 8px;
+        background: var(--tint);
+        width: 37px;
+        height: 37px;
+        flex: none;
+        color: var(--primary);
+        border-radius: 11px;
+      }
+      article p {
+        font-size: 0.96rem;
+        max-width: 54ch;
+      }
+      .files {
+        margin-top: auto;
+        display: grid;
+        gap: 9px;
+      }
+      .download {
+        gap: 10px;
+        color: var(--primary);
+        border: 1px solid var(--border);
+        background: var(--base);
+        padding: 12px 15px;
+        min-height: 48px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-size: 0.95rem;
+      }
+      .download:hover {
+        background: var(--tint);
+        border-color: var(--primary);
+      }
+      .download small {
+        margin-left: auto;
+        font-size: 0.8rem;
+        color: var(--muted);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .guide {
+        align-self: start;
+        font-size: 0.9rem;
+      }
+      aside {
+        margin: 30px 0;
+        padding: 22px 0;
+        border-block: 1px solid var(--border);
+      }
+      aside strong {
+        display: block;
+        margin-bottom: 5px;
+      }
+      details {
+        margin: 0 0 27px;
+        max-width: 100%;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--primary);
+        font-weight: 620;
+        min-height: 44px;
+        padding-block: 9px;
+      }
+      dl {
+        display: grid;
+        gap: 14px;
+      }
+      dt {
+        font-weight: 610;
+      }
+      dd {
+        margin: 4px 0;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+        font-size: 0.93rem;
+      }
+      footer {
+        font-size: 0.9rem;
+        padding: 22px 0 36px;
+        border-top: 1px solid var(--border);
+      }
+      footer a {
+        padding-block: 6px;
+      }
+      @media (max-width: 760px) {
+        .intro {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        .copy {
+          max-width: none;
+        }
+        .copy p {
+          max-width: 62ch;
+        }
+        h1 {
+          font-size: clamp(2.6rem, 9.8vw, 4rem);
+        }
+        .cards {
+          grid-template-columns: 1fr;
+        }
+        header {
+          padding: 14px 0;
+        }
+        .word small,
+        nav a:not(.link) {
+          display: none;
+        }
+        .wrap {
+          width: min(590px, 91vw);
+        }
+        .link {
+          font-size: 0.85rem;
+          padding-inline: 0.8rem;
+        }
+        figure {
+          max-width: 560px;
+        }
+        .download {
+          padding: 12px;
+        }
+        .download small {
+          font-size: 0.77rem;
+        }
+        footer {
+          column-gap: 16px;
+          row-gap: 7px;
+        }
+      }
+      @media (max-width: 350px) {
+        .download {
+          flex-wrap: wrap;
+        }
+        .word {
+          font-size: 1.2rem;
+          gap: 6px;
+        }
+        .link {
+          padding-inline: 10px;
+        }
+        header {
+          gap: 4px;
+        }
+        .word img {
+          width: 28px;
+          height: 28px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="word">
+          <picture
+            ><source media="(prefers-color-scheme:dark)" srcset="{{dark}}" />
+            <img src="{{icon}}" alt="" /></picture
+          >Notive <small>v{{version}}</small>
+        </div>
+        <nav aria-label="Review links">
+          <a href="#downloads">Downloads</a><a href="Evidence/RESULTS.txt">Test results</a
+          ><a class="link" href="{{origin}}/app/">Open web app {{arrow}}</a>
+        </nav>
+      </header>
+      <main>
+        <div class="intro">
+          <div class="copy">
+            <div class="kicker">Private review · {{version}}</div>
+            <h1>Take your notes offline.</h1>
+            <p>
+              Write in Markdown on Windows, Android or the web. Start with a local vault, or import a
+              copy of your notes. No account required.
+            </p>
+          </div>
+          <figure>
+            <img
+              src="{{screen}}"
+              width="1360"
+              height="850"
+              alt="The Notive Windows app showing a Markdown walking log beside a salt marsh survey."
+            />
+          </figure>
+        </div>
+        <section aria-labelledby="downloads">
+          <h2 id="downloads">Choose your edition</h2>
+          <div class="cards">
+            <article>
+              <h3>{{monitor}} Windows</h3>
+              <p>
+                Choose x64 for Intel or AMD. For a Windows on Arm laptop, choose ARM64. Both installers
+                are unsigned. Only x64 has been run on Windows.
+              </p>
+              <div class="files">{{x64}}{{arm}}</div>
+              <a class="guide" href="Windows/INSTALL.txt">Windows installation guide</a>
+            </article>
+            <article>
+              <h3>{{phoneIcon}} Android</h3>
+              <p>
+                Use the review APK on a spare phone or tablet with Android 8 or later and a current
+                WebView. It uses a test signature. Physical Galaxy and Pixel testing is pending.
+              </p>
+              <div class="files">{{phone}}</div>
+              <a class="guide" href="Mobile/INSTALL.txt">Android installation guide</a>
+            </article>
+            <article>
+              <h3>{{box}} Portable</h3>
+              <p>
+                Run a private local copy in a browser using Node.js 26. The ZIP includes the app and its
+                offline guide.
+              </p>
+              <div class="files">{{local}}</div>
+              <a class="guide" href="Portable/START-HERE.txt">Portable setup guide</a>
+            </article>
+            <article>
+              <h3>{{layers}} Private server</h3>
+              <p>
+                Pick your Linux architecture. Keep the image with the matching Compose file and backup
+                helper in the Docker folder.
+              </p>
+              <div class="files">{{amd64}}{{linuxArm}}</div>
+              <a class="guide" href="Docker/INSTALL.txt">Docker and ZimaOS setup</a>
+            </article>
+          </div>
+        </section>
+        <aside>
+          <strong>Before using your own notes</strong>
+          <p>
+            Try the <a href="Evidence/Field-atlas.zip" download>Field atlas sample</a> first. Each app
+            keeps a separate copy. Export a ZIP before changing devices or versions. Shared sign-in for
+            Google Drive, OneDrive and Dropbox is off.
+          </p>
+        </aside>
+        <details id="checksums">
+          <summary>Check the downloads with SHA-256</summary>
+          <p>
+            Compare the file digest with the
+            <a href="https://github.com/JNathan34/folio/blob/main/docs/review-{{version}}.sha256"
+              >trusted private record</a
+            >. A matching digest identifies the file. The public site offers no installer downloads.
+          </p>
+          <dl>{{sums}}</dl>
+        </details>
+      </main>
+      <footer>
+        <a href="Evidence/RESULTS.txt">Test results</a
+        ><a href="Evidence/NOTICES.txt">About these files</a><a href="START-HERE.md">Review guide</a
+        ><a href="{{origin}}/welcome/help/">Online help</a>
+      </footer>
+    </div>
+  </body>
+</html>

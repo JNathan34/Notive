@@ -72,7 +72,7 @@ test('automated accessibility checks on the primary workspace surfaces', async (
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
-  await button(page, 'Files').click()
+  await button(page.locator('.mobileNav'), 'Files').click()
   await expect(page.locator('dialog.drawer')).toBeVisible()
   await inspect('Phone drawer')
   await button(page, 'Close files').click()

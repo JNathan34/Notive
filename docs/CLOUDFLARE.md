@@ -4,7 +4,9 @@
 
 ## What is live
 
-The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `2546430b-c76a-4b3e-8380-9241b33a3ebe` from [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52). The update fixed search results when Enter is pressed before indexing finishes. Cloudflare uploaded 15 changed files and reused 51. Both Chrome 159 and Chromium 160 passed the [two-build upgrade check](#site-updates) on loopback. Verification of this revision was local only. Keep the trusted static archive and the previous deployment ID `919dfcca-ec58-4adc-80e4-db7a45fa1739` for rollback.
+The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `d97aaa75-f3e2-4b17-ac0e-c4060b3e2041` from [52d10da](https://github.com/JNathan34/folio/commit/52d10da9ac5a6adaf30bd468febfc69df305004e). Two smaller, reproducible illustrations changed. The remaining 64 files, including the web app and offline worker, were reused. The current and previous exports are in the private hosting folder. Keep the previous deployment ID `07e21321-061a-4951-ba55-d9da91def7cc` for rollback. Each update after the initial deployment was tested locally only.
+
+The preceding version `2546430b-c76a-4b3e-8380-9241b33a3ebe` from [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52) fixed search results when Enter is pressed before indexing finishes. Cloudflare uploaded 15 changed files and reused 51. Chrome 159 and Chromium 160 passed the [two-build upgrade check](#site-updates) on loopback.
 
 Earlier that day, Cloudflare version `3c82a5b6-0c30-44b5-9dd5-e80c38a25e5a` published the site and app from [b14c98e](https://github.com/JNathan34/folio/commit/b14c98e03d03cc3f3064c7838efb6da118380857). All 66 asset responses matched the build. Installed Chrome 159 reopened twice offline, saved a Unicode note and recovered its bytes from the exported ZIP.
 
