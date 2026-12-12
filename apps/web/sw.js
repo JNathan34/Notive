@@ -6,20 +6,18 @@ const SEPARATE_HOMEPAGE = FILES.includes('/app/')
 const protectedReview = false
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(NAME)
-      .then((cache) =>
-        cache.addAll(
-          FILES.map(
-            (url) =>
-              new Request(url, {
-                cache: 'reload',
-                credentials: protectedReview ? 'same-origin' : 'omit',
-                redirect: 'error',
-              }),
-          ),
+    caches.open(NAME).then((cache) =>
+      cache.addAll(
+        FILES.map(
+          (url) =>
+            new Request(url, {
+              cache: 'reload',
+              credentials: protectedReview ? 'same-origin' : 'omit',
+              redirect: 'error',
+            }),
         ),
       ),
+    ),
   )
 })
 self.addEventListener('activate', (event) => {
