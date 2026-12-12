@@ -164,8 +164,8 @@ export function TransferReview({
           Destination <strong>{v.name}</strong> · {providerNames[c.provider]} · {c.account}
         </p>
         <p>
-          Folio checks every file before activation. Content added to the original since this snapshot
-          stays there. The two vaults will be independent.
+          Keep the original unchanged until activation. We’ll check every file and folder again before
+          opening the new vault. Your original stays available for recovery.
         </p>
         {m.verified && (
           <p className="notice">

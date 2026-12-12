@@ -76,3 +76,44 @@ it('refuses existing files, resumes an interrupted transfer and detects new remo
     await db.delete()
   }
 })
+
+it('checks the destination binding, rejects occupied folders and compares empty folders on activation', async () => {
+  const { db, source, target, p } = await setup()
+  try {
+    await db.create(source.id, 'Empty folder', 'folder')
+    await p.folder('Unrelated')
+    await expect(stageCopy(db, source.id, target.id, p)).rejects.toThrow()
+    p.folders.clear()
+    await expect(
+      stageCopy(db, source.id, target.id, Object.assign(p, { matches: () => false })),
+    ).rejects.toThrow()
+    Object.assign(p, { matches: () => true })
+    await stageCopy(db, source.id, target.id, p)
+    await p.folder('External')
+    await expect(verifyCopy(db, target.id, p)).rejects.toThrow()
+    expect(p.writes).toBe(0)
+    p.folders.clear()
+    await verifyCopy(db, target.id, p)
+    p.folders.delete('Empty folder')
+    await expect(activateCopy(db, target.id, p)).rejects.toThrow()
+    expect((await db.vault(target.id)).migration).toBeDefined()
+  } finally {
+    await db.delete()
+  }
+})
+it('keeps the new copy paused if the original changes during verification or before activation', async () => {
+  const { db, source, target, p } = await setup()
+  try {
+    await stageCopy(db, source.id, target.id, p)
+    await verifyCopy(db, target.id, p)
+    await db.edit((await db.find(source.id, 'Journal/Note.md'))!, 'After the snapshot')
+    await expect(activateCopy(db, target.id, p)).rejects.toThrow(/original/i)
+    await expect(verifyCopy(db, target.id, p)).rejects.toThrow(/original/i)
+    expect((await db.statuses.get(target.id))?.paused).toBe(true)
+    await keepLocalCopy(db, target.id)
+    expect((await db.find(source.id, 'Journal/Note.md'))!.text).toBe('After the snapshot')
+    expect((await db.find(target.id, 'Journal/Note.md'))!.text).toContain('Hello')
+  } finally {
+    await db.delete()
+  }
+})

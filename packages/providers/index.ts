@@ -100,7 +100,9 @@ export function validateListing(list: Listing) {
     (typeof list.incremental !== 'undefined' && typeof list.incremental !== 'boolean')
   )
     throw Error('Incomplete listing. No changes were applied.')
-  const ids = new Set<string>()
+  const ids = new Set(list.removed)
+  if (ids.size !== list.removed.length)
+    throw Error('Duplicate deletion record. Retry the full listing.')
   for (const file of list.files) {
     if (
       !file ||
@@ -118,7 +120,10 @@ export function validateListing(list: Listing) {
       throw Error('Remote listing contains invalid or duplicate files.')
     ids.add(file.id)
   }
-  if (list.folders && (!Array.isArray(list.folders) || list.folders.some((p) => pathOf(p) !== p)))
+  if (
+    list.folders !== undefined &&
+    (!Array.isArray(list.folders) || list.folders.some((p) => pathOf(p) !== p))
+  )
     throw Error('Invalid folder listing.')
   checkTree([
     ...list.files.map((f) => ({ path: f.path, kind: 'file' })),
@@ -169,17 +174,37 @@ export class HttpProvider implements Provider {
   health() {
     return this.call<Health>('/health')
   }
-  async list(cursor?: string) {
+  async list(cursor?: string, options: ScanOptions = {}) {
+    if (options.verifyContents) cursor = undefined
     const files: RemoteFile[] = [],
-      removed: string[] = []
+      removed: string[] = [],
+      folders: string[] = []
     const seen = new Set<string>()
     let page: string | undefined
+    let incremental: boolean | undefined
     for (let n = 0; n < 1000; n++) {
+      options.signal?.throwIfAborted()
       const r: Listing & { next?: string } = await this.call('/sync/list', { cursor, page })
-      if (!Array.isArray(r.files) || !Array.isArray(r.removed)) throw Error('Invalid listing response.')
+      validateListing(r)
+      if ((r.incremental && !cursor) || (n && incremental !== !!r.incremental))
+        throw Error('Inconsistent listing. Retry a full scan.')
+      incremental = !!r.incremental
+      if (r.folders) folders.push(...r.folders)
       files.push(...r.files)
       removed.push(...r.removed)
-      if (!r.next) return { ...r, files, removed }
+      if (files.length > 60000 || folders.length > 60000 || removed.length > 60000)
+        throw Error('Listing exceeds the vault limit.')
+      if (r.next === undefined) {
+        const result = {
+          ...r,
+          files,
+          removed,
+          folders: r.folders || folders.length ? folders : undefined,
+        }
+        validateListing(result)
+        return result
+      }
+      if (typeof r.next !== 'string' || !r.next) throw Error('Invalid listing page.')
       if (seen.has(r.next)) throw Error('Repeated provider page. Retry later.')
       seen.add(r.next)
       page = r.next

@@ -127,6 +127,14 @@ export class SyncEngine {
       }
       if (listing.incremental && !cursor)
         throw Error('Initial listing was incomplete. Retry a full scan.')
+      // A late tombstone can refer to a file that has already been restored. Re-enumerate
+      // before applying any deletion inferred from a change feed to the local replica.
+      if (listing.incremental && listing.removed?.length) {
+        await attempt.check()
+        if (!listing.complete) throw Error('The change feed is incomplete. Retry a full scan.')
+        listing = await provider.list(undefined, { ...scan, verifyContents: true })
+        if (listing.incremental) throw Error('A complete listing is required to confirm removals.')
+      }
       const dirty = new Set(pending)
       const plan = await this.planner(files, bases, dirty, listing, status?.seenFolders)
       const guarded = new Set(plan.jobs.filter((j) => nonAtomic(j, health.capabilities, dirty)))

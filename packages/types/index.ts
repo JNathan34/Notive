@@ -46,7 +46,15 @@ export interface Vault {
   weeklyTemplate?: string
   monthlyTemplate?: string
   attachmentMode?: 'all' | 'large' | 'manual'
-  migration?: { source: string; name: string; started: number; verified?: number; count: number }
+  migration?: {
+    source: string
+    sourceVersion?: number
+    sourceBinding?: string
+    name: string
+    started: number
+    verified?: number
+    count: number
+  }
 }
 export interface Entry {
   id: string

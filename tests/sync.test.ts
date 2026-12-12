@@ -577,3 +577,41 @@ it('keeps distinct final paragraphs and preserves the local line convention for 
   )
   expect(selectSections([{ mine: '', theirs: 'B', base: '' }], { 0: 'both' }, '')).toBe('B')
 })
+
+it('confirms incremental removal against a fresh listing before moving a local file to trash', () =>
+  pair(async (a, _b, p) => {
+    const target = await note(a)
+    await a.db.create(a.v.id, 'Second')
+    await run(a)
+    const id = (await a.db.bases.get(target.id))!.remote.id
+    const list = p.list.bind(p)
+    let rescans = 0
+    p.list = async (cursor) => {
+      if (cursor)
+        return { files: [], removed: [id], complete: true, incremental: true, cursor: 'delayed' }
+      rescans++
+      return list()
+    }
+    await a.engine.run()
+    expect(rescans).toBe(1)
+    expect((await note(a)).rev).toBe(target.rev)
+    expect((await a.db.bases.get(target.id))?.remote.id).toBe(id)
+  }))
+it('refuses overlapping and incomplete HTTP listing pages even if the last page looks complete', async () => {
+  const connection = {
+    origin: 'https://example.invalid',
+    provider: 'server' as const,
+    account: 'owner',
+    root: 'test',
+  }
+  const pages = [
+    { complete: false, next: 'p2', files: [], removed: [] },
+    { complete: true, files: [], removed: [] },
+  ]
+  const api = new HttpProvider(connection, serverCapabilities, async () => Response.json(pages.shift()))
+  await expect(api.list()).rejects.toThrow()
+  const f = { id: 'live', path: 'A.md', modified: 1, size: 0, rev: 'original' }
+  await expect(
+    planSync([], [], new Set(), { complete: true, files: [f], removed: [f.id] }),
+  ).rejects.toThrow()
+})
