@@ -199,6 +199,30 @@ try {
   assert.equal(await back(), false)
   picker.resolve()
   await expect.poll(back).toBe(true)
+  await expect(first.page.getByText(/ZIP verified\./)).toBeVisible()
+  await first.button('More').tap()
+  await first.button('Switch vault').tap()
+  await first.button('Add or import a vault').tap()
+  await first.button('Import an existing vault').tap()
+  const zipPicker = first.page.waitForEvent('filechooser')
+  await first.button('Choose ZIP').tap()
+  await (
+    await zipPicker
+  ).setFiles({ name: 'Notebook 早.zip', mimeType: 'application/zip', buffer: exported.bytes })
+  await expect(first.page.getByText('Backup verified')).toBeVisible()
+  await expect(first.page.getByLabel('Vault name')).toHaveValue('Notebook 早')
+  await first.button('Import as new vault').tap()
+  await expect(first.page.locator('.prose')).toContainText(edit)
+  await expect(first.page.locator('.prose')).toContainText(marker)
+  await first.page.reload()
+  await expect(first.page.locator('.prose')).toContainText(edit)
+  await first.button('Source').tap()
+  await expect(editor).toContainText('Field 早.bin')
+  await first.button('Read').tap()
+  await expect(first.page.locator('.prose')).toContainText(marker)
+  console.log(
+    'Reopened the restored ZIP beside the original vault and checked its Markdown and attachment link.',
+  )
   if (process.argv.includes('--store')) {
     // Exercise the capture sequence without producing any browser screenshots.
     const script = new URL('../android/app/src/androidTest/assets/play-story.js', import.meta.url)

@@ -25,6 +25,7 @@ import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.json.JSONArray;
@@ -128,9 +129,14 @@ public class DeviceChecks {
         fail("Timed out waiting for " + expression + "\n" + uiState(activity));
     }
 
-    private void click(ActivityScenario<MainActivity> activity, String label) throws Exception {
-        String find = "Array.from(document.querySelectorAll('button')).find(b => b.getClientRects().length && "
+    private String button(String label) {
+        return "Array.from((document.querySelector('dialog[open]')||document).querySelectorAll('button'))"
+                + ".find(b => b.getClientRects().length && "
                 + "!b.disabled && (b.getAttribute('aria-label') === '" + label + "' || b.textContent.trim() === '" + label + "'))";
+    }
+
+    private void click(ActivityScenario<MainActivity> activity, String label) throws Exception {
+        String find = button(label);
         waitFor(activity, find);
         evaluate(activity, find + ".click()");
     }
@@ -142,17 +148,16 @@ public class DeviceChecks {
         finally { event.recycle(); }
     }
 
-    private void typeInGuide(ActivityScenario<MainActivity> activity) throws Exception {
-        // The starter note has a blank line below the heading. Use its visible
-        // bounding box rather than placing a DOM selection in virtualized text.
-        String line = "document.querySelectorAll('.cm-content[contenteditable=true] .cm-line')[1]";
-        waitFor(activity, line + "?.textContent === '' && " + line + ".getBoundingClientRect().height > 0");
+    private void tap(ActivityScenario<MainActivity> activity, String target, boolean nearStart) throws Exception {
+        waitFor(activity, target + "?.getBoundingClientRect().height > 0");
         Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         activity.onActivity(instance -> instance.getBridge().getWebView().requestFocus());
         runner.waitForIdleSync();
-        JSONArray css = new JSONArray(evaluate(activity, "(()=>{const line=" + line + ";"
-                + "line.scrollIntoView({block:'nearest'}); const rect=line.getBoundingClientRect();"
-                + "return [rect.left+Math.min(10,rect.width/2),rect.top+rect.height/2,innerWidth]})()"));
+        JSONArray css = new JSONArray(evaluate(activity, "(()=>{const node=" + target + ";"
+                + "node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});"
+                + "const rect=node.getBoundingClientRect();"
+                + "return [rect.left+" + (nearStart ? "Math.min(10,rect.width/2)" : "rect.width/2")
+                + ",rect.top+rect.height/2,innerWidth]})()"));
         float x = (float) css.getDouble(0), y = (float) css.getDouble(1), width = (float) css.getDouble(2);
         float[] point = new float[2];
         activity.onActivity(instance -> {
@@ -170,10 +175,19 @@ public class DeviceChecks {
         SystemClock.sleep(60);
         pointer(runner, start, MotionEvent.ACTION_UP, point);
         runner.waitForIdleSync();
+    }
+
+    private void typeInGuide(ActivityScenario<MainActivity> activity) throws Exception {
+        // The starter note has a blank line below the heading. Use its visible
+        // bounding box rather than placing a DOM selection in virtualized text.
+        String line = "document.querySelectorAll('.cm-content[contenteditable=true] .cm-line')[1]";
+        waitFor(activity, line + "?.textContent === ''");
+        tap(activity, line, true);
         waitFor(activity, "document.hasFocus() && document.activeElement?.matches('.cm-content[contenteditable=true]')"
                 + " && document.activeElement.contains(window.getSelection()?.anchorNode)");
         // Real Android keyboard events must reach the focused WebView. Verify
         // the resulting note through both CodeMirror and the Markdown reader.
+        Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         runner.sendStringSync(EDIT);
         runner.waitForIdleSync();
         waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
@@ -304,6 +318,58 @@ public class DeviceChecks {
         File[] sessions = context.getNoBackupFilesDir().listFiles((dir, name) -> name.startsWith("session-"));
         assertNotNull(sessions);
         assertEquals("Captures require a fresh test installation.", 0, sessions.length);
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void documentRoundTrip() throws Exception {
+        Assume.assumeTrue("offline".equals(InstrumentationRegistry.getArguments().getString("notiveDocuments")));
+        Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        requireEmptySessionStore(runner.getTargetContext());
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class);
+             ReviewDocuments documents = new ReviewDocuments(runner)) {
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            requireOffline(activity);
+            documents.prepare();
+            click(activity, "Edit");
+            waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
+            documents.expectPicker(Intent.ACTION_OPEN_DOCUMENT, documents.attachment);
+            tap(activity, button("Attach files"), false);
+            String linked = "document.querySelector('.cm-content')?.textContent.includes('"
+                    + ReviewDocuments.ATTACHMENT + "')";
+            waitFor(activity, linked);
+            documents.verifyPicker();
+            click(activity, "Read");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            click(activity, "More");
+            documents.expectPicker(Intent.ACTION_CREATE_DOCUMENT, documents.archive);
+            click(activity, "Export vault");
+            waitFor(activity, "document.body.innerText.includes('ZIP verified.')");
+            waitFor(activity, "!document.querySelector('[data-native-pending=true]')");
+            documents.verifyPicker();
+            documents.verifyArchive(LABEL, EDIT);
+
+            // Keep the source vault. The importer must recognise the manifest
+            // and reopen the separate restored copy after activity recreation.
+            click(activity, "More");
+            click(activity, "Switch vault");
+            click(activity, "Add or import a vault");
+            click(activity, "Import an existing vault");
+            documents.expectPicker(Intent.ACTION_OPEN_DOCUMENT, documents.archive);
+            tap(activity, button("Choose ZIP"), false);
+            waitFor(activity, "document.body.innerText.includes('Backup verified')");
+            waitFor(activity, "document.querySelector('dialog input[data-focus]')?.value === 'Notebook 早'");
+            documents.verifyPicker();
+            click(activity, "Import as new vault");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            activity.recreate();
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
+            click(activity, "Source");
+            waitFor(activity, linked);
+            click(activity, "Read");
+            waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
+            requireOffline(activity);
+        }
     }
 
     private void saveWindow(ActivityScenario<MainActivity> activity, Context context, File output) throws Exception {

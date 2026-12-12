@@ -28,17 +28,18 @@ device install -t android/app/build/outputs/apk/debug/app-debug.apk
 device install -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
 check_case() {
-  local result
-  result="$(device shell am instrument -w -e class "$checks#$1" "$test_runner" | tr -d '\r')"
+  local result name="$1"
+  shift
+  result="$(device shell am instrument -w -e class "$checks#$name" "$@" "$test_runner" | tr -d '\r')"
   if ! grep -qx 'OK (1 test)' <<<"$result"; then
-    echo "Device check $1 failed." >&2
-    # Report test code locations only. Never emit device or application state.
-    grep -E 'DeviceChecks\.java:[0-9]+|AssertionError: Timed out waiting for' <<<"$result" >&2 || true
+    echo "Device check $name failed." >&2
+    # Limit output to test locations, static predicates, flags and lengths.
+    grep -E '(DeviceChecks|ReviewDocuments)\.java:[0-9]+|AssertionError: Timed out waiting for' <<<"$result" >&2 || true
     grep -Eo 'Offline check default=(true|false) ethernet=(true|false) internet=(true|false) webOnline=(true|false)' <<<"$result" >&2 || true
     grep -Eo 'UI state( [A-Za-z]+=[0-9]+)+' <<<"$result" >&2 || true
     exit 1
   fi
-  echo "$1 passed"
+  echo "$name passed"
 }
 check_case navigationAndKeyStore
 check_case createOffline
@@ -46,4 +47,12 @@ echo 'Verified no default route, Ethernet or Internet-capable network. WebView o
 device shell am force-stop "$app"
 check_case reopenOffline
 check_case cancelledSaveAndBrowserHandoff
+if [[ "$2" == emulator && "$(device shell getprop ro.build.version.sdk | tr -d '\r')" -ge 29 ]]; then
+  if [[ -n "${NOTIVE_PRIOR_RUN:-}" ]] && ! unzip -p android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk 'classes*.dex' |
+      LC_ALL=C grep -aF 'Lio/github/jnathan34/folio/ReviewDocuments;' >/dev/null; then
+    echo 'Previous test APK does not include the emulator document round trip. Build a fresh package to run it.'
+  else
+    check_case documentRoundTrip -e notiveDocuments offline
+  fi
+fi
 echo 'The disposable review installation was retained.'

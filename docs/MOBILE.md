@@ -8,7 +8,7 @@ Use a spare device with Android 8.0 or newer, a current Android System WebView (
 
 1. Open the APK from **Downloads** in Samsung **My Files**, Google **Files** or your device’s file manager. If Android asks, allow that file manager to install this one private build, then turn its install permission back off. Leave Play Protect enabled. If device policy or another protection blocks private APKs, use an approved distribution channel. Keep those protections enabled.
 2. Start with **Create a local vault**. No account or connection is required. Choose a name, keep the introductory note, tap **Edit** and write something recognisable. Switch to **Read**, wait for the save to finish, close the app and reopen it in airplane mode.
-3. To bring in notes, first ZIP a copy of the source folder with its relative paths intact. Use **Import an existing vault → Choose ZIP** and review warnings before importing as a new vault. **Attach files** in the editor opens the system picker. Android accepts up to 128 selected documents at a time.
+3. To bring in notes, first ZIP a copy of the source folder with its relative paths intact. Use **Import an existing vault → Choose ZIP** and review warnings before importing as a new vault. **Attach files** in the editor opens the system picker. Choose up to 32 attachments per batch, up to 96 MiB each and 256 MiB in total.
 4. Choose **More → Export vault** and save a new ZIP outside the app. For a recovery check, import that copy as a separate vault and verify a note and an attachment. Keep more than one dated backup, including one on a different device. A ZIP contains readable files.
 5. Export before uninstalling, clearing app storage, changing between review and release builds or changing signing keys. If an update is refused, keep the old installation until the backup has been checked. Storage pressure can also remove local data. Reconnecting to a server alone cannot recover unsent work.
 
@@ -71,7 +71,7 @@ node ../scripts/verify-android.mjs --current
 
 Run the private **Mobile checks** workflow (`.github/workflows/mobile.yml`) only on an approved runner within its available allowance. Choose `platform=android` and `emulator=true` for an isolated Linux KVM emulator. The build artifact and the emulator evidence are separate. An uploaded APK alone does not establish an emulator pass. `emulator=false` stops at the package and build checks.
 
-The device job runs on a fresh worker. To retry an infrastructure failure, set `review_run_id` to the completed build run ID from its Actions URL and leave `emulator=true`. The same private repository, branch and manual workflow are required. The job verifies the archive digest, individual checksums, package identifiers and matching certificates before installation. The results apply to the original package commit. A changed app needs a fresh build. The optional `capture_play=true` step uses a second synthetic offline vault and requires a build that contains the [capture test](../mobile/android/app/src/androidTest/assets/play-story.js). Captures stay in private workflow artifacts for five days.
+The device job runs on a fresh worker. To retry an infrastructure failure, set `review_run_id` to the completed build run ID from its Actions URL and leave `emulator=true`. The same private repository, branch and manual workflow are required. The job verifies the archive digest, individual checksums, package identifiers and matching certificates before installation. The results apply to the original package commit. A changed app needs a fresh build. The optional `capture_play=true` step uses a separate synthetic offline vault and requires a build that contains the [capture test](../mobile/android/app/src/androidTest/assets/play-story.js). Captures stay in private workflow artifacts for five days.
 
 To repeat on a disposable target, enable debugging only on the test profile, disconnect other devices and verify its serial with `adb devices`. Use a fresh device with neither review package installed. Manually enable airplane mode, turn off Wi-Fi and unlock the screen. From the repository root run the relevant line below. Set the serial variables yourself, without including device identifiers in reports.
 
@@ -81,6 +81,8 @@ NOTIVE_DISPOSABLE_DEVICE=yes bash mobile/scripts/android-check.sh "$TEST_PHONE_S
 ```
 
 The script refuses an existing review installation and retains the synthetic test vault. It checks origin handling, encrypted session separation, an offline edit in the real WebView, process termination, restart and activity recreation. It also checks native export cancellation and intercepts the system browser intent without contacting an account. Separately use the hardware checklist below. Disable debugging again when finished.
+
+On Android 10 and later, the emulator also runs `documentRoundTrip`. This test supplies two temporary app-owned MediaStore documents at the Android picker boundary. It attaches a 432 KiB binary file, exports the vault, independently checks the ZIP’s Markdown, manifest and exact attachment bytes, and reopens the imported copy after activity recreation. It removes only the two test documents. The system file manager’s interface and third-party storage providers still need hands-on testing. A retry of an older APK that lacks this test reports the omission.
 
 ## Hardware and recovery checklist
 
