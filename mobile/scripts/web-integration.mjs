@@ -3,6 +3,7 @@
 import './stage.mjs'
 import { parseArgs } from 'node:util'
 import { openPackage } from './checked-package.mjs'
+import { checkResizing } from './resizing.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -11,7 +12,9 @@ import { chromium, expect } from '@playwright/test'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
 
 const root = resolve(import.meta.dirname, '../dist')
-const { values } = parseArgs({ options: { apk: { type: 'string' } } })
+const { values } = parseArgs({
+  options: { apk: { type: 'string' }, store: { type: 'boolean', default: false } },
+})
 let checked
 const bundled = 'https://notive.localhost'
 const server = 'https://synthetic.example'
@@ -247,7 +250,7 @@ try {
   console.log(
     'Reopened the restored ZIP beside the original vault and checked its Markdown and attachment link.',
   )
-  if (process.argv.includes('--store')) {
+  if (values.store) {
     // Exercise the capture sequence without producing any browser screenshots.
     const script = new URL('../android/app/src/androidTest/assets/play-story.js', import.meta.url)
     await first.page.evaluate(await readFile(script, 'utf8'))
@@ -304,6 +307,9 @@ try {
   console.log(
     'Settings displayed the packaged web notices and both full Android runtime licences offline.',
   )
+  await notices.getByRole('button', { name: 'Close', exact: true }).tap()
+  await expect(notices).toHaveCount(0)
+  await checkResizing(restored)
   await restored.ctx.close()
   console.log('Fresh simulated profile imported and reopened the same ZIP while offline.')
 

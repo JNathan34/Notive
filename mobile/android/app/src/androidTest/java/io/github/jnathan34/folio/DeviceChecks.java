@@ -281,6 +281,13 @@ public class DeviceChecks {
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");
             click(activity, "Edit");
             typeInGuide(activity);
+            // A compact WebView hides navigation while the user is typing.
+            // Exercise the pinned control with real Android pointer events.
+            if ("true".equals(evaluate(activity, "matchMedia('(max-width: 760px), (max-width: 960px) and (max-height: 480px), (max-height: 520px) and (pointer: coarse)').matches"))) {
+                tap(activity, button("Done typing"), false);
+                waitFor(activity, "document.activeElement === document.querySelector('.cm-scroller')");
+                waitFor(activity, "!document.querySelector('.cm-focused')");
+            }
             click(activity, "Read");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + EDIT + "')");
             waitFor(activity, "document.querySelector('.prose')?.textContent.includes('" + LABEL + "')");

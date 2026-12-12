@@ -2,6 +2,8 @@
 
 ## 12 December 2026 · private release review
 
+The [touch check](tests/e2e/touch.spec.ts) now uses **Done** in place of a programmatic blur. A 740 × 360 window had no touch route out of the focused editor. A separate 952 × 220 case left the note covered by the toolbar. All six touch and accessibility tests passed. A separate local production-build check passed 20 times across five sizes, both themes, Chromium and WebKit. The instrumented Android tap still needs a device run. The [APK rehearsal](mobile/scripts/web-integration.mjs) also accepts its documented screenshot flag. It checks the sequence without fabricating device captures.
+
 **[Public website](https://notive.plexpoint.uk/) · [Open the local-first app](https://notive.plexpoint.uk/app/) · [Review builds](docs/RELEASE.md) · [Checksums](docs/review-0.1.0.sha256) · [Evidence by platform](docs/VALIDATION.md) · [Remaining work](docs/ROADMAP.md)**
 
 - Cloudflare [confirmed the latest update](docs/CLOUDFLARE.md) from `09169b9`. Chrome 159 and Chromium 160 passed a local [two-version upgrade](cloudflare/check-upgrade.mjs) from `52d10da`, including the previous graph, a waiting update, offline activation and the saved note bytes. Both browsers passed the reverse transition on loopback as well. The live comparison of 66 HTTPS responses, installation, two offline restarts and ZIP bytes applies to the earlier `b14c98e` version. No hosted provider sign-in, server secrets, binary downloads, new subscription or connection to a private server.

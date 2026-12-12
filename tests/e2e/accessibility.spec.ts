@@ -69,6 +69,15 @@ test('automated accessibility checks on the primary workspace surfaces', async (
       if (name === 'Canvas' || name === 'AI Connections')
         await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
       await inspect(theme + ' ' + name)
+      if (name === 'Edit') {
+        await page.setViewportSize({ width: 740, height: 360 })
+        await page.getByRole('textbox', { name: 'Markdown editor' }).focus()
+        await expect(button(page, 'Done typing')).toBeVisible()
+        await inspect(theme + ' compact editor')
+        await button(page, 'Done typing').click()
+        await expect(page.getByRole('group', { name: 'Scroll note' })).toBeFocused()
+        await page.setViewportSize({ width: 1440, height: 920 })
+      }
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })

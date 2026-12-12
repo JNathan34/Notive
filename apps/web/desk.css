@@ -486,12 +486,21 @@
 .split .modes span {
   display: none;
 }
+.editorTools {
+  display: flex;
+  flex: none;
+  min-width: 0;
+}
+.finishTyping {
+  display: none;
+}
 .formatbar {
   justify-content: safe center;
   padding: 5px 16px;
   gap: 2px;
   overflow: auto;
-  flex: none;
+  flex: 1;
+  min-width: 0;
   border-block: 1px solid var(--line);
   scrollbar-width: none;
 }
@@ -1711,6 +1720,32 @@
     padding: 9px 0;
   }
 }
+/* Keep a way out of typing even when the keyboard hides both navigation bars.
+   Done stays outside the horizontally scrolling formatting controls. */
+@media (max-width: 760px),
+  (max-width: 960px) and (max-height: 480px),
+  (max-height: 520px) and (pointer: coarse) {
+  .editor:has(.cm-focused) .finishTyping,
+  .finishTyping:focus {
+    display: inline-flex;
+    min-height: 48px;
+    min-width: 60px;
+    padding: 0 max(14px, env(safe-area-inset-right)) env(safe-area-inset-bottom) 14px;
+    border-block: 1px solid var(--line);
+    border-inline-start: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--accentInk);
+    background: var(--wash);
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .finishTyping:focus-visible {
+    outline-offset: -3px;
+  }
+  .editor:has(.cm-focused) .formatbar {
+    padding-right: 6px;
+  }
+}
 @media (max-height: 520px) and (pointer: coarse), (max-width: 960px) and (max-height: 480px) {
   .desk.editing:has(.cm-focused) .tabs,
   .desk.editing:has(.cm-focused) .noteTop,
@@ -1732,6 +1767,17 @@
   }
   .modes button {
     width: 34px;
+  }
+}
+/* A short split-screen window can stay small after the keyboard closes.
+   Reserve the space below the note controls for its text until the next tap. */
+@media (max-width: 960px) and (max-height: 290px) {
+  .desk .editor:not(:has(.cm-focused)) .editorTools:not(:focus-within) {
+    display: none;
+  }
+  .desk .editor-host .cm-editor .cm-content,
+  .desk .prose {
+    padding-top: 5px;
   }
 }
 .live .live-heading span {

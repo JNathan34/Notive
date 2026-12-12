@@ -253,31 +253,42 @@ export function Editor(props: Props) {
   }, [props.text])
   return (
     <div className={'editor ' + (props.livePreview ? 'live' : 'source')}>
-      <div
-        role="toolbar"
-        aria-label="Formatting"
-        className="formatbar"
-        onMouseDown={(e) => e.preventDefault()}
-      >
-        <IconButton label="Undo" onClick={() => view.current && undo(view.current)}>
-          <Undo2 />
-        </IconButton>
-        <IconButton label="Redo" onClick={() => view.current && redo(view.current)}>
-          <Redo2 />
-        </IconButton>
-        {actions.map(([name, Icon], i) => (
-          <IconButton
-            label={name}
-            key={name}
-            className={[0, 5, 10].includes(i) ? 'divided' : ''}
-            onClick={() => view.current && format(view.current, i)}
-          >
-            <Icon />
+      <div className="editorTools">
+        <div
+          role="toolbar"
+          aria-label="Formatting"
+          className="formatbar"
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <IconButton label="Undo" onClick={() => view.current && undo(view.current)}>
+            <Undo2 />
           </IconButton>
-        ))}
-        <IconButton label="Attach files" onClick={() => props.attach()}>
-          <Paperclip />
-        </IconButton>
+          <IconButton label="Redo" onClick={() => view.current && redo(view.current)}>
+            <Redo2 />
+          </IconButton>
+          {actions.map(([name, Icon], i) => (
+            <IconButton
+              label={name}
+              key={name}
+              className={[0, 5, 10].includes(i) ? 'divided' : ''}
+              onClick={() => view.current && format(view.current, i)}
+            >
+              <Icon />
+            </IconButton>
+          ))}
+          <IconButton label="Attach files" onClick={() => props.attach()}>
+            <Paperclip />
+          </IconButton>
+        </div>
+        <button
+          type="button"
+          className="finishTyping"
+          aria-label="Done typing"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => view.current?.scrollDOM.focus({ preventScroll: true })}
+        >
+          Done
+        </button>
       </div>
       <div ref={host} className="editor-host" />
     </div>

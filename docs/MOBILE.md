@@ -7,7 +7,7 @@ This release targets Android phones and tablets, including Samsung Galaxy and Go
 Use a spare device with Android 8.0 or newer, a current Android System WebView (120 or newer) and free space. Obtain **Notive Review** and its SHA-256 checksum through the private handoff. The review package has its own app storage. Its signing certificate may differ between build machines or workflow runs.
 
 1. Open the APK from **Downloads** in Samsung **My Files**, Google **Files** or your device’s file manager. If Android asks, allow that file manager to install this one private build, then turn its install permission back off. Leave Play Protect enabled. If device policy or another protection blocks private APKs, use an approved distribution channel. Keep those protections enabled.
-2. Start with **Create a local vault**. No account or connection is required. Choose a name, keep the introductory note, tap **Edit** and write something recognisable. Switch to **Read**, wait for the save to finish, close the app and reopen it in airplane mode.
+2. Start with **Create a local vault**. No account or connection is required. Choose a name, keep the introductory note, tap **Edit** and write something recognisable. Tap **Done** beside the formatting buttons to bring the navigation back. Switch to **Read**, wait for the save to finish, close the app and reopen it in airplane mode.
 3. To bring in notes, first ZIP a copy of the source folder with its relative paths intact. Use **Import an existing vault → Choose ZIP** and review warnings before importing as a new vault. **Attach files** in the editor opens the system picker. Choose up to 32 attachments per batch, up to 96 MiB each and 256 MiB in total.
 4. Choose **More → Export vault** and save a new ZIP outside the app. For a recovery check, import that copy as a separate vault and verify a note and an attachment. Keep more than one dated backup, including one on a different device. A ZIP contains readable files.
 5. Export before uninstalling, clearing app storage, changing between review and release builds or changing signing keys. If an update is refused, keep the old installation until the backup has been checked. Storage pressure can also remove local data. Reconnecting to a server alone cannot recover unsent work.
@@ -98,8 +98,12 @@ On Android 10 and later, the emulator also runs `documentRoundTrip`. This test s
 With Chromium installed, JDK 25 available and a matching production web build, run this from the repository root. Point it at a trusted review APK.
 
 ```sh
-node mobile/scripts/web-integration.mjs --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk
+node mobile/scripts/web-integration.mjs --apk mobile/android/app/build/outputs/apk/debug/app-debug.apk --store
 ```
+
+The optional `--store` flag rehearses the journal, graph, search and tasks sequence without creating store images. Take the actual [listing screenshots](../mobile/store/README.md) on Android.
+
+The [layout check](../mobile/scripts/resizing.mjs) sets 26px text, spaced sans serif, high contrast, reduced motion and dark mode. It enters Unicode offline, resizes a touch browser to a shorter viewport, scrolls the formatting strip, taps **Done** in landscape, checks the reader at phone and tablet sizes and reopens it offline. Browser resizing cannot verify a system keyboard, hardware rotation or TalkBack. The [instrumentation test](../mobile/android/app/src/androidTest/java/io/github/jnathan34/folio/DeviceChecks.java) uses an Android touch event for **Done** on compact screens.
 
 The [package reader](../mobile/scripts/checked-package.mjs) checks each required file against the local mobile build before running its APK copy in a touch browser. A [JVM test](../mobile/scripts/ExportProbe.java) receives the editor's actual offsets and chunks and uses the production `ShellRules` and `StagedExport` classes. It interrupts a write, repeats the copy to a separate file, verifies its digest, refuses a changed readback and checks temporary file cleanup. The test then imports the separately written ZIP into two offline browser profiles. The picker, Capacitor transport, system bars and browser sign-in use fixtures. This check complements the instrumented Android run.
 

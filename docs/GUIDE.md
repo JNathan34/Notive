@@ -24,6 +24,8 @@ For connected vaults see [cloud setup](CLOUD.md) and [self-hosting](HOSTING.md).
 
 Use **New note** and choose a name and folder. **Source** shows Markdown punctuation, **Edit** adds live decorations and **Read** shows the rendered document. Select text and use the formatting controls. Drop a file into the editor or paste an image. The note contains a reference to a separate attachment. Loading a note never runs an imported community plugin.
 
+On a phone, tap **Done** next to the formatting controls to return to navigation without leaving the note. In a very short landscape window, tap the text to bring back the formatting controls. Swipe sideways along the controls to reach **Attach files**.
+
 Add up to 32 files at once, each up to 96 MiB and at most 256 MiB combined. **Cancel** stops the read before saving. The attachments and their links go into the original note in one transaction. An edit to that note can stop the transfer, in which case re-open it and try again. Duplicate names get a numeric suffix.
 
 Open an attachment from the file tree. Compatible images, audio and video use local browser decoders. The text viewer shows the first 100,000 bytes. PDFs up to 32 MiB use an on-device, one-page viewer. Use the arrows to change pages, zoom to enlarge type and **Fit** to return to the column width. **Page text** shows extracted text for the current page when available. Scans without a text layer need separate OCR. The viewer omits forms, annotations and external resources. Complex fonts or encoded images can be missing. A password-protected, unsupported, damaged or larger document still has a **Download attachment** button. Open only trusted files in another application.
