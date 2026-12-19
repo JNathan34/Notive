@@ -2,7 +2,9 @@
 
 **For the owner of Notive.** People can create a Notive account with a passkey and use local vaults without registering an app. The account identifies them when they return. Signing in by itself leaves notes on their device. Each storage connection needs a separate registration and a successful test against the chosen service.
 
-Start with **one test app** below. Use a permanent owner account for the registration and a separate, empty storage account for testing. Keep the resulting values in your private password manager until the isolated service is ready. There is no need to send anyone an ID, secret, consent URL or screenshot. The review hostname and the public callbacks below are prepared addresses. **The storage connections are disabled and live consent is unverified.**
+**19 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) is live. The owner approved Google’s user data policy, the support address and a single tester. Drive is enabled there with the test web client and `drive.file`. The login redirect and private access gate passed. Consent, the callback and file tests still need a human tester. Microsoft and Dropbox need developer sign-in. Public storage sign-in remains off.
+
+Use an established owner account for each registration. Prefer separate empty accounts for testing. Use only new disposable vaults. Keep identifiers and secrets in approved private storage and enter them directly in the intended Cloudflare service. Keep all credentials and consent links out of messages and screenshots.
 
 ## Start with the test address
 

@@ -1,5 +1,12 @@
 # Change log
 
+## 0.1.0 · Private build 2 · 19 December 2026
+
+- Added optional passkey accounts with recovery, device pairing and session controls on the public website. Notes stay local until the user chooses a connection.
+- Added per-provider availability, retry controls and Drive privacy information. Provisioned a separate access-controlled Google test integration. Public provider access remains off.
+- Matched the Windows title bar and controls to the active screen and theme. Added a signed update feed, manual checks, optional daily reminders and offline package verification for Windows and Android.
+- Verified the Android review upgrade in an emulator and both Linux packages on separate offline Docker engines. Refreshed the installer checksums and operator handbook.
+
 ## 0.1.0 · Private review · 12 December 2026
 
 - Fixed recovery when several notes cannot be saved. The warning explains a full storage quota, identifies a different affected file and lets you save a separate copy of every pending draft. [Recovery steps](docs/GUIDE.md#when-a-save-fails).

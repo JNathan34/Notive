@@ -4,7 +4,7 @@ The shared website uses [Cloudflare](CLOUDFLARE.md). This optional Docker profil
 
 **Private deployment recipe.** This is the operator path. A person using the hosted edition opens the site or installs a configured app. They can work locally or choose a storage account on the provider’s own screen. No developer credentials belong in the client.
 
-The [private server guide](HOSTING.md) covers the simpler single-owner edition, including existing reverse proxies, ZimaOS and port mappings. This profile is for a dedicated Linux Docker host where Caddy can own HTTP and HTTPS. It has passed a [localhost HTTPS drill](https://github.com/JNathan34/folio/actions/runs/49006786592) on independent x64 and ARM64 Linux runners. It has no assigned public address or customer accounts.
+The [private server guide](HOSTING.md) covers the simpler single-owner edition, including existing reverse proxies, ZimaOS and port mappings. This profile is for a dedicated Linux Docker host where Caddy can own HTTP and HTTPS. It has passed a [localhost HTTPS drill](https://github.com/JNathan34/Notive/actions/runs/49006786592) on independent x64 and ARM64 Linux runners. It has no assigned public address or customer accounts.
 
 ## What runs
 

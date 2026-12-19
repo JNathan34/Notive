@@ -14,7 +14,7 @@ For a separate installed application see [Windows x64 and ARM64](../apps/desktop
 
 You can keep using local vaults without signing in. A Notive account gives you a profile and a way to recognise your devices. It does not copy a vault between devices, back it up or lock the local copy. Google Drive, OneDrive and Dropbox need [separate setup by the operator](SETUP.md).
 
-1. On the shared site choose **Sign in** or open **Account** from the welcome screen. In a vault, open **Settings → Notive account**. When accounts are available, choose **Create an account** and enter a display name you recognise. Names can repeat.
+1. [Open the account screen](https://notive.plexpoint.uk/app/#account) or choose **Sign in** on the website. In a vault, open **Settings → Notive account**. Choose **Create an account** and enter a display name you recognise. Names can repeat.
 2. Accept the passkey prompt in your browser. Your device handles your PIN or biometric check. Notive receives the public part of the passkey. Keep the passkey in a manager you can access again. To return, choose **Sign in with a passkey** and select the right entry for this site.
 3. Open **Passkeys and recovery** soon after signing in. Add a second passkey or choose **Get recovery code**. Save it separately in a secure place. The code is shown once and can replace all the passkeys on your account. Replacing the code cancels the old one.
 4. In the Windows or Android app, choose **Account → Continue in browser**. Confirm the address and account in your browser. Enter the eight digits from the app and approve this device. Return to the app. Requests expire after ten minutes. Decline any request you did not start.

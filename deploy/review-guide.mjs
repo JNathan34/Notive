@@ -34,7 +34,7 @@ const group = (i) => (i < 4 ? 0 : i < 11 ? 1 : 2)
 const local = new Map(pages.map(([, file, slug]) => [file, slug + '.html']))
 const escape = (x) =>
   x.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const sourceBase = 'https://github.com/JNathan34/folio/'
+const sourceBase = 'https://github.com/JNathan34/Notive/'
 const anchorIndex = new Map()
 const checks = []
 const sample = brand.hostedOrigin + '/welcome/media/Field-atlas.zip'

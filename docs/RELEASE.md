@@ -1,6 +1,6 @@
 # Notive 0.1.0 release review
 
-**Decision · keep private native builds and local storage on the public site.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). The shared edition runs on Cloudflare with static assets. No hosted provider, public installer, store listing, published container, licence selection or personal-server deployment is included.
+**19 December 2026 · private build 2.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). Optional passkey accounts are live. Local vaults stay in the browser. Provider sign-in is limited to a separate test service. There is no public installer, store listing, published container, licence selection or personal-server deployment.
 
 ## Private delivery
 
@@ -9,20 +9,20 @@
 | Browser and PWA                                 | [Install](GUIDE.md#install-and-open-offline)               | Chrome 159 installed the earlier live build and verified Unicode ZIP bytes. On the latest build, Edge 159, Chrome 159 and Chromium 160 passed standalone installation, two cold offline starts, recovery, update and reconnect locally. |
 | `Notive_0.1.0_x64-setup.exe`                    | [Windows](../apps/desktop/README.md)                       | Unsigned NSIS. Windows 11 x64, WebView2, restart, folder and credential checks passed. Default-browser dispatch, real desktop clipboard and physical display changes remain open.                                                       |
 | `Notive_0.1.0_arm64-setup.exe`                  | [Windows on Arm](../apps/desktop/BUILD.md)                 | Unsigned NSIS. Cross-built application and matching WebView loader inspected. Owner deferred execution.                                                                                                                                 |
-| `Notive-0.1.0-review.apk`                       | [Android](MOBILE.md)                                       | Test key and separate application ID. Earlier API 36 emulator pass, subsequent local build. Check exact evidence below. No Samsung or Pixel hardware run.                                                                               |
+| `Notive-0.1.0-review.apk`                       | [Android](MOBILE.md)                                       | Separate review ID and test certificate. Android 16 passed restart, document, backup, handoff and replacement-install checks in software emulation. No Samsung or Pixel hardware run.                                                   |
 | `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)             | Unsigned release bundle. The review APK is the installable file.                                                                                                                                                                        |
 | `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                                    | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                                                        |
 | Private Docker images and source                | [Offline setup](HOSTING.md#start-a-supplied-private-image) | Each Linux architecture has a compressed image, local-only Compose file, ZimaOS template and backup helper. Protect all four volumes.                                                                                                   |
-| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration)       | Dropbox App Folder, limited Google Drive and OneDrive app storage have simulated checks. Personal and organisational Microsoft accounts need independent real checks.                                                                   |
+| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration)       | Google’s private registration reached sign-in. File checks remain unverified. Dropbox App Folder and both Microsoft account types still need live testing.                                                                              |
 | MCP                                             | [Client setup](MCP.md)                                     | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                                            |
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact nine private packages. Rebuilds can differ, particularly for native installers. From the review folder with the four platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
 
 ### Windows and Android only
 
-The smaller `Notive-0.1.0-Devices.zip` contains both Windows installers, the Android review APK, the Field atlas ZIP, notices and setup instructions. Its SHA-256 is `7ea14f87d54af4e1f2d4c39d6c8bd63dec840854d3c37d74d6407783fa129339`. Extract it before opening `START-HERE.txt`. Copy the APK and the sample ZIP to a disposable Android phone separately. Compare each installer with the private record above. These native packages, portable files and the static site were built from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac).
+Extract the private `Notive-0.1.0-Devices.zip` and start with `START-HERE.txt`. It includes both Windows installers, the Android review APK, three signed update records, the Field atlas sample, notices and installation help. Its SHA-256 is `507f41aa041d394b2b18c0a259806e0744afafa67d8ea360c58830afa43467fa`. Keep the original file names when using [verified updates](UPDATES.md). The first upgrade to build 2 uses the installer directly.
 
-The two Linux entries in the list currently identify the earlier `82f57ec` offline images for comparison only. Keep them off any service. The password change fix is in the newer source and the replacement images are under test.
+The private Windows, Android, portable and Docker builds use [a75d112](https://github.com/JNathan34/Notive/commit/a75d11235ee3bd78cb52edf9a04a4dd5f8df2ddf). Both offline images include the password-change fix and passed fresh-engine load, restart, recovery and rollback. The shared site uses [d2382dd](https://github.com/JNathan34/Notive/commit/d2382dd692971b36a5f8b407e9deb6d4b8103f73). The private review gate uses [831f108](https://github.com/JNathan34/Notive/commit/831f108fe913c88e67c77e12967205eb5e9c8aa4). Check the accompanying source inventory for the final documentation and packaging revision.
 
 ## Offline review folder
 
@@ -37,7 +37,7 @@ node tests/manual/review.mjs "$REVIEW_DIR"
 node tests/manual/guide.mjs "$REVIEW_DIR/Guide"
 ```
 
-The [handbook](../deploy/review-guide.mjs) converts 13 chapters into self-contained local pages. Its [checks](../tests/manual/guide.mjs) follow local links, compare section anchors, check the page layout at five sizes and test keyboard navigation. The [index generator](../deploy/review-page.mjs) checks all nine package digests against the private record and compares the sample ZIP to the repository copy, verifies local links, embeds the fonts and Windows screenshot and refuses to overwrite an existing index. The [browser check](../tests/manual/review.mjs) uses offline Chromium and WebKit, both themes, keyboard operation, widths from 320 to 1440 pixels and targeted axe checks. It verifies the [file checker](../deploy/review-verify.js) against an intact APK, a single flipped bit, a short file, a wrong name and a simulated read failure. It also exercises a large Linux image in Chromium. The page permits only the bundled script by hash and blocks network connections from that script. A matching checksum is useful only when its source is trusted. Keep the signed distribution decision separate.
+The [handbook](../deploy/review-guide.mjs) converts 15 chapters into self-contained local pages. Its [checks](../tests/manual/guide.mjs) follow local links, compare section anchors, check the page layout at five sizes and test keyboard navigation. The [index generator](../deploy/review-page.mjs) checks all nine package digests against the private record and compares the sample ZIP to the repository copy, verifies local links, embeds the fonts and Windows screenshot and refuses to overwrite an existing index. The [browser check](../tests/manual/review.mjs) uses offline Chromium and WebKit, both themes, keyboard operation, widths from 320 to 1440 pixels and targeted axe checks. It verifies the [file checker](../deploy/review-verify.js) against an intact APK, a single flipped bit, a short file, a wrong name and a simulated read failure. It also exercises a large Linux image in Chromium. The page permits only the bundled script by hash and blocks network connections from that script. A matching checksum is useful only when its source is trusted. Keep the signed distribution decision separate.
 
 ## Compatibility and recovery
 
@@ -84,7 +84,7 @@ Save just that tag using Docker's image save command and gzip in a fresh private
 
 ## Release process
 
-All workflows require a manual dispatch. The owner selected local checks only. Keep the [application and container](../.github/workflows/verify.yml), [Windows](../.github/workflows/desktop.yml) and [Android](../.github/workflows/mobile.yml) workflows idle. Their job definitions build private artifacts and do not publish a release. The latest historical [Verify](https://github.com/JNathan34/folio/actions/runs/49007780403) and [Android](https://github.com/JNathan34/folio/actions/runs/49007802946) runs cover `69757d5`. Later checks are recorded separately.
+All workflows require a manual dispatch. The owner selected local checks only. Keep the [application and container](../.github/workflows/verify.yml), [Windows](../.github/workflows/desktop.yml) and [Android](../.github/workflows/mobile.yml) workflows idle. Their job definitions build private artifacts and do not publish a release. The latest historical [Verify](https://github.com/JNathan34/Notive/actions/runs/49007780403) and [Android](https://github.com/JNathan34/Notive/actions/runs/49007802946) runs cover `69757d5`. Later checks are recorded separately.
 
 For an approved candidate, update the version in the root, independent package locks, Rust crate and lock, Tauri settings, Android version name and [shared build number](../packages/core/build-number.txt). Follow the [signed update procedure](UPDATES.md) before replacing the public records. Run `npm run check:docs` and the [local checks](../CONTRIBUTING.md#before-review). Use a clean commit, write [release notes](../CHANGELOG.md) and capture the commit, lockfiles, tool versions, target, signatures, tests, known issues and rollback path. Rehearse [Windows signing](../apps/desktop/BUILD.md) and [Android signing](MOBILE.md) in a protected environment. Review dependency notices, archive hashes and metadata after signing. Keep the reviewed source and release checksums separately from signing keys.
 
@@ -94,7 +94,7 @@ An owner decision is required for the licence, terms, privacy notice, monitored 
 
 The clean private main branch and origin both resolved to `33ee829bc224aac9ecf8b25f2df0d06385cd05fe`. Git verified the entire 14-commit history and 241 tracked files. The separate R5 bundle and launcher are historical inputs. Leave them and existing user vaults intact.
 
-[Verify 48992803958](https://github.com/JNathan34/folio/actions/runs/48992803958) failed Prettier on package.json. The dependency audit passed. The native Linux AMD64 and ARM64 Docker builds reached healthy status then failed the immediate post-restart curl probe. Later app checks were skipped.
+[Verify 48992803958](https://github.com/JNathan34/Notive/actions/runs/48992803958) failed Prettier on package.json. The dependency audit passed. The native Linux AMD64 and ARM64 Docker builds reached healthy status then failed the immediate post-restart curl probe. Later app checks were skipped.
 
 The workstation runs Windows 11 Pro x64. Its global Node is 24.16.0. A separate checksum-verified [Node 26.15.0 LTS](https://nodejs.org/en/blog/release/v26.15.0) with npm 11.21.3 matches the workflow. Android Studio, SDK and emulator files are present. No working Docker CLI, WSL distribution, Rust toolchain, macOS or Xcode was found at baseline.
 
@@ -110,10 +110,10 @@ Check an item only after recording the environment and observed result. A fixtur
 - [x] Polish the responsive application and publishable site with actual synthetic-vault screenshots and accessibility checks.
 - [x] Verify installed offline launch, editing, reopen, update, reconnect and recovery with the production worker.
 - [x] Produce a Windows installer and check installation, local files, offline persistence, restart and recovery.
-- [x] Build the Android APK and unsigned bundle. Verify install and offline restart on the earlier API 36 emulator build.
+- [x] Build the Android APK and unsigned bundle. Verify offline restart, documents, install handoff and a replacement installation on the API 36 emulator.
 - [x] Verify Windows x64 pairing with a separate browser, OS credentials and approved return. Check the Android handoff intent and Keystore on the emulator.
 - [x] Verify restricted-scope cloud adapters and callback handling with local fixtures.
-- [ ] Repeat the new Android document and system bar tests on a device. Validate with an actual Samsung or Google phone and live provider approval.
+- [ ] Repeat the Android checks on real Galaxy and Pixel hardware and complete provider approval.
 - [ ] Verify Windows ARM64 execution on owner hardware when requested. The installer and WebView loader have passed package inspection.
 - [ ] Run a live Dropbox App Folder test on isolated HTTPS.
 - [ ] Run a live Google Drive drive.file test on isolated HTTPS.

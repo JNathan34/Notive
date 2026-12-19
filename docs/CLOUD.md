@@ -1,6 +1,6 @@
 # Cloud storage
 
-**Hosted storage connections are off.** [Notive accounts](GUIDE.md#your-notive-account) and storage consent are separate. The [web app](https://notive.plexpoint.uk/app/) keeps local vaults on the device. The owner can [prepare Google Drive, OneDrive and Dropbox](SETUP.md) using the exact test and production callbacks. All three adapters have passed synthetic provider checks on Node and the local Workers runtime. Each provider still needs isolated credentials, consent and independent byte comparisons on HTTPS. See the [exact Cloudflare callbacks and operator steps](CLOUDFLARE.md#isolated-sign-in-review).
+**Public storage sign-in is off.** [Notive accounts](GUIDE.md#your-notive-account) are available on the [web app](https://notive.plexpoint.uk/app/). Creating one leaves vaults on the device. The [private test service](CLOUDFLARE.md#isolated-sign-in-review) has a Google test registration and reaches Google sign-in. Consent and live file comparisons are pending. OneDrive and Dropbox still need their [own registrations](SETUP.md). The three adapters passed synthetic provider checks on Node and the local Workers runtime. None has completed real-account acceptance.
 
 | Storage            | What the app can see                                         | Live verification still needed                                                                   |
 | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |

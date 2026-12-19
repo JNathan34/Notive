@@ -491,7 +491,8 @@
               <h3>{{phoneIcon}} Android</h3>
               <p>
                 Use the review APK on a spare phone or tablet with Android 8 or later and a current
-                WebView. It uses a test signature. Physical Galaxy and Pixel testing is pending.
+                WebView. This test-signed build passed an Android 16 emulator upgrade. Physical Galaxy
+                and Pixel testing is pending.
               </p>
               <div class="files">{{phone}}</div>
               <a class="guide" href="Mobile/INSTALL.txt">Android installation guide</a>
@@ -522,8 +523,8 @@
             Try the <a href="Evidence/Field-atlas.zip" download>Field atlas sample</a> first. Each app
             keeps a separate copy. Export a ZIP before changing devices or
             <a href="Guide/updates.html">installing an update</a>. A Notive account alone doesn’t sync
-            your files. Google Drive, OneDrive and Dropbox are pending
-            <a href="Guide/setup.html">owner setup</a> and real-account testing.
+            your files. Public sign-in to Google Drive, OneDrive and Dropbox is off. See
+            <a href="Guide/setup.html">storage setup and test status</a>.
           </p>
         </aside>
         <details id="checksums">
@@ -540,7 +541,7 @@
           </div>
           <p>
             Compare the digest below with the
-            <a href="https://github.com/JNathan34/folio/blob/main/docs/review-{{version}}.sha256"
+            <a href="https://github.com/JNathan34/Notive/blob/main/docs/review-{{version}}.sha256"
               >trusted private record</a
             >. A match confirms that the file has the expected bytes. It cannot establish who published
             it.

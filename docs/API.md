@@ -2,6 +2,8 @@
 
 ## Hosted passkey accounts
 
+On the shared service, `GET /availability.json` describes the accounts and storage choices before sign-in. A `storage` value of `local` means no hosted provider connection is offered. With `broker`, request `GET /api/v1/setup` to obtain the enabled provider names. The private test origin also requires a review cookie in a browser. Read both endpoints fresh. A network error leaves availability unknown.
+
 The [hosted account service](CLOUDFLARE.md#passkey-accounts) adds the following routes under `/api/v1/auth` on Cloudflare. They are separate from the Node contract in [OpenAPI](openapi.json). A browser sends the matching HTTPS origin, a secure cookie, JSON request bodies and `X-Folio-Client: 1`. No account operation needs a note or vault body.
 
 | Route                    | Purpose                                                                                                                        |

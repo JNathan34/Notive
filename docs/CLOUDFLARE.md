@@ -4,21 +4,17 @@
 
 ## What is live
 
-The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `a5be7659-0258-4eed-9b9f-cf73917944e6` from [1a3237c](https://github.com/JNathan34/folio/commit/1a3237c4c86870f8ffe6c9e22da4eb525c03c7b0). The editor keeps **Done** within reach on short screens. If the device runs out of storage, each unsaved note can be copied separately. Cloudflare uploaded 16 files and reused 50. The [upgrade and rollback tests](#site-updates) passed locally using the previous and current exports. All checks after the initial deployment ran locally.
+On 19 December 2026, version `3619dd8c-1bc1-4fab-80f5-b9f1c8e6590f` from [d2382dd](https://github.com/JNathan34/Notive/commit/d2382dd692971b36a5f8b407e9deb6d4b8103f73) reached the shared site. [Passkey signup and login](https://notive.plexpoint.uk/app/#account) are available. The website and editor use static assets. Account requests go to a Worker with a SQLite Durable Object. On Windows we checked eleven HTTPS responses against the local files and exercised the storage options, retry, setup guidance and account entry in Chromium. In a fresh Chromium profile with a virtual authenticator, a disposable account registered on the live service, survived a reload, signed out and signed back in. Only that new empty account was removed. The original login then failed as expected. Recovery and device approval were exercised in the local runtime.
 
-The private `Hosting` folder contains `Notive-0.1.0-static.zip` (SHA-256 `b0a14b6edc99c77532206c7b6c501d360beec10439b5cb5e46091e5880f303e8`) and `Notive-09169b9-previous-static.zip` (SHA-256 `0243cd6437b1deaf7788beae9eab99dddc29272daa50f8871faaba9a47b99c39`). Keep both archives private. The rollback target is deployment `cf6a2bb5-a634-4d16-aa46-e3d249c63d94`, version `7adaa563-25bf-4b2d-87a5-49b9d2c7f6a9` from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac). That build improved ZIP imports, exports and cancellation.
+**Vaults stay local.** Creating a profile leaves notes in this device’s browser storage. The public site has no storage credentials, active provider callbacks or hosted MCP. Its manifest reports `{"storage":"local","accounts":"passkey"}`. The private Docker installation and native packages stay separate. The public webpages are accessible to anyone with the address.
 
-The previous graphics update `d97aaa75-f3e2-4b17-ac0e-c4060b3e2041` from [52d10da](https://github.com/JNathan34/folio/commit/52d10da9ac5a6adaf30bd468febfc69df305004e) reduced the size of two illustrations.
+The private `Hosting` directory contains the current `Notive-0.1.0-static.zip` and the previous `Notive-f276b7f-previous-static.zip`. Both contain 72 files under `accounts/`. The previous Worker version was `1b65a652-aff6-47ca-a911-af7da8a2c3b0`. Check `SHA256SUMS` and `assets.sha256` before use. Neither snapshot contains the account database, deployment secrets or a complete Worker. Use the [account recovery procedure](#pausing-accounts-safely) when restoring service.
 
-The earlier version `2546430b-c76a-4b3e-8380-9241b33a3ebe` from [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52) fixed search results when Enter is pressed before indexing finishes. Cloudflare uploaded 15 changed files and reused 51. Chrome 159 and Chromium 160 passed the [two-build upgrade check](#site-updates) on loopback.
-
-Earlier that day, Cloudflare version `3c82a5b6-0c30-44b5-9dd5-e80c38a25e5a` published the site and app from [b14c98e](https://github.com/JNathan34/folio/commit/b14c98e03d03cc3f3064c7838efb6da118380857). All 66 asset responses matched the build. Installed Chrome 159 reopened twice offline, saved a Unicode note and recovered its bytes from the exported ZIP.
-
-**Vaults stay local.** Opening the site involves normal web requests to Cloudflare. Writing a local note does not send that note to the host. The site has no server script, provider credentials, device approval service, hosted sync or MCP. Its availability file reports `{"storage":"local"}`. The Git repository, installers and private Docker service remain separate. The public pages request no indexing. Anyone with the address can open them.
+The [private test deployment](#isolated-sign-in-review) is independent. Its Google registration has reached the official sign-in endpoint. An account grant and a file transfer remain unverified.
 
 ### Cost boundary
 
-The zone and Workers dashboard showed the free plans at deployment. The live site uses [free static requests](https://developers.cloudflare.com/workers/platform/pricing/) on the existing domain. No additional domain, storage subscription, tunnel to a personal server or paid service was ordered. Keep the free plans. Recheck account-wide usage and add-ons before enabling dynamic traffic.
+The existing zone and Workers service were on free plans at deployment. Static assets, dynamic requests and storage have [different limits](https://developers.cloudflare.com/workers/platform/pricing/). No plan upgrade, paid domain, personal-server tunnel or paid add-on was ordered. Keep the free plans and confirm account-wide usage before adding traffic.
 
 Each future broker call could involve multiple database calls and provider subrequests. Review [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [free quotas](https://developers.cloudflare.com/durable-objects/platform/pricing/). Quota exhaustion can interrupt requests or delay cleanup. Pause new traffic and protect pending local edits if a limit is reached. Local runtime tests do not establish hosted capacity. Do not upgrade to bypass a quota.
 
@@ -36,14 +32,14 @@ npm run check:workers
 
 [Staging](../cloudflare/stage.mjs) recreates generated assets inside `cloudflare/.wrangler`. [Compilation](../cloudflare/compile.mjs) checks types and runs local Wrangler dry runs. The tests use workerd, local SQLite, synthetic provider HTTP and a loopback HTTPS origin with Chromium. They never publish a version or complete live consent.
 
-| Configuration in `cloudflare/` | Destination                         | Scope                                                                                                                                  |
-| ------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `.wrangler/site-only.json`     | Static preview                      | Historical static service. Unsuitable for a route with active storage classes.                                                         |
-| `.wrangler/accounts.json`      | `notive.plexpoint.uk`               | Optional passkey signup and device approval. Vaults remain local. No secret bindings.                                                  |
-| `.wrangler/paused.json`        | Same site                           | Emergency account pause. Preserve the directory and keep local use available.                                                          |
-| `.wrangler/isolated.json`      | Proposed `notive-test.plexpoint.uk` | Separate `notive-test` Worker, private access gate, test-only registrations and separate database. No hostname provisioned by a build. |
-| `.wrangler/notive.json`        | `notive.plexpoint.uk`               | Future public broker. Storage requires registration, independent testing and secure provisioning. Hold for approval.                   |
-| `wrangler.jsonc`               | None                                | Local template for binding types and review tests. No route or preview address.                                                        |
+| Configuration in `cloudflare/` | Destination                | Scope                                                                                                                                 |
+| ------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `.wrangler/site-only.json`     | Static preview             | Historical static service. Unsuitable for a route with active storage classes.                                                        |
+| `.wrangler/accounts.json`      | `notive.plexpoint.uk`      | Optional passkey signup and device approval. Vaults remain local. No secret bindings.                                                 |
+| `.wrangler/paused.json`        | Same site                  | Emergency account pause. Preserve the directory and keep local use available.                                                         |
+| `.wrangler/isolated.json`      | `notive-test.plexpoint.uk` | Separate live Worker with private access, test-only registrations and an independent database. Building locally makes no DNS changes. |
+| `.wrangler/notive.json`        | `notive.plexpoint.uk`      | Future public broker. Storage requires registration, independent testing and secure provisioning. Hold for approval.                  |
+| `wrangler.jsonc`               | None                       | Local template for binding types and review tests. No route or preview address.                                                       |
 
 The shared site serves the website at `/`, the app at `/app/` and help at `/welcome/help/`. Only hashed bundles get immutable caching. The offline shell excludes the public homepage, API, OAuth, availability and pairing responses. [Headers](../cloudflare/_headers) apply to assets. The broker sets separate restrictions on dynamic responses.
 
@@ -66,11 +62,11 @@ To restore a paused account-only service, first reproduce the issue with an isol
 Before updating, unpack a trusted copy of the previous static archive outside the project. Run the [local upgrade exercise](../cloudflare/check-upgrade.mjs) from the repository root with two different builds.
 
 ```sh
-node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/accounts
-node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/accounts chrome
+node cloudflare/check-upgrade.mjs ../previous/accounts cloudflare/.wrangler/accounts
+node cloudflare/check-upgrade.mjs ../previous/accounts cloudflare/.wrangler/accounts chrome
 ```
 
-The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. For the rollback drill, reverse the two directories in both commands. Keep the old archive until recovery checks pass. Both directions passed with the `09169b9` and `1a3237c` archives in Chrome 159 and Chromium 160. These local tests never move the live route.
+The second command needs a local Chrome installation. Both use disposable profiles on loopback. Two windows load the previous version and a lazy view while the next worker waits. After closing both, the test searches offline and compares the exported note with its original UTF-8 bytes. Reverse the asset directories for a local rollback rehearsal. Chrome 159 and Chromium 160 both passed the upgrades from `1a3237c` to `f276b7f` and from there to `d2382dd`. Both also passed a local rollback from `d2382dd` to `f276b7f`. These exercises leave the live route and account database untouched.
 
 Confirm the account, existing version, free plans, route, Worker name and bindings in **Cloudflare → Workers & Pages → notive**. Stop on any unexpected existing service or changed resource. Use the specific configuration for the target.
 
@@ -83,7 +79,9 @@ Only deploy the reviewed account build to the intended site with explicit author
 
 ## Isolated sign-in review
 
-Use [the owner registration guide](SETUP.md) to start with one provider and an empty test account. Ordinary users will only need the provider's official consent screen and the vault chooser. No ordinary user supplies developer credentials.
+The private site is already provisioned. Version `7b184a66-bed8-41ab-86f5-9be2429e5635` from [831f108](https://github.com/JNathan34/Notive/commit/831f108fe913c88e67c77e12967205eb5e9c8aa4) accepts a review passphrase on [the test site](https://notive-test.plexpoint.uk/app/). The login form uses same-origin referrers to retain the POST origin. The rest of the private service sends no referrer. A clean Chromium profile verified entry and only Google Drive showed **Connect**. The [operator instructions](SETUP.md) specify the remaining steps. A test registration is never a public registration.
+
+For a new independent test installation, follow the sequence below. For this site, preserve the existing worker, host, classes, secret bindings and application identity.
 
 1. Confirm that the proposed review hostname and Worker are unused in **DNS → Records**, **Workers & Pages** and Worker routes. A [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) can create DNS records and a certificate. Do not replace an existing route. Keep the personal server separate.
 2. Follow the exact fields for [Dropbox](CLOUD.md#dropbox), [Google Drive](CLOUD.md#google-drive) or [OneDrive](CLOUD.md#microsoft-onedrive). Use a separate confidential web registration for each environment. Enter the test redirect verbatim. No native client secret or app redirect is required.

@@ -2,9 +2,9 @@
 
 Notive 0.1.0 is available for private evaluation. The [public website and local web app](CLOUDFLARE.md) are live. See [release evidence](RELEASE.md) for what has already passed and the [original plan](PLAN.md) for the initial order of work.
 
-## Before enabling shared sign-in
+## Before enabling public storage sign-in
 
-1. Keep the static site independent of the private server. Prepare a separate, access-restricted HTTPS review service on Cloudflare only after confirming it has no chargeable features. Configure the broker key and one set of test credentials in the hosting secret store. Rehearse a cold recovery with synthetic data and verify account revocation and access restrictions.
+1. Keep the shared passkey service, isolated Cloudflare test site and private server separate. The test site has its own keys and a Google test registration. Complete the other registrations, rehearse recovery with disposable data and verify revocation and access restrictions.
 2. Run the [live account checks](CLOUD.md#required-live-checks) for Dropbox App Folder, Google Drive `drive.file`, OneDrive Personal and OneDrive work or school separately. Verify consent and restrictions, external changes, two-device conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
 3. Test each approved provider on Windows and Android using the external browser. Check interrupted consent, account mismatch, cancellation, invalid or replayed proofs and reconnection after revocation.
 4. Confirm callback redaction, rate limits, data retention, restore drills, monitoring, incident ownership, service quotas and a tested return to local-only service. Review privacy and support wording with the owner. Keep provider access gated until these steps are complete.
@@ -12,7 +12,7 @@ Notive 0.1.0 is available for private evaluation. The [public website and local 
 ## Before distributing native apps
 
 - Test the Windows ARM64 installer on the owner's laptop when requested. Check a signed installer and payload on both Windows architectures, including the default browser, real clipboard, multiple displays, interruption and rollback.
-- Repeat the newest Android document and theme cases on an emulator or phone. On a Galaxy and a Pixel, include real system pickers, keyboard resizing, rotation, large text, TalkBack, offline process death, queued transfers and restart. Review the upload key and store listing separately.
+- Repeat the emulator’s Android document and theme cases on a Galaxy and a Pixel. Include real system pickers, keyboard resizing, rotation, large text, TalkBack, offline process death, queued transfers and restart. Review the upload key and store listing separately.
 - Check independent backups on a copy of a realistic vault. Confirm free space, Unicode and case-sensitive path behaviour. Repeat the [browser quota drill](VALIDATION.md#storage-pressure-and-unsaved-drafts) on target hardware. Check physical storage exhaustion, manual recovery after eviction, screen readers and keyboard navigation.
 - Recheck package and image advisories. Verify third-party notices, licence obligations, signed checksums, the [signed update path](UPDATES.md) and the owner-approved distribution channel. No software licence or public build has been approved.
 

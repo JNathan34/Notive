@@ -14,8 +14,8 @@
   <a href="docs/RELEASE.md">Release status</a>
 </p>
 <p align="center">
-  <a href="https://github.com/JNathan34/folio/actions/workflows/verify.yml"><img src="https://github.com/JNathan34/folio/actions/workflows/verify.yml/badge.svg?branch=main" alt="Latest Verify workflow run"></a>
-  <a href="https://github.com/JNathan34/folio/actions/workflows/mobile.yml"><img src="https://github.com/JNathan34/folio/actions/workflows/mobile.yml/badge.svg?branch=main" alt="Latest Android workflow run"></a>
+  <a href="https://github.com/JNathan34/Notive/actions/workflows/verify.yml"><img src="https://github.com/JNathan34/Notive/actions/workflows/verify.yml/badge.svg?branch=main" alt="Latest Verify workflow run"></a>
+  <a href="https://github.com/JNathan34/Notive/actions/workflows/mobile.yml"><img src="https://github.com/JNathan34/Notive/actions/workflows/mobile.yml/badge.svg?branch=main" alt="Latest Android workflow run"></a>
 </p>
 
 Notive keeps notes, attachments and canvases together in a vault. Type `[[Water quality]]` in a field journal, follow the link to your measurements and see every other note that refers to them. Work without an account, then export ordinary files when you want to take them elsewhere.
@@ -34,7 +34,7 @@ _The Field atlas sample in the running app. [Download the notebook](https://noti
 3. Wait for **Ready offline**. In a supported browser use the install command and reopen the app offline.
 4. Choose **Export vault** to save a ZIP outside the app. Keep an independent copy. Clearing browser or app data can erase a local vault.
 
-The shared [Cloudflare site](docs/CLOUDFLARE.md) currently saves locally. Each device and browser profile has its own copy. Hosted provider sign-in is off. For a private synced vault use the [Docker server](#run-your-own-server).
+You can [create a Notive account with a passkey](https://notive.plexpoint.uk/app/#account) on the [shared site](docs/CLOUDFLARE.md). Your vault stays in this browser until you export it or set up sync. Google Drive, OneDrive and Dropbox have separate sign-in controls. They’re off on the public site while the [private tests](docs/CLOUD.md) are in progress. For a private synced vault use the [Docker server](#run-your-own-server).
 
 **Already installed?** On Windows and Android, use **Updates** on the welcome screen or **Settings → Check for updates**. See [updating Notive](docs/UPDATES.md) for the first upgrade, optional daily reminders and offline installation.
 
@@ -62,22 +62,22 @@ _The Windows x64 application in WebView2. [See the reader and note details](docs
   <img width="23%" alt="Android task list" src="docs/screenshots/android/04-tasks.jpg">
 </p>
 
-_Android 16 emulator captures from [69757d5](https://github.com/JNathan34/folio/actions/runs/49007802946). All screenshots show synthetic notes in the real applications._
+_Android 16 emulator captures from [69757d5](https://github.com/JNathan34/Notive/actions/runs/49007802946). All screenshots show synthetic notes in the real applications._
 
 </details>
 
 ## Availability
 
-**0.1.0 review · 12 December 2026.** The website is public. Native review packages and source stay private. There is no public binary release or store listing.
+**0.1.0 · build 2 · 19 December 2026.** The website and passkey accounts are live. Source, native installers and images remain private. No store listing or public installer is available.
 
-| Edition               | Get started                                                                                         | Evidence                                                                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | [Live HTTPS](docs/CLOUDFLARE.md). Local installation, offline restart, recovery and update passed in Chrome, Edge and Chromium on Windows.    |
-| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and exercised on Windows 11. Unsigned.                                                                                              |
-| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built and checked inside the installer. Runtime testing deferred. Unsigned.                                                             |
-| Android               | [Install the review APK](docs/MOBILE.md)                                                            | Earlier API 36 emulator pass. Later package built locally. New document and theme checks and physical Galaxy and Pixel runs remain open.      |
-| Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Docker on Linux AMD64 and ARM64. Setup, restart, migration, restore, rollback and HTTPS passed. [Test environments](docs/VALIDATION.md). |
-| Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                               |
+| Edition               | Get started                                                                                         | Evidence                                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | [Live HTTPS](docs/CLOUDFLARE.md). Local installation, offline restart, recovery and update passed in Chrome, Edge and Chromium on Windows.             |
+| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and upgraded on Windows 11. The window controls follow the theme. Signed update records, unsigned installer.                                 |
+| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built. Runtime testing deferred by the owner. Unsigned installer.                                                                                |
+| Android               | [Install the review APK](docs/MOBILE.md)                                                            | Android 16 emulator passed offline editing, document round trips, update handoff and an in-place upgrade. Galaxy and Pixel hardware tests remain open. |
+| Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Docker on Linux AMD64 and ARM64. Setup, restart, migration, restore, rollback and HTTPS passed. [Test environments](docs/VALIDATION.md).          |
+| Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                                        |
 
 The badges link to the latest completed workflow runs. Subsequent checks use local tools. Check the [evidence log](PROGRESS.md) for exact revisions and remaining tests. Before installing a private build, use the [offline file checker](docs/RELEASE.md#offline-review-folder), compare the [private checksums](docs/review-0.1.0.sha256), export existing vaults and read its platform guide.
 
