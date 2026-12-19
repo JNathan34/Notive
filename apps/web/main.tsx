@@ -114,6 +114,17 @@ function App() {
     }
   }, [vaults])
   useEffect(() => theme(prefs, dark), [prefs, dark])
+  const welcome = !v || adding
+  useEffect(() => {
+    // Match the PWA and native caption to the surface touching the window edge.
+    const root = document.documentElement
+    root.dataset.welcome = String(welcome)
+    const chrome = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const colour = getComputedStyle(root)
+      .getPropertyValue(welcome ? '--base' : '--surface')
+      .trim()
+    if (chrome && /^#[0-9a-f]{6}$/i.test(colour)) chrome.content = colour
+  }, [dark, welcome])
   useEffect(() => {
     document.title = v && !adding ? v.name + ' · ' + brand.name : brand.name
   }, [v, adding])

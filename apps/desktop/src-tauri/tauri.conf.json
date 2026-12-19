@@ -16,7 +16,7 @@
         "title": "Notive",
         "width": 1360,
         "height": 850,
-        "minWidth": 700,
+        "minWidth": 480,
         "minHeight": 480,
         "preventOverflow": true,
         "create": false,

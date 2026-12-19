@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod disk;
+mod frame;
 mod names;
 mod pairing;
 
@@ -232,6 +233,7 @@ fn main() {
         .manage(Roots::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            frame::window_appearance,
             pick_folder,
             forget_folder,
             check_folder,
@@ -246,7 +248,8 @@ fn main() {
             pairing::set_session
         ])
         .setup(|app| {
-            WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+            let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .initialization_script(include_str!("frame.js"))
                 .on_navigation(|url| {
                     matches!(
                         (url.scheme(), url.host_str()),
@@ -257,6 +260,8 @@ fn main() {
                 })
                 .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
                 .build()?;
+            let dark = matches!(window.theme(), Ok(tauri::Theme::Dark));
+            frame::paint(&window, dark, false, false, true);
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -42,8 +42,12 @@ const archive = join(scratch, 'Vault.zip')
 const timeout = 20_000
 type Action = (action: 'choose' | 'close' | 'resize', location?: string) => Promise<void>
 
-async function run(work: (page: Page, action: Action) => Promise<void>, tls?: string) {
-  const profile = join(scratch, tls ? 'pairing' : 'profile')
+async function run(
+  work: (page: Page, action: Action, pid: number) => Promise<void>,
+  tls?: string,
+  caption = false,
+) {
+  const profile = join(scratch, caption ? 'appearance' : tls ? 'pairing' : 'profile')
   const marker = join(profile, 'EBWebView', 'DevToolsActivePort')
   await rm(marker, { force: true })
   const child = spawn(program, [], {
@@ -102,7 +106,8 @@ async function run(work: (page: Page, action: Action) => Promise<void>, tls?: st
       await context.setOffline(true)
       assert.equal(await page.evaluate(() => navigator.onLine), false)
     }
-    await work(page, action)
+    assert.ok(child.pid)
+    await work(page, action, child.pid)
     completed = true
   } finally {
     if (child.exitCode === null) {
@@ -115,6 +120,74 @@ async function run(work: (page: Page, action: Action) => Promise<void>, tls?: st
     }
     await browser?.close()
   }
+}
+
+async function checkFrame() {
+  await run(
+    async (page, _action, pid) => {
+      const inspect = async (mode: string) => {
+        await wait(340)
+        const file = fileURLToPath(new URL('./desktop-frame.ps1', import.meta.url))
+        const { stdout } = await promisify(execFile)(
+          powershell,
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-File',
+            file,
+            '-AppPid',
+            String(pid),
+            '-Mode',
+            mode,
+            '-Scratch',
+            scratch,
+          ],
+          { windowsHide: true, timeout: 30000 },
+        )
+        console.log(stdout.trim())
+      }
+      const theme = async (mode: 'light' | 'dark') => {
+        if ((await page.locator('html').getAttribute('data-theme')) !== mode)
+          await button(page, 'Use ' + mode + ' mode').click()
+        await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+      }
+      await expect(button(page, 'Create a local vault')).toBeVisible({ timeout })
+      await page.emulateMedia({ forcedColors: 'none' })
+      await theme('light')
+      await inspect('Light')
+      await theme('dark')
+      await inspect('Dark')
+      await page.evaluate(() => {
+        document.documentElement.dataset.contrast = 'true'
+      })
+      await inspect('Contrast')
+      await page.emulateMedia({ forcedColors: 'active' })
+      await inspect('System')
+      await page.emulateMedia({ forcedColors: 'none' })
+      await page.evaluate(() => {
+        document.documentElement.dataset.contrast = 'false'
+      })
+      await button(page, 'Create a local vault').click()
+      await page.getByLabel('Vault name').fill('Window sample')
+      await button(dialog(page), 'Create vault').click()
+      await expect(page.locator('.prose')).toContainText('Window sample')
+      await inspect('Editor')
+      await button(page.locator('.rail'), 'Settings').click()
+      await button(page, 'Light').click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+      await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#f8f8ff')
+      await inspect('EditorLight')
+      await button(page, 'Dark').click()
+      await button(page.locator('.rail'), 'Files').click()
+      await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#18162a')
+      await inspect('Controls')
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThan(700)
+      await fits(page)
+    },
+    undefined,
+    true,
+  )
+  console.log('PASS  Native Windows caption colours, hit areas and window controls')
 }
 
 async function addVault(page: Page) {
@@ -228,6 +301,7 @@ async function checkExport(page: Page) {
 }
 
 try {
+  await checkFrame()
   await checkPairing(scratch, run)
   for (const location of [folder, different]) {
     await mkdir(location)
