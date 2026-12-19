@@ -1,1 +1,12 @@
-{ "status": "unpublished", "target": "windows-x64" }
+{
+  "release": {
+    "target": "windows-x64",
+    "version": "0.1.0",
+    "build": 2,
+    "delivery": "private",
+    "size": 4819395,
+    "sha256": "f5c8516d38111e58c59263d66ce3fa5c45127ef19e071fd1d1b3d0a57f17cc4d",
+    "notes": "App updates with offline verification, a title bar that follows your theme and Notive account pairing. Drive, OneDrive and Dropbox require provider setup."
+  },
+  "signature": "a21e8a46e34a5385f013e4e18a89d4e227fc2e8d73b2f77740242b7bcbed8a038b77a8a27899c9b46c2b6c307eb523765578725908b7639de10e3520410829c169d83f3b5c10dfb974dce6980b93484132265df5b30eb35516159a579679ac69315754cc4c43a54da781d6079926f010c13c7875f7f721f17cba294e259fdfcf125f593d8cae0623b34d87edc17614061bc2f200706144a01cb8b4b05e05ce18b1c9652f9c3e5dbad41f5bcf48ed76e594018ac67333d1dd5a38eb9f8f46a36d8cd5d36e9fa1df9fe10adb78930e1febe4b27ee20736dde42f5f168ca868d00e1e081b9dc06b2ecefa45bd8943533450face8ea24004aab3e885805cc52cd6a0c10b5d31a66b4bee53ff874047dadeeb0007ed07b572fa7d72455f92d67d5a5b860d517cc555c240211e8fa3d12857155a1b0b25b5ce5cc4464897e17a6bf53a696793e0943d51dab640725faebb3457312c148ee9a1adbeba4e78973166a1acd74e0545585dc523527b2a05cdef2f4b89bcf4b8245bbbd08e08552d62e83b4f"
+}
