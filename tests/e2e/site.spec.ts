@@ -47,7 +47,7 @@ test('the public guide and gallery have working local routes, screenshots and a 
       .evaluateAll((items) => items.map((a) => (a as HTMLAnchorElement).href))) {
       const url = new URL(link)
       if (url.origin === baseURL) targets.add(url.pathname + url.hash)
-      else expect(url.origin + url.pathname).toMatch(/^https:\/\/github\.com\/JNathan34\/folio(\/|$)/)
+      else expect(url.origin + url.pathname).toMatch(/^https:\/\/github\.com\/JNathan34\/Notive(\/|$)/)
     }
     for (const id of await page.locator('[id]').evaluateAll((items) => items.map((a) => a.id)))
       ids.add(route + '#' + id)

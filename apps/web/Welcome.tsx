@@ -1,4 +1,5 @@
 import { HostedAccount } from './HostedAccount.tsx'
+import { hostedWeb, StorageStatus } from './hosted-services.tsx'
 import { UpdateButton } from './NativeUpdates.tsx'
 import { OfflineLabel } from './Availability.tsx'
 import { fileProgress } from './file-progress.ts'
@@ -293,9 +294,17 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
             <div className="separator">Connect storage</div>
             <div className="pickList">
               {providers.map((p) => (
-                <button key={p.id} onClick={() => connect(p.id)}>
+                <button
+                  key={p.id}
+                  onClick={() => connect(p.id)}
+                  aria-label={p.label}
+                  aria-describedby={
+                    hostedWeb() && p.id !== 'server' ? 'storage-status-' + p.id : undefined
+                  }
+                >
                   <span className="providerIcon">{p.icon}</span>
                   {p.label}
+                  <StorageStatus kind={p.id} />
                   <ChevronRight />
                 </button>
               ))}

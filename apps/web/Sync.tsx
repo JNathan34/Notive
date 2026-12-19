@@ -1,3 +1,4 @@
+import { hostedWeb, StorageStatus } from './hosted-services.tsx'
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowRight,
@@ -332,9 +333,15 @@ export function SyncView({
             </p>
             <div className="menu">
               {(Object.keys(providerNames).filter((k) => k !== 'directory') as Remote[]).map((k) => (
-                <button key={k} onClick={() => connect(k)}>
+                <button
+                  key={k}
+                  onClick={() => connect(k)}
+                  aria-label={providerNames[k]}
+                  aria-describedby={hostedWeb() && k !== 'server' ? 'storage-status-' + k : undefined}
+                >
                   <ArrowRight />
                   {providerNames[k]}
+                  <StorageStatus kind={k} />
                 </button>
               ))}
             </div>

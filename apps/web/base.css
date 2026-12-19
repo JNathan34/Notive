@@ -609,6 +609,25 @@ p.error,
   background: var(--surface);
   color: var(--accentInk);
 }
+.storageGuide {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accentInk);
+  gap: 6px;
+  min-height: 40px;
+  font-weight: 520;
+}
+.storageStatus {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.25;
+  margin-left: auto;
+  text-align: right;
+  letter-spacing: 0;
+}
+.pickList button .storageStatus + svg:last-child {
+  margin-left: 0;
+}
 .providerIcon {
   display: grid;
   place-items: center;

@@ -36,7 +36,7 @@ import {
 } from 'lucide-react'
 import { brand } from '../../packages/ui/brand.ts'
 
-const repo = 'https://github.com/JNathan34/folio'
+const repo = 'https://github.com/JNathan34/Notive'
 const source = repo + '/tree/main'
 const media = '/welcome/media/'
 const sample = media + 'Field-atlas.zip'
@@ -774,13 +774,16 @@ function Storage() {
         <Module icon={Cloud} title="Connect your own storage" id="providers">
           <Label>Cloud sign-in pending</Label>
           <p>
-            The web preview works locally. Provider sign-in is off until account checks are complete.
-            When enabled, the hosted connection will handle files up to 16 MiB each.
+            Your Notive account and storage are separate. If a provider shows{' '}
+            <strong>Sign-in off</strong>, the site is not accepting connections to it yet. Opening a
+            Notive account won’t change that. Choose the provider and select{' '}
+            <strong>Check again</strong> to refresh its status.
           </p>
           <p>
             On a configured service, choose a provider and sign in on its official page. Review the
             account and permissions. Choose an existing app vault or create a new one, let sync finish,
-            then select the same account and vault on your next device.
+            then select the same account and vault on your next device. Hosted connections accept files
+            up to 16 MiB each.
           </p>
           <h3>Google Drive</h3>
           <p>
@@ -983,6 +986,26 @@ function Privacy() {
             Disconnecting storage does not automatically delete files. Removing the last hosted sign-in
             can leave an account fingerprint for recovery. Use Account to request the available deletion
             options. Ask the operator about retained backups and remove provider consent separately.
+          </p>
+        </Module>
+        <Module icon={Cloud} title="Google Drive access" id="drive">
+          <p>
+            If you connect Google Drive, Notive requests access to the files it creates and files you
+            have granted it access to. Notive uses your Drive identifier to recognise your account and
+            keep its connections separate. It reads file names, contents, revisions and change
+            information to sync the vault, and reads storage information to warn about insufficient
+            space.
+          </p>
+          <p>
+            Your browser and the service you choose process those files to open your vault, save changes
+            and flag conflicting edits. The hosted service runs on Cloudflare. It stores the connection
+            and encrypted credentials until you remove them. This integration does not sell Google user
+            data or use it for advertising or training AI models.
+          </p>
+          <p>
+            In Account, disconnect the provider to remove the connection across devices. You can also
+            revoke access in your Google Account. Delete any remaining files separately in Drive and on
+            devices where you kept local copies.
           </p>
         </Module>
         <Module icon={Workflow} title="Optional AI connections">

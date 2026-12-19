@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { ArrowRight, Lock, Server } from 'lucide-react'
+import { ArrowRight, ExternalLink, Lock, RefreshCw, Server } from 'lucide-react'
+import { hostedWeb, checkHostedServices } from './hosted-services.tsx'
 import type { Remote, Vault } from '../../packages/types/index.ts'
 import { DeviceSignIn, startDevice } from './DeviceSignIn.tsx'
 import { nativeShell, providerLogin } from '../../packages/providers/shell.ts'
@@ -84,28 +85,42 @@ export function Connect({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const [unavailable, setUnavailable] = useState(false)
-  const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const publicProvider =
+    !resume && kind !== 'server' && !custom && hostedWeb() && origin === location.origin
+  const [checking, setChecking] = useState(publicProvider)
   useEffect(() => {
     let active = true
     setUnavailable(false)
-    setChecking(false)
-    if (!resume && kind !== 'server' && origin === hosted && !custom) {
+    setFailed(false)
+    if (publicProvider) {
+      setChecking(true)
+      void checkHostedServices().then((status) => {
+        if (!active) return
+        setFailed(!!status.failed)
+        setUnavailable(!status.storage?.includes(kind))
+        setChecking(false)
+      })
+    } else if (!resume && kind !== 'server' && origin === hosted && !custom) {
       setChecking(true)
       void hostedProvider(origin, kind)
         .then((available) => {
           if (active) setUnavailable(!available)
         })
         .catch(() => {
-          /* Let the explicit connection attempt offer a retry. */
+          /* A native connection may still use its own configured server. */
         })
         .finally(() => {
           if (active) setChecking(false)
         })
+    } else {
+      setChecking(false)
     }
     return () => {
       active = false
     }
-  }, [kind, resume, origin, hosted, custom])
+  }, [kind, resume, origin, hosted, custom, publicProvider, retry])
   const [name, setName] = useState('My vault'),
     [user, setUser] = useState(''),
     [password, setPassword] = useState(''),
@@ -280,6 +295,51 @@ export function Connect({
       setKey('')
       await discover(info)
     })
+  if (publicProvider && (checking || unavailable)) {
+    return (
+      <Modal title={providerNames[kind]} close={close}>
+        <p role="status">
+          {checking
+            ? 'Checking ' + providerNames[kind] + '…'
+            : failed
+              ? 'Couldn’t check ' +
+                providerNames[kind] +
+                '. Check your internet connection and try again.'
+              : providerNames[kind] +
+                ' sign-in is not available yet. Notive needs to enable this connection before you can link your account.'}
+        </p>
+        {!checking && (
+          <>
+            <p>
+              Signing in to Notive keeps your notes on this device. You can still create a local vault
+              or import a ZIP.
+            </p>
+            <a
+              href="/welcome/storage/#providers"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="storageGuide"
+            >
+              How storage works <ExternalLink size={14} aria-hidden="true" />
+            </a>
+          </>
+        )}
+        <div className="actions">
+          <button type="button" className="plain" onClick={close}>
+            {checking ? 'Cancel' : 'Got it'}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={checking}
+            onClick={() => setRetry((n) => n + 1)}
+          >
+            <RefreshCw /> Check again
+          </button>
+        </div>
+      </Modal>
+    )
+  }
   return (
     <Modal title={providerNames[kind]} close={() => !busy && !pairing && close()}>
       {pair ? (

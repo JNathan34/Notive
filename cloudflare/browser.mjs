@@ -115,12 +115,75 @@ try {
       !list.includes('/availability.json') &&
       !list.some((k) => /^\/(?:welcome|api|pair)\/|^\/$/.test(k)),
   )
-  for (const provider of ['Google Drive', 'OneDrive', 'Dropbox']) {
+  const providers = { google: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox' }
+  const dialog = p.getByRole('dialog')
+  const status = dialog.getByRole('status')
+  const badge = (kind) => p.locator('#storage-status-' + kind)
+  const refresh = async () => {
+    const response = p.waitForResponse((r) => new URL(r.url()).pathname === '/availability.json')
+    await button(dialog, 'Check again').click()
+    await response
+  }
+  for (const [kind, provider] of Object.entries(providers)) {
+    await expect(badge(kind)).toHaveText('Sign-in off')
+    await expect(button(p, provider)).toHaveAccessibleDescription('Sign-in off')
     await button(p, provider).click()
-    await expect(p.getByRole('dialog').getByRole('status')).toContainText(
-      'sign-in is not available yet',
+    await expect(status).toContainText(provider + ' sign-in is not available yet')
+    await expect(dialog.getByRole('link', { name: 'How storage works' })).toHaveAttribute(
+      'href',
+      '/welcome/storage/#providers',
     )
-    await button(p.getByRole('dialog'), 'Got it').click()
+    await refresh()
+    await expect(status).toContainText('sign-in is not available yet')
+    await expect(button(dialog, 'Continue to ' + provider)).toHaveCount(0)
+    for (const width of [320, 390, 740, 1366]) {
+      await p.setViewportSize({ width, height: width === 740 ? 360 : 750 })
+      assert(
+        await dialog.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1,
+        ),
+      )
+    }
+    await button(dialog, 'Got it').click()
+  }
+  if (accountsOnly) {
+    await ctx.setOffline(true)
+    await button(p, 'Dropbox').click()
+    await expect(status).toContainText('Couldn’t check Dropbox')
+    await expect(badge('dropbox')).toHaveText('Check status')
+    await ctx.setOffline(false)
+    await refresh()
+    await expect(status).toContainText('Dropbox sign-in is not available yet')
+    await button(dialog, 'Got it').click()
+  } else if (!assetsOnly) {
+    // Exercise each provider independently with a local Worker and no OAuth request.
+    // A fresh check must enable only the registered service, even in an open dialog.
+    for (const [kind, provider] of Object.entries(providers)) {
+      await button(p, provider).click()
+      await expect(status).toContainText('sign-in is not available yet')
+      await mf.dispose()
+      mf = await runtime(
+        false,
+        {
+          TOKEN_KEY: randomBytes(32).toString('base64'),
+          [kind.toUpperCase() + '_CLIENT_ID']: 'local-check',
+          [kind.toUpperCase() + '_CLIENT_SECRET']: randomBytes(32).toString('hex'),
+        },
+        undefined,
+        { broker: true },
+      )
+      await refresh()
+      await expect(button(dialog, 'Continue to ' + provider)).toBeEnabled()
+      for (const other of Object.keys(providers)) {
+        await expect(badge(other)).toHaveText(other === kind ? 'Connect' : 'Sign-in off')
+      }
+      await button(dialog, 'Cancel').click()
+    }
+    assert(visited.filter((path) => path.startsWith('/api/')).every((path) => path === '/api/v1/setup'))
+    console.log(
+      'PASS  Per-provider status, fresh checks and consent entry with three local Worker configurations.',
+    )
   }
   await button(p, 'Self-hosted server').click()
   assert.equal(

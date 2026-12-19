@@ -11,7 +11,7 @@ import { errorText } from '../../packages/core/bytes.ts'
 import { db } from '../../packages/storage/db.ts'
 import { json, RequestError, accountTransport } from '../../packages/providers/http.ts'
 import { nativeShell } from '../../packages/providers/shell.ts'
-import { brand } from '../../packages/ui/brand.ts'
+import { hosted, hostedWeb, nativeAccountAvailable, useHostedServices } from './hosted-services.tsx'
 import { Modal, Danger } from '../../packages/ui/controls.tsx'
 import type { Cloud } from '../../packages/types/index.ts'
 import { DeviceSignIn, startDevice } from './DeviceSignIn.tsx'
@@ -20,8 +20,6 @@ import { canUsePasskeys, verifyPasskey } from './passkey.ts'
 import { checkPending } from './AccountPanel.tsx'
 import './hosted.css'
 
-const hosted = (import.meta.env.VITE_HOSTED_ORIGIN ?? brand.hostedOrigin) as string
-const review = 'https://notive-test.plexpoint.uk'
 const displayName = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._’'-]*$/u
 function clean(value: string) {
   const name = value.trim()
@@ -216,45 +214,12 @@ type User = {
 type Profile = User | { signedIn: false }
 type Connect = (provider: Cloud) => void
 
-async function available(origin: string) {
-  const res = await fetch(origin + '/availability.json', {
-    cache: 'no-store',
-    credentials: origin === location.origin ? 'same-origin' : 'omit',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(8000),
-  })
-  return (
-    res.ok &&
-    res.headers.get('Content-Type')?.includes('application/json') &&
-    (await res.json()).accounts === 'passkey'
-  )
-}
-
 export function HostedAccount({ connect, settings = false }: { connect: Connect; settings?: boolean }) {
   const native = nativeShell()
   const origin = native ? hosted : location.origin
-  const offered = native || origin === hosted || origin === review
-  const [visible, show] = useState(native)
+  const { accounts } = useHostedServices()
   const [open, toggle] = useState(false)
-  useEffect(() => {
-    if (!offered || native) return
-    let mounted = true
-    const refresh = () => {
-      void available(origin)
-        .then((ready) => {
-          if (mounted) show(!!ready)
-        })
-        .catch(() => {})
-    }
-    refresh()
-    window.addEventListener('online', refresh)
-    return () => {
-      mounted = false
-      window.removeEventListener('online', refresh)
-    }
-  }, [native, origin, offered])
-  if (!offered || !visible) return null
+  if (!native && (!hostedWeb() || !accounts)) return null
   return (
     <>
       <button
@@ -284,7 +249,7 @@ export function HostedAccount({ connect, settings = false }: { connect: Connect;
 export function AccountLink({ connect }: { connect: Connect }) {
   const [open, show] = useState(false)
   useEffect(() => {
-    if (nativeShell() || (location.origin !== hosted && location.origin !== review)) return
+    if (!hostedWeb()) return
     const visit = () => {
       if (location.hash !== '#account') return
       history.replaceState(history.state, '', location.pathname + location.search)
@@ -320,7 +285,7 @@ function AccountDialog({
   const [challenge, pair] = useState<Awaited<ReturnType<typeof startDevice>>>()
   const { busy, error, run } = useTask()
   const refresh = async () => {
-    if (native && !(await available(origin)))
+    if (native && !(await nativeAccountAvailable()))
       throw Error('Account sign-in is not enabled here yet. You can still use a local vault.')
     const result = await json<Profile>(origin, '/auth/profile')
     if (typeof result?.signedIn !== 'boolean')

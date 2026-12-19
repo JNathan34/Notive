@@ -1,5 +1,12 @@
 # Notive project status
 
+## 19 December 2026 · web storage availability
+
+- A fresh browser on the hosted service reached the passkey account form. All three storage choices reported unavailable. The public setup response named no configured provider. A Notive account alone leaves vaults local.
+- Welcome and Sync activity now label each provider. Check again reads the current configuration without closing the app. An offline response offers a retry. The self-hosted server and private desktop choices remain separate. The [storage guide](https://notive.plexpoint.uk/welcome/storage/#providers) explains consent and a [privacy section](https://notive.plexpoint.uk/welcome/privacy/#drive) covers Drive data use.
+- On local HTTPS, three independent Worker registrations each enabled just the expected option. The browser stopped at the consent entry button. The test also checked recovery after losing connectivity, dialog fit at four sizes and two cold offline restarts. No live storage connection is claimed.
+- Local runs passed 214 tests, 37 browser scenarios with one expected WebKit skip, the API reference, lint, type checking, account lifecycle and simulated provider checks. Chromium and Chrome upgraded two app windows from the archived public passkey build while preserving offline edits. An obsolete website assertion now targets the renamed private repository. The working app, Android ID, desktop ID and storage identifiers remain compatible.
+
 ## 19 December 2026 · verified app updates
 
 - Windows and Android now have a [built-in update panel](docs/UPDATES.md). Build 2 adds signed private releases, offline verification, an optional daily reminder and explicit installation. Public builds require an independent publishing decision. A web app update still waits for all old clients to close.
