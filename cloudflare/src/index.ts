@@ -26,6 +26,10 @@ function protect(response: Response, request: Request, env: Env) {
   const path = new URL(request.url).pathname
   const origin = request.headers.get('Origin')
   if (env.ACCESS_MODE === 'review') {
+    // A navigation POST from a no-referrer document sends Origin: null.
+    // Only the private login form needs its own origin on submission.
+    if (response.status === 401 && h.get('Content-Type')?.startsWith('text/html'))
+      h.set('Referrer-Policy', 'same-origin')
     h.set('X-Robots-Tag', 'noindex, nofollow')
     h.set('Cache-Control', 'private, no-store')
   }

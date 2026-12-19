@@ -1,5 +1,11 @@
 # Notive project status
 
+## 19 December 2026 · private browser sign-in
+
+- The public deployment at `notive.plexpoint.uk` uses passkeys and local vaults. Storage sign-in is separate. The private review site has its own hostname, keys, storage and app registration.
+- The owner authorised the Notive Test Google policy agreement, support contact and a single tester. The Drive API and a web client request only `drive.file`. The private service reached Google's login endpoint with the expected redirect, PKCE and browser binding. Consent and a real file round trip remain open. Microsoft and Dropbox owner sign-in is pending.
+- A browser submitted the review login with a null Origin under the global referrer policy. The isolated login page now uses `same-origin`, with the strict POST origin check unchanged. A new local HTTPS browser regression reproduced the 403, then passed entry, provider availability and locking after clearing cookies. Invalid origins still fail. The Worker, lint, type and API checks passed.
+
 ## 19 December 2026 · web storage availability
 
 - A fresh browser on the hosted service reached the passkey account form. All three storage choices reported unavailable. The public setup response named no configured provider. A Notive account alone leaves vaults local.

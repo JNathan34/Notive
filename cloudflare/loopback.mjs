@@ -8,9 +8,9 @@ import { createServer } from 'node:https'
 import { X509Certificate, createHash } from 'node:crypto'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { origin } from './runtime.mjs'
+import { origin as defaultOrigin } from './runtime.mjs'
 
-export async function loopback(dir, dispatch) {
+export async function loopback(dir, dispatch, origin = defaultOrigin) {
   const host = new URL(origin).hostname
   const serverKey = join(dir, 'test.key'),
     cert = join(dir, 'test.pem')

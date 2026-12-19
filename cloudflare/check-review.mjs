@@ -1,6 +1,10 @@
 // Verify the separately gated operator package. The local runtime intercepts all requests.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, expect } from '@playwright/test'
+import { loopback } from './loopback.mjs'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { runtime, origin } from './runtime.mjs'
 import { DropboxFixture } from '../tests/dropbox-fixture.ts'
@@ -119,6 +123,15 @@ try {
   for (const path of ['/app/', '/welcome/', '/pair/']) assert.equal((await call(path)).status, 401)
   for (const path of ['/sw.js', '/api/v1/setup', '/notices.txt', '/welcome/media/Field-atlas.zip'])
     assert.equal((await call(path)).status, 403)
+  for (const Origin of ['null', '', origin, 'https://example.invalid']) {
+    const denied = await call('/app/', {
+      method: 'POST',
+      headers: { Origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ access }).toString(),
+    })
+    assert.equal(denied.status, 403)
+    assert.equal(denied.headers.has('set-cookie'), false)
+  }
   const auth = await call('/app/', {
     method: 'POST',
     headers: { Origin: test, 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -137,7 +150,7 @@ try {
   assert.deepEqual(await (await check('/readyz')).json(), { ok: true })
   const workerSource = await (await check('/sw.js')).text()
   assert.ok(workerSource.includes('const protectedReview = true'))
-  await check('/app/')
+  assert.equal((await check('/app/')).headers.get('referrer-policy'), 'no-referrer')
   await check('/pair/')
   assert.deepEqual(await (await check('/availability.json')).json(), {
     storage: 'broker',
@@ -145,6 +158,41 @@ try {
   })
   await check('/welcome/help/')
   assert.deepEqual((await (await check('/api/v1/setup')).json()).available, ['dropbox'])
+  // Verify the actual navigation POST. Constructing an Origin header in the
+  // HTTP test above cannot reproduce a browser omitting the initiating origin.
+  const dir = await mkdtemp(join(tmpdir(), 'notive-review-form-'))
+  let server, browser
+  try {
+    const local = await loopback(dir, call, test)
+    server = local.server
+    browser = await chromium.launch({ args: local.args })
+    const p = await browser.newPage()
+    const login = await p.goto(test + '/app/')
+    assert.equal(login.status(), 401)
+    assert.match(login.headers()['cache-control'], /no-store/)
+    await p.getByLabel('Review passphrase').fill(access)
+    const button = (name) => p.getByRole('button', { name, exact: true })
+    const [response] = await Promise.all([
+      p.waitForResponse((res) => res.request().method() === 'POST' && res.url() === test + '/app/'),
+      button('Open Notive').click(),
+    ])
+    assert.equal(response.status(), 303, 'Review form must accept a same-origin browser POST')
+    await expect(button('Dropbox')).toHaveAccessibleDescription('Connect')
+    await expect(button('Google Drive')).toHaveAccessibleDescription('Sign-in off')
+    await expect(button('OneDrive')).toHaveAccessibleDescription('Sign-in off')
+    await button('Dropbox').click()
+    await expect(button('Continue to Dropbox')).toBeEnabled()
+    await button('Cancel').click()
+    await p.context().clearCookies()
+    const locked = await p.reload()
+    assert.equal(locked.status(), 401)
+    await expect(p.getByLabel('Review passphrase')).toBeVisible()
+    console.log('PASS  Browser gate, scoped availability and lock after clearing the session.')
+  } finally {
+    await browser?.close()
+    server?.close()
+    await rm(dir, { recursive: true, force: true })
+  }
   const start = await call('/api/v1/cloud/dropbox/authorize', {
     method: 'POST',
     headers: { ...headers, 'Content-Type': 'application/json' },
