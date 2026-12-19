@@ -4,9 +4,11 @@
 
 ## What is live
 
-The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `7adaa563-25bf-4b2d-87a5-49b9d2c7f6a9` from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac). This update improves ZIP imports, exports and cancellation. Cloudflare uploaded 15 files and reused 51. Both [upgrade and rollback tests](#site-updates) passed locally using the previous and current exports. All checks after the initial deployment ran locally.
+The shared site uses static assets on the existing `plexpoint.uk` zone. On 12 December 2026 Cloudflare confirmed version `a5be7659-0258-4eed-9b9f-cf73917944e6` from [1a3237c](https://github.com/JNathan34/folio/commit/1a3237c4c86870f8ffe6c9e22da4eb525c03c7b0). The editor keeps **Done** within reach on short screens. If the device runs out of storage, each unsaved note can be copied separately. Cloudflare uploaded 16 files and reused 50. The [upgrade and rollback tests](#site-updates) passed locally using the previous and current exports. All checks after the initial deployment ran locally.
 
-The private hosting folder contains both exports. The rollback target is deployment `0fc8c43f-7501-4fb4-a2eb-ae220baab901`, version `d97aaa75-f3e2-4b17-ac0e-c4060b3e2041` from [52d10da](https://github.com/JNathan34/folio/commit/52d10da9ac5a6adaf30bd468febfc69df305004e). That version reduced the size of two illustrations.
+The private `Hosting` folder contains `Notive-0.1.0-static.zip` (SHA-256 `b0a14b6edc99c77532206c7b6c501d360beec10439b5cb5e46091e5880f303e8`) and `Notive-09169b9-previous-static.zip` (SHA-256 `0243cd6437b1deaf7788beae9eab99dddc29272daa50f8871faaba9a47b99c39`). Keep both archives private. The rollback target is deployment `cf6a2bb5-a634-4d16-aa46-e3d249c63d94`, version `7adaa563-25bf-4b2d-87a5-49b9d2c7f6a9` from [09169b9](https://github.com/JNathan34/folio/commit/09169b9622c5989645aa029520ed068d40c558ac). That build improved ZIP imports, exports and cancellation.
+
+The previous graphics update `d97aaa75-f3e2-4b17-ac0e-c4060b3e2041` from [52d10da](https://github.com/JNathan34/folio/commit/52d10da9ac5a6adaf30bd468febfc69df305004e) reduced the size of two illustrations.
 
 The earlier version `2546430b-c76a-4b3e-8380-9241b33a3ebe` from [82f57ec](https://github.com/JNathan34/folio/commit/82f57ecd4e1b7ce534abfe7b18b84546dbc30c52) fixed search results when Enter is pressed before indexing finishes. Cloudflare uploaded 15 changed files and reused 51. Chrome 159 and Chromium 160 passed the [two-build upgrade check](#site-updates) on loopback.
 
@@ -52,7 +54,7 @@ node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/sit
 node cloudflare/check-upgrade.mjs ../previous/site-only cloudflare/.wrangler/site-only chrome
 ```
 
-The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. For the rollback drill, reverse the two directories in both commands. Keep the old archive until recovery checks pass. Both directions passed with the 52d10da and 09169b9 archives in Chrome 159 and Chromium 160. These local tests never move the live route.
+The second command needs a local Chrome installation. Both use a disposable profile and a loopback server. Two windows load the previous version, the server switches to the new files, and the old window opens the graph while the new worker waits. With the server stopped, the test reopens the new app offline, searches for the saved note and compares its exported UTF-8 text. For the rollback drill, reverse the two directories in both commands. Keep the old archive until recovery checks pass. Both directions passed with the `09169b9` and `1a3237c` archives in Chrome 159 and Chromium 160. These local tests never move the live route.
 
 Confirm the account, existing version, free plans, route, Worker name and bindings in **Cloudflare → Workers & Pages → notive**. Stop on any unexpected existing service or changed resource. Use the specific configuration for the target.
 

@@ -31,6 +31,15 @@ The same browser profile, scheme, host and port reopen the same browser database
 
 This distribution contains the offline app, fonts, help pages, sample vault and notices. There is no remote API, stored provider credential, account service or MCP process. To use a private server, open its HTTPS origin. The previous combined R5 `folio.mjs` included a historical source extractor. It is unchanged. The new launcher carries the web distribution only. Get [current source](../README.md) separately.
 
+## Open an earlier Folio vault
+
+1. Run the original launcher first. Export every vault to its own ZIP. Keep the launcher and those backups in a separate location. Check the backups by restoring into a fresh browser profile.
+2. Stop the original launcher. Run the verified Notive launcher in its own directory. Open the original loopback address in the same browser profile. Leave the server running until the update finishes downloading. An old tab can keep showing Folio until all windows at that address close.
+3. Close the app and its other tabs, reopen the same address and check that the title says Notive. Inspect a note, a link and an attachment. Wait for **Ready offline**, export another ZIP and keep both generations until you have checked them.
+4. If a vault appears missing, stop before creating or replacing anything. Check the browser profile, address and port. To recover into a new profile, choose **Import an existing vault → Choose ZIP** and select the backup. Check for **Backup verified** before importing a Notive or R5 vault export. A general Markdown ZIP may have no verification manifest.
+
+The [R5 compatibility check](VALIDATION.md#folio-r5-portable-upgrade) exercised the original launcher on an isolated loopback address. Changing the product name leaves existing browser storage identifiers in place. The public website, the portable server and the native apps have separate stores.
+
 ## Build and verify
 
 With a clean Node 26 checkout, install the locked dependencies, build the production site and app, then package and test both forms.

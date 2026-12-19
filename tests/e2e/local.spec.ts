@@ -254,14 +254,33 @@ test('reports a lost database and restores the independently exported notes and 
   const clean = await context.newPage()
   await clean.goto(address + '/mark-light.png')
   await page.close()
+  expect(page.isClosed()).toBe(true)
   await clean.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
+      // WebKit can deliver the close event before its storage process releases the
+      // connection. A blocked request remains pending until all connections close.
+      let timer: number | undefined
       const req = indexedDB.deleteDatabase('folio-v1')
-      req.onerror = () => reject(req.error)
-      req.onblocked = () => reject(Error('The original test context is still connected'))
-      req.onsuccess = () => resolve()
+      req.onerror = () => {
+        clearTimeout(timer)
+        reject(req.error)
+      }
+      req.onblocked = () => {
+        timer = window.setTimeout(
+          () => reject(Error('The original test context is still connected')),
+          8000,
+        )
+      }
+      req.onsuccess = () => {
+        clearTimeout(timer)
+        resolve()
+      }
     })
   })
+  expect(
+    await clean.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)),
+  ).not.toContain('folio-v1')
+  expect(await clean.evaluate(() => localStorage.getItem('folio:last'))).toBe(last)
   await clean.goto(address)
   await expect(clean.getByText(/previous vault is missing/)).toBeVisible()
   await button(clean, 'Import an existing vault').click()
