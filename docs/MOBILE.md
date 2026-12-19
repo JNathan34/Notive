@@ -93,6 +93,8 @@ The script refuses an existing review installation and retains the synthetic tes
 
 On Android 10 and later, the emulator also runs `documentRoundTrip`. This test supplies two temporary app-owned MediaStore documents at the Android picker boundary. It attaches a 432 KiB binary file, exports the vault, independently checks the ZIP’s Markdown, manifest and exact attachment bytes, and reopens the imported copy after activity recreation. It removes only the two test documents. The system file manager’s interface and third-party storage providers still need hands-on testing. A retry of an older APK that lacks this test reports the omission.
 
+On a software-emulated Android CPU with no hardware acceleration, the instrumentation argument `-e notiveEmulation software` extends the WebView and UI deadlines. Real devices and normal emulators keep the normal limits. The same assertions, Android pointer events and keyboard input are used. Each tap requires a visible target under the measured point after scrolling. A successful emulator launch or process exit alone is insufficient. Require a passing instrumentation result for each named case.
+
 ### Check a specific APK on the build machine
 
 With Chromium installed, JDK 25 available and a matching production web build, run this from the repository root. Point it at a trusted review APK.

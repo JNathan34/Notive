@@ -86,13 +86,21 @@ public class DeviceChecks {
         assertNull(store.get(first));
     }
 
+    // CPU-only Android guests emulate the CPU and graphics stack. Only the
+    // explicit instrumentation option changes deadlines. Assertions and the
+    // shipped application keep exactly the same behaviour as on a device.
+    private long seconds(int normal) {
+        return "software".equals(InstrumentationRegistry.getArguments().getString("notiveEmulation"))
+                ? normal * 8L : normal;
+    }
+
     private String evaluate(ActivityScenario<MainActivity> activity, String expression) throws Exception {
         ArrayBlockingQueue<String> result = new ArrayBlockingQueue<>(1);
         activity.onActivity(instance -> {
             WebView view = instance.getBridge().getWebView();
             view.evaluateJavascript(expression, value -> result.offer(value == null ? "undefined" : value));
         });
-        String value = result.poll(15, TimeUnit.SECONDS);
+        String value = result.poll(seconds(15), TimeUnit.SECONDS);
         assertNotNull("The Android WebView did not answer.", value);
         return value;
     }
@@ -124,7 +132,7 @@ public class DeviceChecks {
     }
 
     private void waitFor(ActivityScenario<MainActivity> activity, String expression) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds(90));
         do {
             if ("true".equals(evaluate(activity, "Boolean(" + expression + ")"))) return;
             Thread.sleep(300);
@@ -152,15 +160,34 @@ public class DeviceChecks {
     }
 
     private void tap(ActivityScenario<MainActivity> activity, String target, boolean nearStart) throws Exception {
-        waitFor(activity, target + "?.getBoundingClientRect().height > 0");
         Instrumentation runner = InstrumentationRegistry.getInstrumentation();
-        activity.onActivity(instance -> instance.getBridge().getWebView().requestFocus());
+        activity.onActivity(instance -> {
+            WebView web = instance.getBridge().getWebView();
+            if (!web.hasFocus()) web.requestFocus();
+        });
         runner.waitForIdleSync();
-        JSONArray css = new JSONArray(evaluate(activity, "(()=>{const node=" + target + ";"
+        // A focus change can relayout the toolbar between two WebView callbacks.
+        // Find, scroll and measure in one frame, then deliver real pointer events.
+        String measure = "(()=>{const node=(" + target + ");"
+                + "if(!node?.getClientRects().length)return null;"
                 + "node.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});"
                 + "const rect=node.getBoundingClientRect();"
-                + "return [rect.left+" + (nearStart ? "Math.min(10,rect.width/2)" : "rect.width/2")
-                + ",rect.top+rect.height/2,innerWidth]})()"));
+                + "if(rect.width<=0||rect.height<=0)return null;"
+                + "const x=rect.left+" + (nearStart ? "Math.min(10,rect.width/2)" : "rect.width/2")
+                + ",y=rect.top+rect.height/2;"
+                + "if(!node.contains(document.elementFromPoint(x,y)))return null;"
+                + "return [x,y,innerWidth]})()";
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds(30));
+        JSONArray css = null;
+        do {
+            String result = evaluate(activity, measure);
+            if (result.startsWith("[")) {
+                css = new JSONArray(result);
+                break;
+            }
+            Thread.sleep(300);
+        } while (System.nanoTime() < deadline);
+        if (css == null) fail("Timed out waiting for a tappable item\n" + uiState(activity));
         float x = (float) css.getDouble(0), y = (float) css.getDouble(1), width = (float) css.getDouble(2);
         float[] point = new float[2];
         activity.onActivity(instance -> {
@@ -203,7 +230,7 @@ public class DeviceChecks {
         for (boolean target : new boolean[]{!dark, dark}) {
             click(activity, target ? "Use dark mode" : "Use light mode");
             waitFor(activity, "document.documentElement.dataset.theme === '" + (target ? "dark" : "light") + "'");
-            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds(10));
             boolean[] ready = new boolean[1];
             do {
                 activity.onActivity(instance -> {
@@ -227,7 +254,7 @@ public class DeviceChecks {
         ConnectivityManager manager = InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getSystemService(ConnectivityManager.class);
         assertNotNull(manager);
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds(15));
         boolean active, wired, internet, webOnline;
         do {
             active = manager.getActiveNetwork() != null;
