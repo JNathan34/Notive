@@ -458,7 +458,7 @@ export class Broker {
         db.run('DELETE FROM uploads WHERE user=? AND provider=?', user, provider)
         db.run('DELETE FROM cloud WHERE user=? AND provider=?', user, provider)
         if (
-          db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user) ||
+          this.sessions.hasIndependentLogin(user) ||
           db.one('SELECT user FROM cloud WHERE user=?', user)
         )
           return false

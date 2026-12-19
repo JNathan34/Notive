@@ -1,0 +1,102 @@
+.accountEntry {
+  display: inline-flex;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.accountEntry:hover {
+  background: var(--hover);
+}
+.accountEntry svg {
+  width: 17px;
+  height: 17px;
+}
+.accountIdentity {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 13px;
+}
+.accountIdentity > span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--on);
+  background: var(--accent);
+}
+.accountDetails strong {
+  overflow-wrap: anywhere;
+}
+.accountDetails h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.accountDetails .plain {
+  padding-inline: 6px;
+}
+.accountDetails .removeAccount {
+  color: var(--danger);
+}
+.accountDetails textarea[readonly] {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  padding: 12px;
+  resize: vertical;
+}
+.accountHint {
+  background: var(--surface);
+  padding: 12px;
+  border-radius: var(--radius);
+}
+.accountHint svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.accountDrives .row {
+  margin-block: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.notiveAccess button {
+  width: 100%;
+}
+@media (max-width: 580px) {
+  .accountEntry {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+  .accountEntry span {
+    display: none;
+  }
+  .welcome > header .row {
+    gap: 5px;
+  }
+  .welcome > header .plain {
+    padding-inline: 4px;
+  }
+  .accountIdentity {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .accountIdentity .grow {
+    min-width: 92px;
+  }
+  .accountDrives .grow {
+    flex-basis: 100%;
+  }
+}

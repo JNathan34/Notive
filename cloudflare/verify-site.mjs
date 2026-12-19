@@ -1,4 +1,4 @@
-// Read-only verification for the deployed static site. An isolated browser
+// Read-only verification of public assets on an explicitly approved target. An isolated browser
 // profile holds a synthetic local note. Never submits data or credentials.
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
@@ -7,10 +7,11 @@ import { tmpdir } from 'node:os'
 import { chromium, expect } from '@playwright/test'
 import { button, dialog, note } from '../tests/e2e/steps.ts'
 import { readZip } from '../packages/storage/archive.ts'
-const directory = join(import.meta.dirname, '.wrangler', 'site-only')
+const edition = process.argv.includes('--site-only') ? 'site-only' : 'accounts'
+const directory = join(import.meta.dirname, '.wrangler', edition)
 const origin = new URL(
   'https://' +
-    JSON.parse(await readFile(join(import.meta.dirname, '.wrangler', 'site-only.json'), 'utf8'))
+    JSON.parse(await readFile(join(import.meta.dirname, '.wrangler', edition + '.json'), 'utf8'))
       .routes[0].pattern,
 ).origin
 const manifestId = origin + '/'

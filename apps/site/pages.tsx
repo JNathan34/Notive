@@ -123,6 +123,9 @@ function Header({ page }: { page: Section }) {
               {text}
             </a>
           ))}
+          <a className="accountLink" hidden data-accounts={brand.hostedOrigin}>
+            Sign in
+          </a>
         </nav>
         <div className="headEnd">
           <button type="button" className="round theme" aria-label="Use dark theme">
@@ -751,6 +754,23 @@ function Storage() {
             Browsers vary in their support for folder permissions.
           </p>
         </Module>
+        <Module icon={LockKeyhole} title="Your Notive account" id="account">
+          <p>
+            Where accounts are enabled, open the app and choose <strong>Account</strong> or go to
+            Settings → Notive account. Choose Create an account, enter a display name and follow your
+            device’s passkey prompt. On Windows or Android, confirm the code shown in your own app.
+          </p>
+          <p>
+            In Passkeys and recovery, add a backup passkey or generate a recovery code and save it in a
+            password manager. Using the code replaces your passkeys and signs out your other devices. If
+            you lose every way to sign in, local files can still be exported from the original device.
+          </p>
+          <p>
+            Signing in does not move your notes. To work across devices, connect storage separately or
+            use an exported ZIP. Signing out leaves the local working copy on this device.
+          </p>
+          <Next to="privacy">How your account works</Next>
+        </Module>
         <Module icon={Cloud} title="Connect your own storage" id="providers">
           <Label>Cloud sign-in pending</Label>
           <p>
@@ -926,6 +946,25 @@ function Privacy() {
             The site serves its own fonts, artwork and screenshots. It can save a display preference in
             the browser. The installed web app caches its own interface for offline use. Exported ZIPs
             contain readable files. Protect your account, device and backups accordingly.
+          </p>
+        </Module>
+        <Module icon={LockKeyhole} title="Optional Notive accounts" id="accounts">
+          <p>
+            A passkey account uses a display name and an identifier. Cloudflare stores these for the
+            hosted service alongside the public part of each passkey, its identifier, creation and use
+            times, security counters and a digest of any recovery code. Your device or passkey manager
+            handles the private key, PIN and biometric checks.
+          </p>
+          <p>
+            Sign-in requests expire after five minutes and device approvals after ten. A signed-in
+            session lasts up to twelve hours. Browser sessions use a secure cookie. Sign out everywhere
+            to end active sessions. This does not remove local vaults. Use a private device profile.
+          </p>
+          <p>
+            To delete a hosted account, sign in again in your browser, open Account and choose Delete
+            account within five minutes. This removes the active profile, passkeys, recovery code,
+            sessions and associated provider connections. Remove the matching saved passkeys from your
+            passkey manager separately. Ask the operator about backups and retention.
           </p>
         </Module>
         <Module icon={Cloud} title="When you connect a service">

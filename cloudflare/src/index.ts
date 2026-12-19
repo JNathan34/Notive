@@ -10,7 +10,7 @@ export { Workspace } from './workspace.ts'
 
 const callback = /^\/api\/v1\/cloud\/(?:google|dropbox|onedrive)\/callback$/
 const storage = /^\/api\/v1\/cloud\/(google|dropbox|onedrive)\/vaults(?:\/|$)/
-const nativeAuth = /^\/api\/v1\/auth\/(account|logout|revoke-all|device\/(start|poll))$/
+const nativeAuth = /^\/api\/v1\/auth\/(account|profile|logout|revoke-all|device\/(start|poll))$/
 const security =
   "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; worker-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob: data:; media-src 'self' blob:; frame-src 'self' blob:; connect-src 'self' https: blob:"
 function protect(response: Response, request: Request, env: Env) {
@@ -122,10 +122,15 @@ async function route(request: Request, env: Env) {
   if (url.pathname === '/livez' && request.method === 'GET')
     return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
   const dynamic = url.pathname.startsWith('/api/')
+  if (
+    Reflect.get(env, 'SERVICE_PAUSED') === 'true' &&
+    (dynamic || request.method === 'POST' || url.pathname === '/readyz' || url.pathname === '/pair/')
+  )
+    throw new RequestError(503, 'Accounts are temporarily paused. Local vaults are still available.')
   if (dynamic || request.method === 'POST' || url.pathname === '/readyz') {
     const strict =
       request.method === 'POST' &&
-      (!dynamic || /\/(authorize|approve|start|delete)$/.test(url.pathname))
+      (!dynamic || /\/(authorize|approve|start|finish|delete|remove|recovery)$/.test(url.pathname))
     const limiter = strict ? env.AUTH_RATE : env.API_RATE
     const ip = request.headers.get('CF-Connecting-IP') ?? 'local'
     const result = await limiter.limit({

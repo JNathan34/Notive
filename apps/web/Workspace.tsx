@@ -709,6 +709,7 @@ function Desk({
           )}
           {page === 'settings' && (
             <SettingsView
+              connect={(provider) => safe(() => connect(provider))}
               prefs={prefs}
               set={setPrefs}
               vault={v}

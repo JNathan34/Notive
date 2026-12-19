@@ -38,8 +38,12 @@ test('the public guide and gallery have working local routes, screenshots and a 
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
     expect(await page.locator('main').innerText()).not.toMatch(/Folio|Lorem ipsum|Testimonial/i)
     expect(await page.title()).toContain('Notive')
+    const unavailable = page.locator('a:not([href])')
+    await expect(unavailable).toHaveCount(1)
+    await expect(unavailable).toHaveAttribute('data-accounts', 'https://notive.plexpoint.uk')
+    await expect(unavailable).toBeHidden()
     for (const link of await page
-      .locator('a')
+      .locator('a[href]')
       .evaluateAll((items) => items.map((a) => (a as HTMLAnchorElement).href))) {
       const url = new URL(link)
       if (url.origin === baseURL) targets.add(url.pathname + url.hash)

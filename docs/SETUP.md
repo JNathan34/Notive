@@ -1,0 +1,84 @@
+# Connect your storage services
+
+**For the owner of Notive.** People can create a Notive account with a passkey and use local vaults without registering an app. The account identifies them when they return. Signing in by itself leaves notes on their device. Each storage connection needs a separate registration and a successful test against the chosen service.
+
+Start with **one test app** below. Use a permanent owner account for the registration and a separate, empty storage account for testing. Keep the resulting values in your private password manager until the isolated service is ready. There is no need to send anyone an ID, secret, consent URL or screenshot. The review hostname and the public callbacks below are prepared addresses. **The storage connections are disabled and live consent is unverified.**
+
+## Start with the test address
+
+Use the **Web** client type for all three providers, including for desktop and Android. The system browser returns to the same HTTPS service. An eight-digit code confirms the device. No secret belongs in the app, a Markdown file or the browser. Copy just the address for your provider. Case and the final path matter. Leave off any trailing slash.
+
+- [Google Drive](#google-drive) offers access to files the app creates or that are explicitly shared with the app.
+- [OneDrive](#onedrive) uses one application folder. Personal and work or school accounts require separate checks.
+- [Dropbox](#dropbox) uses one App Folder. Select that boundary when you create the app.
+
+Use existing free access only. Stop at any request for a paid plan, billing details, a new subscription or broader file permissions. A registration can be prepared before the callback is online. Wait for the isolated service and access check before starting a sign-in.
+
+## Google Drive
+
+**Authorized redirect URI**
+
+```text
+https://notive-test.plexpoint.uk/api/v1/cloud/google/callback
+```
+
+1. [Create or choose a Google Cloud project](https://console.cloud.google.com/projectcreate) for **Notive Test**. Check the project selector when following these links. [Enable the Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/branding), set **App name** to **Notive Test** and supply your support email and developer contact. Use a support address suitable for showing to users. For the authorised domain use `plexpoint.uk` if requested.
+3. In [Audience](https://console.cloud.google.com/auth/audience) choose **External**. Keep publishing status at **Testing** and add the empty Google account as a test user.
+4. Under [Data Access](https://console.cloud.google.com/auth/scopes) add only `https://www.googleapis.com/auth/drive.file`. Files placed in the same folder by other tools can remain invisible. Import a ZIP into a new local vault to bring existing files across. See [Google's scope guide](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+5. Open [Clients](https://console.cloud.google.com/auth/clients) → **Create client** → **Web application**. Use **Notive Test Web**. Add the address above under **Authorized redirect URIs**. Leave JavaScript origins blank. Save **Client ID** as `GOOGLE_CLIENT_ID` and **Client secret** as `GOOGLE_CLIENT_SECRET`.
+
+Test with a personal account and a permitted Workspace account separately. Google's [testing expiry rules](https://developers.google.com/identity/protocols/oauth2#expiration) may require renewed consent after seven days. Check [brand and domain verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) before moving to production.
+
+## OneDrive
+
+**Web redirect URI**
+
+```text
+https://notive-test.plexpoint.uk/api/v1/cloud/onedrive/callback
+```
+
+1. Use an existing eligible tenant where you can register applications. Check [Microsoft's prerequisites](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app). If you have only a consumer storage login or the tenant blocks registrations, leave OneDrive off until you have access.
+2. In [Entra app registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), select **New registration**. Use **Notive Test**. Choose **Accounts in any organizational directory and personal Microsoft accounts**. Select **Web** and paste the address above. Leave implicit grant and public client flows disabled.
+3. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, select `Files.ReadWrite.AppFolder` and `offline_access`. Remove any default `User.Read` on this dedicated registration. Use the [application folder](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder). Avoid application permissions, drive-wide access and tenant-wide consent.
+4. Save **Overview → Application (client) ID** as `ONEDRIVE_CLIENT_ID`. In **Certificates & secrets → Client secrets → New client secret**, enter **Notive Test Web**, choose an expiry and store the displayed **Value** as `ONEDRIVE_CLIENT_SECRET`. The Secret ID is a reference only. Record the expiry privately and rotate before that date.
+
+Test once with personal OneDrive and once with an authorised work or school user. Check creation, listing and large files for each audience. A blocked tenant or an unsupported operation remains unavailable. [OneDrive details](CLOUD.md#microsoft-onedrive) cover the fallback when change tracking is unavailable.
+
+## Dropbox
+
+**OAuth 2 redirect URI**
+
+```text
+https://notive-test.plexpoint.uk/api/v1/cloud/dropbox/callback
+```
+
+1. Open [Create an app](https://www.dropbox.com/developers/apps/create). Choose **Scoped access → App folder** and a unique name such as **Notive Test** with your own suffix. Double-check the App Folder choice before creating the registration.
+2. In the [App Console](https://www.dropbox.com/developers/apps) open the app. Under **Permissions**, select `account_info.read`, `files.metadata.read`, `files.content.read` and `files.content.write`. Submit the changes.
+3. In **Settings → OAuth 2 → Redirect URIs**, add the address above. Enable **Allow public clients** for the [PKCE flow](https://docs.dropboxapi.com/dropbox-api/docs/oauth) where offered. Leave generated tokens unused. Save **App key** as `DROPBOX_CLIENT_ID` and **App secret** as `DROPBOX_CLIENT_SECRET`.
+4. To use a separate empty tester, check **Settings → App configuration → Development users → Enable additional users**. Keep this registration in development. Check the actual App Folder boundary and the [production review rules](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) before public distribution.
+
+## After registration
+
+**You can stop here** once you have the test registration and have saved the two values securely. The only information needed to coordinate the next step is the provider name and whether the registration is ready.
+
+The isolated service uses `notive-test.plexpoint.uk`. Follow the [Cloudflare handoff](CLOUDFLARE.md#isolated-sign-in-review) to confirm the hostname, free plan, isolated storage, access gate and separate recovery keys. After provisioning, the owner enters the matching pair as **Secret** bindings in **Workers & Pages → notive-test → Settings → Variables and Secrets**. Keep these values off the public account service and the personal server. Never reuse development credentials for production.
+
+- If consent reports a redirect mismatch, compare the **Web** callback above character for character and check which project is selected.
+- If access is refused, check the approved test user, tenant policy, requested permissions and secret expiry. If the permissions shown are broader than those above, cancel.
+- If the app cannot see an expected vault, confirm the registration, account and folder before writing. Keep the original copy intact. A different registration can have a different view of storage.
+- For [real-account checks](CLOUD.md#required-live-checks), use the local test runner only when the operator authorises external testing. Review consent personally in a browser. Test with disposable files, compare independent downloads and verify revocation. The storage service and transfer server can read file contents.
+
+## Public addresses for later
+
+Create a separate production registration for each approved service. Make only the matching callback available to that registration. Keep the same production registration across future upgrades. Leave production disabled until the relevant test accounts, recovery, support and privacy checks are complete.
+
+| Service      | Production web redirect                                      |
+| ------------ | ------------------------------------------------------------ |
+| Google Drive | `https://notive.plexpoint.uk/api/v1/cloud/google/callback`   |
+| OneDrive     | `https://notive.plexpoint.uk/api/v1/cloud/onedrive/callback` |
+| Dropbox      | `https://notive.plexpoint.uk/api/v1/cloud/dropbox/callback`  |
+
+Use **Notive** as the product name, subject to the provider's naming rules. Check the [homepage](https://notive.plexpoint.uk/), [support page](https://notive.plexpoint.uk/welcome/support/), [privacy information](https://notive.plexpoint.uk/welcome/privacy/) and [terms](https://notive.plexpoint.uk/welcome/terms/) before submitting them for review. The owner still needs to approve the public contact and legal text.
+
+Personal installations use their own registrations and exact hostnames. See [private server setup](CLOUD.md#operator-configuration).

@@ -10,6 +10,19 @@ For a separate installed application see [Windows x64 and ARM64](../apps/desktop
 
 ![Choose how to start a vault in Notive](screenshots/onboarding.jpg)
 
+## Your Notive account
+
+You can keep using local vaults without signing in. A Notive account gives you a profile and a way to recognise your devices. It does not copy a vault between devices, back it up or lock the local copy. Google Drive, OneDrive and Dropbox need [separate setup by the operator](SETUP.md).
+
+1. On the shared site choose **Sign in** or open **Account** from the welcome screen. In a vault, open **Settings → Notive account**. When accounts are available, choose **Create an account** and enter a display name you recognise. Names can repeat.
+2. Accept the passkey prompt in your browser. Your device handles your PIN or biometric check. Notive receives the public part of the passkey. Keep the passkey in a manager you can access again. To return, choose **Sign in with a passkey** and select the right entry for this site.
+3. Open **Passkeys and recovery** soon after signing in. Add a second passkey or choose **Get recovery code**. Save it separately in a secure place. The code is shown once and can replace all the passkeys on your account. Replacing the code cancels the old one.
+4. In the Windows or Android app, choose **Account → Continue in browser**. Confirm the address and account in your browser. Enter the eight digits from the app and approve this device. Return to the app. Requests expire after ten minutes. Decline any request you did not start.
+
+Lost access? Use a backup passkey or choose **Use a recovery code** in a browser. Recovery creates a new passkey, removes the previous ones, ends other sessions and consumes the code. Make a fresh code. With no working passkey, valid code or linked provider there is no email reset. You can still export a local copy from the original device.
+
+Use **Sign out everywhere** if you lose a device. To remove a passkey, keep another working one first. To delete the profile, export a backup and resolve any pending edits. Sign in again, then choose **Delete account** and type `DELETE ACCOUNT` within five minutes. Delete the corresponding saved entries in your passkey manager too. Your local files and provider files remain. Use separate browser or OS profiles on a shared device.
+
 ## Pick the right start
 
 **Create a local vault** stores a new vault in this browser. Give it a name, choose whether to include the starter note and press **Create vault**. The storage permission asks the browser to retain your vault when space runs low. You still need an independent backup.

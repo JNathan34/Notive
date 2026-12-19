@@ -13,7 +13,8 @@ export type SessionConfig = Pick<
   Config,
   'origin' | 'allowed' | 'providers' | 'key' | 'hosted' | 'secure' | 'oidc'
 >
-export class SessionCore<C extends SessionConfig = SessionConfig> {
+export type SessionSettings = Omit<SessionConfig, 'key'>
+export class SessionCore<C extends SessionSettings = SessionConfig> {
   db: Registry
   conf: C
   cookie: string
@@ -28,6 +29,15 @@ export class SessionCore<C extends SessionConfig = SessionConfig> {
       secure: conf.secure,
       sameSite: conf.secure && conf.allowed.length > 1 ? 'none' : 'lax',
     }
+  }
+  supportsProfiles() {
+    return false
+  }
+  hasIndependentLogin(user: string) {
+    return !!this.db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user)
+  }
+  profileName(_user: string): string | undefined {
+    return undefined
   }
   needsSetup() {
     return !this.db.one('SELECT id FROM users WHERE password IS NOT NULL LIMIT 1')

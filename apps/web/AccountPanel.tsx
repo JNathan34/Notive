@@ -22,7 +22,7 @@ interface Props {
   active: boolean
   ended: () => Promise<void>
 }
-async function checkPending(c: Connection) {
+export async function checkPending(c: Pick<Connection, 'origin'>) {
   for (const v of await db.vaults.toArray()) {
     if (v.connection?.origin !== c.origin) continue
     if (

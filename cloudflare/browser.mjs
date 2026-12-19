@@ -1,93 +1,36 @@
 // Run Chromium against a loopback proxy to the exact minified Worker and
 // staged website. Public DNS and other users' browser profiles are never used.
 import { chromium, expect } from '@playwright/test'
-import { once } from 'node:events'
-import { spawnSync } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
-import { createServer } from 'node:https'
-import { randomBytes, X509Certificate, createHash } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { runtime, origin } from './runtime.mjs'
+import { loopback } from './loopback.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'notive-browse-'))
-const host = new URL(origin).hostname
 const userData = join(dir, 'profile')
-const serverKey = join(dir, 'test.key'),
-  cert = join(dir, 'test.pem')
-const openssl = 'C:/Program Files/Git/usr/bin/openssl.exe'
 let server, mf, ctx
 const visited = []
 try {
-  const result = spawnSync(
-    existsSync(openssl) ? openssl : 'openssl',
-    [
-      'req',
-      '-x509',
-      '-newkey',
-      'rsa:2048',
-      '-nodes',
-      '-subj',
-      '/CN=' + host,
-      '-addext',
-      'subjectAltName=DNS:' + host,
-      '-days',
-      '1',
-      '-keyout',
-      serverKey,
-      '-out',
-      cert,
-    ],
-    { stdio: 'ignore', windowsHide: true },
-  )
-  assert.equal(result.status, 0, 'OpenSSL is needed for ephemeral loopback TLS.')
   const assetsOnly = process.argv.includes('--site-only')
+  const accountsOnly = process.argv.includes('--accounts')
   mf = await runtime(
     false,
-    { ACCESS_MODE: 'public', TOKEN_KEY: randomBytes(32).toString('base64') },
+    accountsOnly ? {} : { ACCESS_MODE: 'public', TOKEN_KEY: randomBytes(32).toString('base64') },
     undefined,
-    { assetsOnly },
+    { assetsOnly, accountsOnly },
   )
-  server = createServer(
-    { key: await readFile(serverKey), cert: await readFile(cert) },
-    async (req, res) => {
-      try {
-        if (
-          req.headers.host !== host ||
-          !req.url.startsWith('/') ||
-          req.url.startsWith('//') ||
-          req.method !== 'GET'
-        )
-          return res.writeHead(400).end()
-        visited.push(req.url.split('?')[0])
-        const response = await mf.dispatchFetch(origin + req.url, {
-          redirect: 'manual',
-          headers: { 'X-Folio-Client': req.headers['x-folio-client'] ?? '' },
-        })
-        if (!response.ok)
-          console.error('Unexpected static response', response.status, req.url.split('?')[0])
-        const headers = Object.fromEntries(response.headers)
-        for (const name of ['content-length', 'content-encoding', 'transfer-encoding', 'connection'])
-          delete headers[name]
-        res.writeHead(response.status, headers)
-        res.end(Buffer.from(await response.arrayBuffer()))
-      } catch {
-        res.destroy()
-      }
-    },
-  )
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const pin = createHash('sha256')
-    .update(new X509Certificate(await readFile(cert)).publicKey.export({ type: 'spki', format: 'der' }))
-    .digest('base64')
-  const args = [
-    '--ignore-certificate-errors-spki-list=' + pin,
-    '--no-proxy-server',
-    '--host-resolver-rules=MAP ' + host + ' 127.0.0.1:' + server.address().port + ', MAP * ~NOTFOUND',
-  ]
+  const local = await loopback(dir, async (url, init) => {
+    if (init.method !== 'GET') throw Error('Unexpected request')
+    visited.push(url.split('?')[0])
+    const response = await mf.dispatchFetch(origin + url, init)
+    if (!response.ok) console.error('Unexpected static response', response.status, url.split('?')[0])
+    return response
+  })
+  server = local.server
+  const args = local.args
   const open = async (offline = false) => {
     ctx = await chromium.launchPersistentContext(userData, {
       args,
@@ -108,7 +51,38 @@ try {
   assert.ok(home.headers()['content-security-policy'].includes("object-src 'none'"))
   await expect(p.locator('h1')).toBeVisible()
   const title = await p.title()
-  await p.locator('a[href="/app/"]').first().click()
+  if (accountsOnly) {
+    await expect(p.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute(
+      'href',
+      '/app/#account',
+    )
+    for (const width of [320, 375, 760, 920, 980, 1024, 1090, 1180, 1366]) {
+      await p.setViewportSize({ width, height: 860 })
+      const header = await p.locator('header.siteHead').evaluate((node) => {
+        const boxes = Array.from(node.querySelectorAll('a, button'))
+          .filter((b) => b.getClientRects().length)
+          .map((b) => b.getBoundingClientRect())
+        return {
+          fits:
+            node.scrollWidth <= innerWidth + 1 &&
+            document.documentElement.scrollWidth <= innerWidth + 1,
+          overlaps: boxes.some((b, i) =>
+            boxes
+              .slice(i + 1)
+              .some(
+                (t) =>
+                  Math.min(t.right, b.right) - Math.max(t.left, b.left) > 1 &&
+                  Math.min(t.bottom, b.bottom) - Math.max(t.top, b.top) > 1,
+              ),
+          ),
+        }
+      })
+      assert.deepEqual(header, { fits: true, overlaps: false }, 'Website navigation at ' + width)
+    }
+  }
+  const openApp = p.getByRole('banner').getByRole('link', { name: 'Open app', exact: true })
+  await expect(openApp).toHaveAttribute('href', '/app/')
+  await openApp.click()
   await expect(button(p, 'Create a local vault')).toBeVisible()
   await p
     .waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 25000 })
@@ -138,6 +112,7 @@ try {
   assert.ok(
     list.includes('/app/') &&
       list.includes('/notices.txt') &&
+      !list.includes('/availability.json') &&
       !list.some((k) => /^\/(?:welcome|api|pair)\/|^\/$/.test(k)),
   )
   for (const provider of ['Google Drive', 'OneDrive', 'Dropbox']) {
@@ -150,7 +125,7 @@ try {
   await button(p, 'Self-hosted server').click()
   assert.equal(
     visited.some((path) => path.startsWith('/api/')),
-    !assetsOnly,
+    !assetsOnly && !accountsOnly,
   )
   await expect(p.getByLabel('Server address')).toHaveValue('')
   await button(p.getByRole('dialog'), 'Cancel').click()
@@ -159,6 +134,15 @@ try {
   await p.getByLabel('Ask this browser to keep local data').uncheck()
   await button(p.getByRole('dialog'), 'Create vault').click()
   await expect(p.locator('.prose')).toContainText('Cloudflare test vault')
+  if (accountsOnly) {
+    await p.goto(origin + '/app/#account')
+    await expect(button(p, 'Sign in with a passkey')).toBeVisible()
+    assert(visited.includes('/api/v1/auth/profile'))
+    await p.keyboard.press('Escape')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+    await expect(p.locator('.prose')).toContainText('Cloudflare test vault')
+    assert(await p.evaluate(async () => (await caches.match('/api/v1/auth/profile')) === undefined))
+  }
   await p.goto(origin + '/')
   await expect(p).toHaveTitle(title)
   await ctx.close()
@@ -181,7 +165,9 @@ try {
   await again.goto(origin + '/app/')
   await expect(again.locator('.cm-content,.prose').first()).toContainText('旅 saved offline')
   console.log(
-    'Verified HTTPS preview, public homepage after install, storage availability, offline editing and two cold restarts with the local origin stopped.',
+    'Verified ' +
+      (accountsOnly ? 'account' : assetsOnly ? 'static' : 'broker') +
+      ' HTTPS preview, public homepage after install, storage availability, offline editing and two cold restarts with the local origin stopped.',
   )
 } finally {
   await ctx?.close()

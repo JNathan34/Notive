@@ -26,6 +26,22 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch {}
   })
   const header = document.querySelector('.siteHead')
+  const account = header.querySelector('[data-accounts]')
+  if (account && location.origin === account.dataset.accounts) {
+    void fetch('/availability.json', {
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+    })
+      .then(async (response) => {
+        if (response.ok && (await response.json()).accounts === 'passkey') {
+          account.href = '/app/#account'
+          account.hidden = false
+        }
+      })
+      .catch(() => {})
+  }
   const toggle = header.querySelector('.toggle')
   const nav = header.querySelector('#nav')
   function menu(open) {

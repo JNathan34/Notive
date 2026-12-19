@@ -1,6 +1,6 @@
 # Cloud storage
 
-**Hosted sign-in is off.** The [live web app](https://notive.plexpoint.uk/app/) works locally. All three adapters have passed synthetic provider checks on Node and the local Workers runtime. Each provider still needs isolated credentials, consent and independent byte comparisons on HTTPS. See the [exact Cloudflare callbacks and operator steps](CLOUDFLARE.md#isolated-sign-in-review).
+**Hosted storage connections are off.** [Notive accounts](GUIDE.md#your-notive-account) and storage consent are separate. The [web app](https://notive.plexpoint.uk/app/) keeps local vaults on the device. The owner can [prepare Google Drive, OneDrive and Dropbox](SETUP.md) using the exact test and production callbacks. All three adapters have passed synthetic provider checks on Node and the local Workers runtime. Each provider still needs isolated credentials, consent and independent byte comparisons on HTTPS. See the [exact Cloudflare callbacks and operator steps](CLOUDFLARE.md#isolated-sign-in-review).
 
 | Storage            | What the app can see                                         | Live verification still needed                                                                   |
 | ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -10,7 +10,7 @@
 
 ## How a user connects
 
-Disconnect can keep a local-only copy, or remove the server’s stored provider tokens when no other vault on that device uses the same account. Removing tokens stops matching backup jobs. If that was a hosted account’s sole login, the server signs out all sessions and keeps a SHA-256 fingerprint of the provider type and account ID. A fresh sign-in with the same provider account can recover the server account and vaults. The fingerprint cannot call the provider. Disconnecting a secondary provider removes that login path. To delete your account, use Account before disconnecting or return with the same login, review any server vault transfers and confirm deletion.
+Disconnect can keep a local-only copy, or remove the server’s stored provider tokens when no other vault on that device uses the same account. Removing tokens stops matching backup jobs. If a passkey remains, users can still sign in with it. If the provider was a hosted account’s sole login, the server signs out all sessions and keeps a SHA-256 fingerprint of the provider type and account ID. A fresh sign-in with the same provider account can recover the server account and vaults. The fingerprint cannot call the provider. Disconnecting a secondary provider removes that login path. To delete your account, use Account before disconnecting or return with the same login, review any server vault transfers and confirm deletion.
 
 Local vaults work without an account. On a configured hosted site, choose the storage provider, sign in on its official screen and review access. Select an existing app vault or create an empty one. Wait for the initial sync, then choose the **same account and vault** on your next device. Each device keeps a working copy. There are no developer keys for ordinary users to enter.
 

@@ -9,7 +9,8 @@ if (!process.argv[2]) throw Error('Choose the generated manual directory.')
 const guide = resolve(process.argv[2])
 const chapters = (await readdir(guide)).filter((n) => n.endsWith('.html'))
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-assert(chapters.length >= 13)
+assert(chapters.length >= 14)
+assert(chapters.includes('setup.html'))
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   const failures = []

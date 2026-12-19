@@ -1,5 +1,20 @@
 # Private HTTP API
 
+## Hosted passkey accounts
+
+The [hosted account service](CLOUDFLARE.md#passkey-accounts) adds the following routes under `/api/v1/auth` on Cloudflare. They are separate from the Node contract in [OpenAPI](openapi.json). A browser sends the matching HTTPS origin, a secure cookie, JSON request bodies and `X-Folio-Client: 1`. No account operation needs a note or vault body.
+
+| Route                    | Purpose                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| GET `/profile`           | Signed-in status and, for the current user only, account details, passkey references and available storage.                    |
+| POST `/passkey/start`    | Begin `create` with a display name, `login`, `add` for the current account or `recover` with a one-use code.                   |
+| POST `/passkey/finish`   | Verify a single-use browser challenge with [WebAuthn](https://simplewebauthn.dev/docs/packages/server) and rotate the session. |
+| POST `/profile/name`     | Change the current account’s display name.                                                                                     |
+| POST `/passkey/recovery` | Create a one-use recovery code and invalidate its predecessor.                                                                 |
+| POST `/passkey/remove`   | Remove a selected passkey if another remains. Revoke other sessions.                                                           |
+
+Only a browser on the service origin can perform passkey or name changes. The account ID must match the signed-in user. `/auth/device/start` accepts `provider: "account"` on a service supporting hosted profiles. When `expectedUser` is supplied, a different account cannot approve the request. The app receives the signed-in profile and a time-limited app session. `/auth/logout`, `/auth/revoke-all` and confirmed browser-only `/auth/delete` use the same directory. See [service code](../cloudflare/src/passkeys.ts) and [local browser tests](../cloudflare/check-accounts.mjs).
+
 ## Device sessions in API 1.3.0
 
 The server contract is versioned separately from the 0.1.0 application. The [complete schema](openapi.json) covers Node. The [Cloudflare broker](CLOUDFLARE.md) implements the hosted account, device and provider subset. A static or portable edition has no API.

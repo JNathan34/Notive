@@ -20,6 +20,7 @@ const pages = [
   ['Portable app', 'docs/PORTABLE.md', 'portable'],
   ['Private server', 'docs/HOSTING.md', 'server'],
   ['Cloudflare', 'docs/CLOUDFLARE.md', 'cloudflare'],
+  ['Connect providers', 'docs/SETUP.md', 'setup'],
   ['Cloud storage', 'docs/CLOUD.md', 'providers'],
   ['Assistant access', 'docs/MCP.md', 'mcp'],
   ['Security', 'SECURITY.md', 'security'],
@@ -28,7 +29,7 @@ const pages = [
   ['Android listing', 'mobile/store/README.md', 'store'],
   ['Roadmap', 'docs/ROADMAP.md', 'roadmap'],
 ]
-const group = (i) => (i < 4 ? 0 : i < 9 ? 1 : 2)
+const group = (i) => (i < 4 ? 0 : i < 10 ? 1 : 2)
 const local = new Map(pages.map(([, file, slug]) => [file, slug + '.html']))
 const escape = (x) =>
   x.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')

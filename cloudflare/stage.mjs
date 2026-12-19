@@ -17,9 +17,10 @@ await mkdir(working, { recursive: true })
 if ((await realpath(working)) !== working) throw Error('Refusing a linked Workers directory.')
 const directory = resolve(working, 'public')
 const release = resolve(working, 'release')
+const accounts = resolve(working, 'accounts')
 const siteOnly = resolve(working, 'site-only')
 async function clean(folder) {
-  if (folder !== directory && folder !== release && folder !== siteOnly)
+  if (folder !== directory && folder !== release && folder !== siteOnly && folder !== accounts)
     throw Error('Unexpected staging directory')
   const old = await lstat(folder).catch((e) => {
     if (e.code !== 'ENOENT') throw e
@@ -71,6 +72,7 @@ await collect(site, join(directory, 'welcome'))
 await clean(directory)
 await clean(release)
 await clean(siteOnly)
+await clean(accounts)
 for (const [from, to] of entries) {
   await mkdir(resolve(to, '..'), { recursive: true })
   await copyFile(from, to)
@@ -107,7 +109,7 @@ const build = {
     html_handling: 'auto-trailing-slash',
     run_worker_first: false,
   },
-  vars: { ...cfg.vars, ACCESS_MODE: 'public' },
+  vars: { ...cfg.vars, ACCESS_MODE: 'public', ACCOUNT_ONLY: 'false', SERVICE_PAUSED: 'false' },
   routes: [{ pattern: url.hostname, custom_domain: true }],
 }
 await writeFile(join(working, 'notive.json'), JSON.stringify(build, null, 2) + '\n')
@@ -130,7 +132,26 @@ await writeFile(join(working, 'isolated.json'), JSON.stringify(isolated, null, 2
 // Zero-compute preview. No script, token key, user records or provider bindings.
 const { cp } = await import('node:fs/promises')
 await cp(release, siteOnly, { recursive: true, filter: (src) => src !== join(release, 'pair') })
-await writeFile(join(release, 'availability.json'), JSON.stringify({ storage: 'broker' }) + '\n')
+await cp(release, accounts, { recursive: true })
+await writeFile(
+  join(directory, 'availability.json'),
+  JSON.stringify({ storage: 'broker', accounts: 'passkey' }) + '\n',
+)
+const accountBuild = {
+  ...build,
+  assets: { ...build.assets, directory: './accounts' },
+  vars: { ...build.vars, ACCOUNT_ONLY: 'true' },
+}
+delete accountBuild.secrets
+await writeFile(join(working, 'accounts.json'), JSON.stringify(accountBuild, null, 2) + '\n')
+await writeFile(
+  join(accounts, 'availability.json'),
+  JSON.stringify({ storage: 'local', accounts: 'passkey' }) + '\n',
+)
+await writeFile(
+  join(release, 'availability.json'),
+  JSON.stringify({ storage: 'broker', accounts: 'passkey' }) + '\n',
+)
 await writeFile(join(siteOnly, 'availability.json'), JSON.stringify({ storage: 'local' }) + '\n')
 const staticConfig = {
   $schema: build.$schema,
@@ -147,3 +168,10 @@ const staticConfig = {
   },
 }
 await writeFile(join(working, 'site-only.json'), JSON.stringify(staticConfig, null, 2) + '\n')
+// Preserve the storage namespaces if the hosted account service has to be paused.
+const paused = {
+  ...accountBuild,
+  assets: { ...accountBuild.assets, directory: './site-only' },
+  vars: { ...accountBuild.vars, SERVICE_PAUSED: 'true' },
+}
+await writeFile(join(working, 'paused.json'), JSON.stringify(paused, null, 2) + '\n')

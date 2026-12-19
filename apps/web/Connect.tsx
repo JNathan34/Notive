@@ -148,7 +148,10 @@ export function Connect({
       throw Error('The site owner needs to finish setup in a browser first.')
     if (native && (renew || !info.user || !info.linked?.includes(kind))) {
       if (afterPair) throw Error('This server could not confirm the app session. Try connecting again.')
-      setPair({ challenge: await startDevice(safeOrigin(origin), kind), renew })
+      setPair({
+        challenge: await startDevice(safeOrigin(origin), kind, info.cloudOnly ? info.user : undefined),
+        renew,
+      })
       return
     }
     if (kind === 'server') {

@@ -13,6 +13,10 @@ The Windows 11 x64 installer was exercised locally. The ARM64 package was built 
 
 Find web dependency notices under **Settings → About → Third-party notices**. These private installers also include Windows licence texts and the Rust dependency inventory in `%LOCALAPPDATA%\Notive\Notices`.
 
+## The top bar
+
+On Windows 11 the title bar follows your Notive theme. It matches the welcome screen, then the tabs when a vault is open. Choose **Settings → Appearance → System**, **Light** or **Dark**. Windows draws the controls, so you can drag the title bar, double-click it to maximise or restore and use the usual Snap menu. Windows contrast themes take priority. Older Windows versions can retain the system title colours. See [Windows title bar attributes](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute).
+
 ## Work with a folder
 
 Choose **Create a local vault → Use a folder on this device**, then select a dedicated local directory. An ordinary NTFS folder is a good choice. Check the proposed changes before approving them. A local save may still be waiting for a folder write. Open **Sync activity** to review that queue.
@@ -28,6 +32,8 @@ After reopening Notive, use **Grant folder access** in Sync activity and choose 
 The app opens folders through the [Windows picker](https://docs.rs/tauri-plugin-dialog/latest/tauri_plugin_dialog/struct.FileDialogBuilder.html) and keeps a [directory handle](https://docs.rs/cap-std/latest/cap_std/fs/struct.Dir.html) for each grant. Files are read relative to those handles. The app checks paths and versions again before changing data. A malicious local process with write access can still race the final operation. Protect the folder, its parent and the Windows account.
 
 ## Connect an account
+
+Choose **Account → Continue in browser** to [create a Notive account or sign in](../../docs/GUIDE.md#your-notive-account). Check the domain, enter the eight digits displayed by this app and approve only your own request. Manage passkeys and recovery codes on the website. A Notive login leaves your vaults on this PC.
 
 The review build checks [Notive’s hosted service](https://notive.plexpoint.uk) when you choose Google Drive, OneDrive or Dropbox. Hosted provider sign-in is disabled for this preview. Local vaults, ZIP imports and local folders work offline.
 

@@ -96,7 +96,8 @@ Read the setup key in a private terminal. Open <http://localhost:4180> on that m
 ### Storage and access
 
 - **One primary location per vault.** Local, device folder and private server modes keep separate working copies. Review conflicts before overwriting. Copy into a new destination, compare the files and activate it explicitly. Keep the original for recovery.
-- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. Local tests simulate the providers. Real consent, transfer and recovery still require [provider-specific checks](docs/CLOUD.md). A configured broker can read transferred content. Exported ZIPs and provider files are readable.
+- **Optional Notive account.** [Use a passkey](docs/GUIDE.md#your-notive-account) to sign in on an enabled service. The account can identify your devices without copying local notes to a server.
+- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. Local tests simulate the providers. Real consent, transfer and recovery still require [owner registration](docs/SETUP.md) and [provider-specific checks](docs/CLOUD.md). A configured broker can read transferred content. Exported ZIPs and provider files are readable.
 - **Optional MCP.** [Connect a client](docs/MCP.md) over STDIO or an independently secured HTTPS resource. Grant access by vault and folder. Review a proposed edit, check the audit record and undo an eligible change. The editor needs no model account.
 
 ## Build from source

@@ -106,6 +106,20 @@ try {
     return auth
   }
   const first = await signIn(true)
+  const profileFor = (auth) => json(send('/auth/profile', undefined, auth))
+  const firstProfile = await profileFor(first)
+  assert.ok(
+    firstProfile.signedIn && firstProfile.providers.length === 1 && firstProfile.passkeys.length === 0,
+  )
+  assert.deepEqual(firstProfile.providers, [
+    { provider: 'dropbox', account: storage.account, link: first['X-Folio-Link'] },
+  ])
+  const enrollment = await json(
+    send('/auth/passkey/start', { action: 'add', account: firstProfile.account }, first),
+  )
+  assert.equal(enrollment.options.rp.id, new URL(origin).hostname)
+  assert.equal(enrollment.options.authenticatorSelection.userVerification, 'required')
+  await status(send('/auth/passkey/recovery', { account: firstProfile.account }, first), 403)
   const roots = '/cloud/dropbox/vaults'
   await status(send(roots, undefined, { cookie: first.cookie }), 428)
   await status(send(roots, undefined, { ...first, 'X-Folio-Account': await sha('other') }), 403)
@@ -149,6 +163,7 @@ try {
   const second = await signIn()
   assert.ok(first.cookie !== second.cookie)
   assert.ok(first['X-Folio-Link'] === second['X-Folio-Link'])
+  assert.equal((await profileFor(second)).account, firstProfile.account)
   const laptop = device(second)
   await checkPeers(client, laptop, storage.account)
   await checkRecovery(client, storage.account)
@@ -231,7 +246,9 @@ try {
   const end = await json(send('/cloud/dropbox/disconnect', {}, first))
   assert.ok(end.signedOut === true)
   for (const h of [first, second, mobile]) await status(send(roots, undefined, h), 401)
+  assert.equal((await profileFor(first)).signedIn, false)
   const again = await signIn()
+  assert.equal((await profileFor(again)).account, firstProfile.account)
   await status(send(tokenPath, abandoned, again), 409)
   const restarted = await json(send(uploads, abandoned, again))
   assert.ok(restarted.token !== other.token)

@@ -18,7 +18,18 @@ export const dir = resolve(root, config.assets.directory)
 export async function runtime(persist, vars = {}, transport, testing = {}) {
   const config = JSON.parse(
     await readFile(
-      resolve(root, testing.isolated ? '.wrangler/isolated.json' : 'wrangler.jsonc'),
+      resolve(
+        root,
+        testing.paused
+          ? '.wrangler/paused.json'
+          : testing.accountsOnly
+            ? '.wrangler/accounts.json'
+            : testing.isolated
+              ? '.wrangler/isolated.json'
+              : testing.broker
+                ? '.wrangler/notive.json'
+                : 'wrangler.jsonc',
+      ),
       'utf8',
     ),
   )
@@ -31,9 +42,24 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
       { className: class_name, useSQLite: true },
     ]),
   )
-  const live = vars.ACCESS_MODE === 'public'
+  if (
+    [testing.paused, testing.accountsOnly, testing.assetsOnly, testing.isolated, testing.broker].filter(
+      Boolean,
+    ).length > 1
+  )
+    throw Error('Invalid account runtime')
+  const live = (vars.ACCESS_MODE ?? config.vars.ACCESS_MODE) === 'public'
   const assets = live
-    ? resolve(root, testing.assetsOnly ? '.wrangler/site-only' : '.wrangler/release')
+    ? resolve(
+        root,
+        testing.paused
+          ? '.wrangler/site-only'
+          : testing.accountsOnly
+            ? '.wrangler/accounts'
+            : testing.assetsOnly
+              ? '.wrangler/site-only'
+              : '.wrangler/release',
+      )
     : dir
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -43,11 +69,15 @@ export async function runtime(persist, vars = {}, transport, testing = {}) {
       modules: true,
       scriptPath: resolve(
         root,
-        testing.isolated
-          ? '.wrangler/isolated-compiled/index.js'
-          : live
-            ? '.wrangler/compiled/index.js'
-            : '.wrangler/dry/index.js',
+        testing.paused
+          ? '.wrangler/paused-compiled/index.js'
+          : testing.accountsOnly
+            ? '.wrangler/accounts-compiled/index.js'
+            : testing.isolated
+              ? '.wrangler/isolated-compiled/index.js'
+              : live
+                ? '.wrangler/compiled/index.js'
+                : '.wrangler/dry/index.js',
       ),
       cf: false,
       host: '127.0.0.1',

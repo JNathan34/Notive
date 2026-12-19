@@ -68,6 +68,11 @@ for (const kind of ['google', 'onedrive']) {
     }
     const link = await json(origin, path + '/authorize', { returnOrigin: origin }, send)
     assert.equal(link.account, account)
+    const profile = () => json(origin, '/auth/profile', undefined, send)
+    const owner = await profile()
+    assert.ok(owner.signedIn && owner.passkeys.length === 0)
+    assert.deepEqual(owner.providers, [{ provider: kind, account, link: link.link }])
+    await json(origin, '/auth/profile/name', { account: owner.account, name: 'Test account' }, send)
     const bound = accountTransport(kind, account, send, link.link)
     const roots = [{ id: vault, name: vault }]
     assert.deepEqual(await json(origin, path + '/vaults', undefined, bound), { vaults: roots })
@@ -91,6 +96,7 @@ for (const kind of ['google', 'onedrive']) {
     assert.equal(remote.controls.followed, 0, 'Untrusted redirect was followed')
     remote.controls.redirectDownload = false
     await reboot()
+    assert.equal((await profile()).name, 'Test account')
     remote.controls.expired = true
     assert.equal((await p.health()).account, account)
     assert.equal(remote.controls.renewals, 1)
@@ -105,6 +111,7 @@ for (const kind of ['google', 'onedrive']) {
     remote.controls.revoked = false
     await checkDisconnect(p, bound, roots, async () => true)
     await assert.rejects(p.health(), { status: 401 })
+    assert.equal((await profile()).signedIn, false)
     assert.equal(remote.bytes(), other)
     console.log(
       'Verified ' +

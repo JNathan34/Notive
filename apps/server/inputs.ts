@@ -6,11 +6,12 @@ import { username, newPassword } from './accounts.ts'
 // side only, so normalization and authorization remain server responsibilities.
 export const cloudKind = z.enum(['google', 'onedrive', 'dropbox'])
 const deviceKey = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
-export const deviceStart = z.strictObject({
-  provider: z.enum(['server', 'google', 'dropbox', 'onedrive']),
+const deviceTarget = z.strictObject({
+  provider: z.enum(['server', 'google', 'dropbox', 'onedrive', 'account']),
 })
+export const deviceStart = deviceTarget.extend({ expectedUser: z.uuid().optional() })
 export const deviceDetails = z.strictObject({ ticket: deviceKey })
-export const deviceApprove = deviceStart.extend({
+export const deviceApprove = deviceTarget.extend({
   ticket: deviceKey,
   code: z.string().regex(/^\d{8}$/),
   confirm: z.literal(true),

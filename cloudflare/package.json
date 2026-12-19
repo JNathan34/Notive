@@ -12,13 +12,14 @@
     "wrangler": "4.173.1"
   },
   "dependencies": {
+    "@simplewebauthn/server": "14.2.1",
     "cookie": "2.0.2"
   },
   "scripts": {
     "stage": "node stage.mjs",
     "types": "wrangler types worker-configuration.d.ts && tsc -p tsconfig.json",
     "build": "npm run stage && npm run types && node compile.mjs",
-    "test": "node check.mjs && node check-trees.mjs && node check-review.mjs && node browser.mjs && node browser.mjs --site-only",
+    "test": "node check.mjs && node check-trees.mjs && node check-review.mjs && node check-accounts.mjs && node browser.mjs && node browser.mjs --site-only && node browser.mjs --accounts",
     "verify": "npm run build && npm test"
   }
 }

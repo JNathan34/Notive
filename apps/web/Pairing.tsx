@@ -6,14 +6,17 @@ import { nativeShell, providerLogin } from '../../packages/providers/shell.ts'
 import { Mark, Danger } from '../../packages/ui/controls.tsx'
 import { brand } from '../../packages/ui/brand.ts'
 import type { Remote } from '../../packages/types/index.ts'
+import { PasskeyForm } from './HostedAccount.tsx'
 import { providerNames } from './Connect.tsx'
 
 const storage = 'folio:pairing'
 const origin = location.origin
 type Details = {
-  provider: Remote
+  provider: Remote | 'account'
   platform: string
   signedIn: boolean
+  requiresAccount?: boolean
+  mismatch?: boolean
   username?: string
   storageAccount?: string
   linked: boolean
@@ -117,7 +120,7 @@ export function Pairing({ ticket, failure }: { ticket: string; failure: boolean 
   }
   const provider = info?.provider
   const connect = async () => {
-    if (!provider || provider === 'server') return
+    if (!provider || provider === 'server' || provider === 'account') return
     if (!sessionStorage.getItem(storage))
       throw Error('Allow temporary tab storage for this site and start again.')
     const auth = await json<{ url: string }>(origin, '/cloud/' + provider + '/authorize', {
@@ -161,9 +164,26 @@ export function Pairing({ ticket, failure }: { ticket: string; failure: boolean 
             {info && provider ? (
               <>
                 <p>
-                  <strong>{providerNames[provider]}</strong> · {location.host}
+                  <strong>{provider === 'account' ? 'Notive account' : providerNames[provider]}</strong>{' '}
+                  · {location.host}
                 </p>
-                {info.linked ? (
+                {info.mismatch ? (
+                  <p className="warning" role="alert">
+                    This browser is signed into a different Notive account from your app. Sign out
+                    below, then sign in to the account you’re using in the app.
+                  </p>
+                ) : info.requiresAccount && !info.signedIn ? (
+                  <>
+                    <p>
+                      Sign in to the same Notive account as your app. If you use a linked storage
+                      provider, sign in through the web app in a separate tab and check again here.
+                    </p>
+                    <PasskeyForm complete={refresh} existingOnly />
+                    <button className="secondary" disabled={busy} onClick={() => void run(refresh)}>
+                      Check browser sign-in
+                    </button>
+                  </>
+                ) : info.linked ? (
                   <>
                     <p>
                       Signed in as <strong>{info.username ?? info.storageAccount}</strong>.
@@ -199,12 +219,14 @@ export function Pairing({ ticket, failure }: { ticket: string; failure: boolean 
                         Approve this device
                       </button>
                     </form>
-                    {provider !== 'server' && (
+                    {provider !== 'server' && provider !== 'account' && (
                       <button className="secondary" disabled={busy} onClick={() => void run(connect)}>
                         Renew access to {providerNames[provider]}
                       </button>
                     )}
                   </>
+                ) : provider === 'account' ? (
+                  <PasskeyForm complete={refresh} />
                 ) : provider !== 'server' && (info.hosted || info.signedIn) ? (
                   <>
                     <p>

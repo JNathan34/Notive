@@ -1,3 +1,4 @@
+import { HostedAccount } from './HostedAccount.tsx'
 import { About } from './About.tsx'
 import { BrowserStorage } from './Availability.tsx'
 import { nativeShell } from '../../packages/providers/shell.ts'
@@ -32,7 +33,7 @@ import {
 } from 'lucide-react'
 import { title, folderOf, leaf } from '../../packages/security/paths.ts'
 import { filterJobs, isoWeek, type Period, type Job } from '../../packages/core/planning.ts'
-import type { Entry, Hit, Preferences, Vault } from '../../packages/types/index.ts'
+import type { Cloud, Entry, Hit, Preferences, Vault } from '../../packages/types/index.ts'
 import type { Projection, Summary } from '../../packages/search/project.ts'
 import { dateKey, templates } from '../../packages/core/templates.ts'
 import { db } from '../../packages/storage/db.ts'
@@ -706,6 +707,7 @@ export function Trash({
   )
 }
 interface SettingsProps {
+  connect: (provider: Cloud) => void
   prefs: Preferences
   set: (p: Preferences) => void
   vault: Vault
@@ -718,6 +720,7 @@ interface SettingsProps {
   install?: () => void
 }
 export function SettingsView({
+  connect,
   prefs: p,
   set,
   vault: v,
@@ -848,6 +851,7 @@ export function SettingsView({
         </label>
       ))}
       <h2 className="sectionTitle">Storage &amp; backups</h2>
+      <HostedAccount connect={connect} settings />
       <p>
         {v.name} ·{' '}
         {v.connection?.provider ?? (nativeShell() ? 'Local app storage' : 'Local browser storage')}

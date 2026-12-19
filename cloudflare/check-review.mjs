@@ -10,6 +10,21 @@ const load = async (name) =>
 const isolated = await load('isolated')
 const release = await load('notive')
 const staticSite = await load('site-only')
+const accounts = await load('accounts')
+const paused = await load('paused')
+assert.deepEqual(paused.durable_objects, accounts.durable_objects)
+assert.deepEqual(paused.migrations, accounts.migrations)
+assert.equal(paused.vars.SERVICE_PAUSED, 'true')
+assert.equal(paused.assets.directory, './site-only')
+assert.equal(accounts.vars.SERVICE_PAUSED, 'false')
+assert.deepEqual(accounts.routes, release.routes)
+assert.equal(accounts.name, release.name)
+assert.equal(accounts.secrets, undefined)
+assert.equal(accounts.vars.ACCOUNT_ONLY, 'true')
+assert.equal(release.vars.ACCOUNT_ONLY, 'false')
+assert.equal(accounts.assets.directory, './accounts')
+assert.deepEqual(accounts.durable_objects, release.durable_objects)
+assert.deepEqual(accounts.migrations, release.migrations)
 const test = isolated.vars.PUBLIC_ORIGIN
 assert.equal(test, 'https://notive-test.plexpoint.uk')
 assert.notEqual(test, origin)
@@ -47,13 +62,18 @@ for (const [cfg, host] of [
   [isolated, test],
   [release, origin],
   [staticSite, origin],
+  [accounts, origin],
+  [paused, origin],
 ]) {
   assert.equal(cfg.workers_dev, false)
   assert.equal(cfg.preview_urls, false)
   assert.equal(cfg.upload_source_maps, false)
   assert.deepEqual(cfg.routes, [{ pattern: new URL(host).hostname, custom_domain: true }])
 }
-for (const edition of [isolated, release])
+const setup = await readFile(new URL('../docs/SETUP.md', import.meta.url), 'utf8')
+for (const address of [test, origin].flatMap(callbackAddresses))
+  assert.equal(setup.split(address).length, 2, 'Each callback must appear once in the owner guide.')
+for (const edition of [isolated, release, accounts, paused])
   assert.ok(edition.compatibility_flags.includes('fetch_redirect_error'))
 const storage = new DropboxFixture()
 const access = randomBytes(32).toString('base64url')
@@ -101,6 +121,10 @@ try {
   assert.ok(workerSource.includes('const protectedReview = true'))
   await check('/app/')
   await check('/pair/')
+  assert.deepEqual(await (await check('/availability.json')).json(), {
+    storage: 'broker',
+    accounts: 'passkey',
+  })
   await check('/welcome/help/')
   assert.deepEqual((await (await check('/api/v1/setup')).json()).available, ['dropbox'])
   const start = await call('/api/v1/cloud/dropbox/authorize', {

@@ -13,8 +13,8 @@ const opaque = /^[a-zA-Z0-9_-]{43}$/
 
 // Only the opaque browser ticket leaves the installed app. The redirect lands on the
 // HTTPS server. No custom URI scheme, local listening port or clipboard is needed.
-export async function startDevice(origin: string, provider: Remote) {
-  const c = await json<Challenge>(secureOrigin(origin), base + 'start', { provider })
+export async function startDevice(origin: string, provider: Remote | 'account', expectedUser?: string) {
+  const c = await json<Challenge>(secureOrigin(origin), base + 'start', { provider, expectedUser })
   if (
     !c ||
     !opaque.test(c.ticket) ||

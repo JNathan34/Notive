@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { calculatePKCECodeChallenge } from 'oauth4webapi'
-import type { Sessions } from '../apps/server/auth.ts'
+import { SessionCore } from '../apps/server/session-core.ts'
 import { Broker } from '../apps/server/oauth.ts'
 import { api } from '../apps/server/protocol.ts'
 import { credentialKey, secret, unseal } from '../packages/security/secrets.ts'
@@ -27,18 +27,17 @@ async function harness(kind: Cloud, scopes?: string) {
     renewals = 0,
     deny = false,
     challenge = ''
-  const sessions = {
-    conf: { key, providers: { [kind]: { clientId, clientSecret } }, hosted: true, origin },
-    db,
-    options: {},
-    current: async () => current,
-    require: async () => {
-      if (!current) throw Error('Logged out')
-      return current
-    },
-    open: async (_r: unknown, _reply: unknown, user: string) => {
-      current = user
-    },
+  const sessions = new SessionCore(db, {
+    key,
+    providers: { [kind]: { clientId, clientSecret } },
+    hosted: true,
+    origin,
+    secure: true,
+    allowed: [origin],
+  })
+  sessions.current = async () => current
+  sessions.open = async (_r, _reply, user) => {
+    current = user
   }
   const send: typeof fetch = async (input, init) => {
     const url = new URL(String(input))
@@ -80,7 +79,7 @@ async function harness(kind: Cloud, scopes?: string) {
     (method: string) =>
     (path: string, ...args: unknown[]) =>
       routes.set(method + path, args.at(-1) as Handler)
-  const broker = new Broker(sessions as unknown as Sessions, send)
+  const broker = new Broker(sessions, send)
   broker.register({ post: capture('POST'), get: capture('GET') } as unknown as FastifyInstance)
   const cookies: Record<string, string> = {}
   const reply = {
@@ -285,6 +284,21 @@ it('keeps server vaults reachable only by the original login after removing the 
     expect(await h.invoke('authorize', { body: { returnOrigin: origin } })).toEqual(original)
     expect(h.db.one('SELECT id FROM vaults WHERE owner=?', owner)).toEqual({ id: vault })
     expect(h.db.one('SELECT * FROM login_recovery')).toBeUndefined()
+  } finally {
+    h.db.close()
+  }
+})
+it('keeps an independent login and its sessions when detaching the only provider', async () => {
+  const h = await harness('dropbox')
+  try {
+    expect(await h.finish((await h.begin()).searchParams.get('state')!)).toContain('connected=')
+    const owner = h.stats().current!
+    h.db.run('UPDATE users SET password=? WHERE id=?', id(), owner)
+    h.db.run('INSERT INTO sessions VALUES (?,?,?,?)', id(), owner, Date.now() + 60000, Date.now())
+    expect(await h.invoke('disconnect')).toEqual({ ok: true, signedOut: false })
+    expect(h.db.one('SELECT * FROM login_recovery')).toBeUndefined()
+    expect(h.db.one('SELECT user FROM sessions WHERE user=?', owner)).toEqual({ user: owner })
+    expect(h.db.one('SELECT user FROM cloud WHERE user=?', owner)).toBeUndefined()
   } finally {
     h.db.close()
   }

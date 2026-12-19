@@ -2,7 +2,7 @@ import { createHash, randomInt, randomBytes, timingSafeEqual } from 'node:crypto
 import type { ServiceRoutes, ServiceRequest } from './service.ts'
 import type { Remote } from '../../packages/types/index.ts'
 import { RequestError } from '../../packages/providers/http.ts'
-import type { SessionCore } from './session-core.ts'
+import type { SessionCore, SessionSettings } from './session-core.ts'
 import { api, invalid } from './protocol.ts'
 import { deviceStart, deviceDetails, deviceApprove, devicePoll } from './inputs.ts'
 
@@ -17,7 +17,8 @@ export const deviceDigest = (origin: string, value: string) =>
   hash(JSON.stringify(['device', origin, value]))
 const limited = { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }
 export type Pending = {
-  provider: Remote
+  provider: Remote | 'account'
+  expectedUser?: string
   origin: string
   proof: string
   code: string
@@ -37,7 +38,11 @@ export interface SignIns {
   readonly size: number
   sweep(): void
 }
-export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persistent?: SignIns) {
+export function deviceRoutes(
+  app: ServiceRoutes,
+  sessions: SessionCore<SessionSettings>,
+  persistent?: SignIns,
+) {
   const { db, conf } = sessions
   const local = new Map<string, Pending>()
   const pending = persistent ?? local
@@ -59,7 +64,8 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
     if (!conf.secure || !origin || !nativeOrigins.has(origin)) throw invalid(403)
     return origin
   }
-  const account = (provider: Remote, user: string) => {
+  const account = (provider: Pending['provider'], user: string) => {
+    if (provider === 'account') return sessions.supportsProfiles() ? user : undefined
     if (provider === 'server')
       return db.one('SELECT id FROM users WHERE id=? AND password IS NOT NULL', user) ? user : undefined
     return db.one<{ account: string }>(
@@ -70,10 +76,14 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
   }
   app.post(base + '/start', limited, async (req) => {
     const origin = native(req)
-    const { provider } = deviceStart.parse(req.body)
+    const { provider, expectedUser } = deviceStart.parse(req.body)
     if (sessions.needsSetup())
       throw new RequestError(403, 'Finish owner setup on the server before connecting a device.')
-    if (provider !== 'server' && !conf.providers[provider])
+    if (
+      provider === 'account'
+        ? !sessions.supportsProfiles()
+        : provider !== 'server' && !conf.providers[provider]
+    )
       throw new RequestError(503, 'This storage connection is not available on this server.')
     if (persistent) persistent.sweep()
     else for (const [key, value] of local) if (value.expires <= Date.now()) local.delete(key)
@@ -85,6 +95,7 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
       expires = Date.now() + 600000
     pending.set(ticket, {
       provider,
+      expectedUser,
       origin,
       proof: hash(proof),
       code: hash(code),
@@ -107,13 +118,21 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
       : undefined
     return {
       provider: row.provider,
+      // No identity details or existence checks about the account on the app.
+      ...(row.expectedUser
+        ? { requiresAccount: true, mismatch: !!user && row.expectedUser !== user }
+        : {}),
       platform: row.origin.includes('tauri')
         ? 'Windows'
         : row.origin.startsWith('capacitor')
           ? 'iOS'
           : 'Android',
       signedIn: !!user,
-      username: local,
+      username:
+        local ??
+        (user && row.provider === 'account'
+          ? (sessions.profileName(user) ?? 'Notive account')
+          : undefined),
       storageAccount: user && row.provider !== 'server' ? account(row.provider, user) : undefined,
       linked: !!(user && account(row.provider, user)),
       hosted: conf.hosted,
@@ -126,7 +145,13 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
     const user = await sessions.require(req)
     const session = await sessions.digest(req)
     const row = read(ticket)
-    if (row.approval || row.provider !== provider || !session) throw invalid(403)
+    if (
+      row.approval ||
+      row.provider !== provider ||
+      !session ||
+      (row.expectedUser && user !== row.expectedUser)
+    )
+      throw invalid(403)
     const bound = account(provider, user)
     if (!bound) throw new RequestError(403, 'Sign in to the requested storage account first.')
     if (!timingSafeEqual(Buffer.from(hash(code)), Buffer.from(row.code))) {
@@ -164,6 +189,7 @@ export function deviceRoutes(app: ServiceRoutes, sessions: SessionCore, persiste
             session,
             Date.now(),
           ) ||
+          (row.expectedUser && user !== row.expectedUser) ||
           account(row.provider, user) !== expected
         )
           throw invalid(403)

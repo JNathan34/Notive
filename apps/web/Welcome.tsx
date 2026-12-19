@@ -1,3 +1,4 @@
+import { HostedAccount } from './HostedAccount.tsx'
 import { OfflineLabel } from './Availability.tsx'
 import { fileProgress } from './file-progress.ts'
 import { mobileHost } from '../../packages/providers/shell.ts'
@@ -228,6 +229,7 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
               <ArrowLeft /> Back to vault
             </button>
           )}
+          <HostedAccount connect={connect} />
           <IconButton label={dark ? 'Use light mode' : 'Use dark mode'} onClick={toggleTheme}>
             {dark ? <Sun /> : <Moon />}
           </IconButton>

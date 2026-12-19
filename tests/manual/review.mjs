@@ -59,6 +59,13 @@ for (const engine of [chromium, webkit]) {
         const rel = relative(root, target)
         assert(!isAbsolute(rel) && !rel.startsWith('..') && (await stat(target)).isFile())
       }
+      const registration = page.locator('a[href="Guide/setup.html"]')
+      assert(await registration.isVisible())
+      await registration.click()
+      await page.waitForURL(pathToFileURL(join(root, 'Guide/setup.html')).href)
+      assert.equal(await page.locator('main pre code').count(), 3)
+      await page.locator('a[href="../START-HERE.html"]').first().click()
+      await page.waitForURL(pageUrl)
       const handbook = page.locator('a[href="Guide/index.html"]')
       assert.equal(await handbook.count(), 2)
       assert(await handbook.first().isVisible())

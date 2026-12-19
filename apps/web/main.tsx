@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { nativeShell, mobileHost } from '../../packages/providers/shell.ts'
 import { UpdateNotice, registerApp } from './Availability.tsx'
 import { Pairing, pairingRequest } from './Pairing.tsx'
+import { AccountLink } from './HostedAccount.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useData, usePreference } from './hooks.ts'
 import { IconButton, Loading } from '../../packages/ui/controls.tsx'
@@ -162,6 +163,7 @@ function App() {
   return (
     <Suspense fallback={loading}>
       <UpdateNotice />
+      <AccountLink connect={connect} />
       {!vaults ? (
         loading
       ) : !v || adding ? (

@@ -1,5 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
-import { SessionCore, type SessionConfig } from '../../apps/server/session-core.ts'
+import {
+  SessionCore,
+  type SessionConfig,
+  type SessionSettings,
+} from '../../apps/server/session-core.ts'
+import { setupProfiles, profileRoutes } from './passkeys.ts'
 import { deviceRoutes } from '../../apps/server/device.ts'
 import { Broker } from '../../apps/server/oauth.ts'
 import { api, invalid } from '../../apps/server/protocol.ts'
@@ -20,7 +25,19 @@ export interface Grant {
   channel: string
 }
 
-class CloudSessions extends SessionCore {
+class CloudSessions<C extends SessionSettings> extends SessionCore<C> {
+  override supportsProfiles() {
+    return true
+  }
+  override hasIndependentLogin(user: string) {
+    return (
+      super.hasIndependentLogin(user) ||
+      !!this.db.one('SELECT 1 FROM passkeys WHERE user=? LIMIT 1', user)
+    )
+  }
+  override profileName(user: string) {
+    return this.db.one<{ name: string }>('SELECT name FROM profiles WHERE user=?', user)?.name
+  }
   override needsSetup() {
     return false
   }
@@ -53,8 +70,8 @@ function registrations(env: Env) {
 // No user file, external transfer URL or provider file body passes through it.
 export class Authority extends DurableObject<Env> {
   private db: Registry
-  private sessions!: CloudSessions
-  private broker!: Broker
+  private sessions!: CloudSessions<SessionSettings>
+  private broker?: Broker
   private pending: DeviceSignIns
   private router = new Router()
   private ready = false
@@ -62,6 +79,7 @@ export class Authority extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.db = registry(ctx.storage)
+    setupProfiles(this.db)
     this.pending = new DeviceSignIns(ctx.storage.sql)
     ctx.storage.sql.exec(
       'CREATE TABLE IF NOT EXISTS active_links (user TEXT,provider TEXT,channel TEXT NOT NULL UNIQUE,PRIMARY KEY(user,provider),FOREIGN KEY(user,provider) REFERENCES cloud(user,provider) ON DELETE CASCADE);' +
@@ -71,25 +89,34 @@ export class Authority extends DurableObject<Env> {
     )
     ctx.blockConcurrencyWhile(async () => {
       try {
-        const key = await credentialKey(env.TOKEN_KEY)
         const origin = env.PUBLIC_ORIGIN
         const providers = registrations(env)
         const check = this.db.one<{ envelope: string }>(
           'SELECT envelope FROM key_check WHERE singleton=1',
         )
-        const context = 'notive-service-v1:' + origin
-        if (check && (await unseal(key, context, check.envelope)) !== 'ok') return
-        this.sessions = new CloudSessions(this.db, {
-          origin,
-          allowed: [origin],
-          providers,
-          secure: true,
-          hosted: true,
-          key,
-        })
-        this.broker = new Broker(this.sessions)
-        await this.broker.checkKey()
-        if (!check) this.db.run('INSERT INTO key_check VALUES (1,?)', await seal(key, context, 'ok'))
+        const settings = { origin, allowed: [origin], providers, secure: true, hosted: true }
+        if (Reflect.get(env, 'ACCOUNT_ONLY') === 'true') {
+          // A passkey-only directory must never accept or wrap provider credentials.
+          // Once a broker has been provisioned this mode cannot replace it.
+          if (
+            check ||
+            env.TOKEN_KEY ||
+            Object.keys(providers).length ||
+            this.db.one('SELECT 1 FROM cloud LIMIT 1') ||
+            String(env.ACCESS_MODE) !== 'public'
+          )
+            return
+          this.sessions = new CloudSessions(this.db, settings)
+        } else {
+          const key = await credentialKey(env.TOKEN_KEY)
+          const context = 'notive-service-v1:' + origin
+          if (check && (await unseal(key, context, check.envelope)) !== 'ok') return
+          const sessions = new CloudSessions(this.db, { ...settings, key })
+          this.sessions = sessions
+          this.broker = new Broker(sessions)
+          await this.broker.checkKey()
+          if (!check) this.db.run('INSERT INTO key_check VALUES (1,?)', await seal(key, context, 'ok'))
+        }
         this.register()
         this.ready = true
       } catch {
@@ -100,7 +127,8 @@ export class Authority extends DurableObject<Env> {
   private register() {
     const sessions = this.sessions
     sessions.registerSessions(this.router)
-    this.broker.register(this.router)
+    profileRoutes(this.router, sessions)
+    this.broker?.register(this.router)
     deviceRoutes(this.router, sessions, this.pending)
     this.router.post(api + '/auth/delete', async (req, reply) => {
       const user = await sessions.require(req)
@@ -117,12 +145,13 @@ export class Authority extends DurableObject<Env> {
   }
   private next() {
     const next = this.db.one<{ deadline: number | null }>(
-      'SELECT min(t) AS deadline FROM (SELECT min(expires) AS t FROM auth_states UNION ALL SELECT min(expires) FROM device_auth UNION ALL SELECT min(expires) FROM sessions)',
+      'SELECT min(t) AS deadline FROM (SELECT min(expires) AS t FROM auth_states UNION ALL SELECT min(expires) FROM device_auth UNION ALL SELECT min(expires) FROM passkey_flows UNION ALL SELECT min(expires) FROM sessions)',
     )?.deadline
     return this.db.one('SELECT 1 FROM purge_queue LIMIT 1') ? Date.now() + 1000 : (next ?? null)
   }
   private async cleanup() {
     this.pending.sweep()
+    this.db.run('DELETE FROM passkey_flows WHERE expires<=?', Date.now())
     this.db.run('DELETE FROM sessions WHERE expires<=?', Date.now())
     this.db.run('DELETE FROM auth_states WHERE expires<=?', Date.now())
     const batch = this.db.all<{ channel: string }>('SELECT channel FROM purge_queue LIMIT 8')
@@ -173,7 +202,7 @@ export class Authority extends DurableObject<Env> {
         Date.now(),
       )?.user
       if (!user) throw invalid()
-      if (!this.sessions.conf.providers[provider]) throw invalid(403)
+      if (!this.broker || !this.sessions.conf.providers[provider]) throw invalid(403)
       const account = this.broker.boundAccount(provider, user, req)
       const find = () =>
         this.db.one<{ channel: string }>(
@@ -219,6 +248,7 @@ export class Authority extends DurableObject<Env> {
   async credential(g: Grant, renew: boolean) {
     try {
       this.validate(g)
+      if (!this.broker) throw invalid(403)
       const token = await this.broker.access(g.user, g.provider, renew, g.account)
       this.validate(g)
       return { ok: true as const, token }
