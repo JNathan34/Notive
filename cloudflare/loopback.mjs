@@ -59,7 +59,15 @@ export async function loopback(dir, dispatch, origin = defaultOrigin) {
           chunks.push(chunk)
         }
         const headers = {}
-        for (const name of ['x-folio-client', 'cookie', 'content-type', 'origin', 'authorization'])
+        for (const name of [
+          'x-folio-client',
+          'x-folio-account',
+          'x-folio-link',
+          'cookie',
+          'content-type',
+          'origin',
+          'authorization',
+        ])
           if (req.headers[name]) headers[name] = req.headers[name]
         const response = await dispatch(req.url, {
           method: req.method,

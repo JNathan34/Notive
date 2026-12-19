@@ -21,6 +21,8 @@ test('setup, edit on device A, sync on device B, review an AI grant and restore 
   await button(page, 'Sync activity').click()
   await expect(page.locator('main')).toContainText('0 pending operations')
   await expect(page.locator('main')).not.toContainText('not yet completed')
+  await expect(page.locator('main')).toContainText('Server memory')
+  await expect(button(page, 'Back up server files')).toBeEnabled()
   const other = await browser.newContext({ baseURL })
   try {
     const b = await other.newPage()

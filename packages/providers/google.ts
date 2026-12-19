@@ -9,13 +9,14 @@ import { RequestError } from './http.ts'
 const root = 'https://www.googleapis.com/drive/v3'
 const folderMime = 'application/vnd.google-apps.folder'
 const fields =
-  'id,name,mimeType,parents,version,modifiedTime,size,sha256Checksum,trashed,capabilities(canListChildren,canDownload)'
+  'id,name,mimeType,parents,version,headRevisionId,modifiedTime,size,sha256Checksum,trashed,capabilities(canListChildren,canDownload)'
 interface File {
   id: string
   name: string
   mimeType: string
   parents?: string[]
   version: string
+  headRevisionId?: string
   modifiedTime: string
   size?: string
   sha256Checksum?: string
@@ -36,9 +37,15 @@ function item(f: File): CloudItem {
       400,
       'A trashed file, Google-native document or shortcut prevents sync. Review the folder in Drive.',
     )
+  // Drive increments version even for invisible server-side changes. A read
+  // immediately after a successful upload can therefore see a different version.
+  // Only blob files have a content revision. Folders and older responses still
+  // use version. TreeAccount checks identity, parent and path separately.
+  const head = f.mimeType === folderMime ? undefined : f.headRevisionId
   if (
     !f.id ||
     !f.version ||
+    (head !== undefined && (typeof head !== 'string' || !head || /\s/u.test(head))) ||
     !Array.isArray(f.parents) ||
     f.parents.length !== 1 ||
     (f.mimeType !== folderMime && (typeof f.size !== 'string' || !/^\d+$/.test(f.size)))
@@ -49,7 +56,7 @@ function item(f: File): CloudItem {
     name: f.name,
     folder: f.mimeType === folderMime,
     parent: f.parents[0],
-    rev: String(f.version),
+    rev: head === undefined ? String(f.version) : 'head:' + head,
     size: Number(f.size ?? 0),
     modified: Date.parse(f.modifiedTime),
     hash: f.sha256Checksum?.toLowerCase(),

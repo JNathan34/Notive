@@ -1,5 +1,12 @@
 # Notive project status
 
+## 19 December 2026 · storage tests and Drive verification
+
+- The isolated service now has independent Google Drive, OneDrive and Dropbox registrations. All three sign-in choices loaded in a real browser. A local HTTPS client checked the exact callbacks, requested scopes, PKCE and secure browser binding. These checks alone do not establish usable file access.
+- The owner completed Google consent. A new disposable vault received an empty Markdown file and a 64-byte Unicode edit. A separate Drive download and SHA-256 comparison verified the edit, even though the app reported a revision conflict. A new check uses Drive's content revision where available. The path, identity, parent, checksum and stale-write safeguards remain in place. Retest the upload and the remaining [live scenarios](docs/CLOUD.md#required-live-checks) after deployment.
+- Two local failures reproduced before the fixes. The cloud-only Sync screen asked for self-hosted diagnostics and the installed private shell masked a required review login. The browser now checks provider health independently and shows the login when online after expiry. Already downloaded files still work offline. The Node server retains its diagnostics and backups.
+- Local checks passed 216 tests in 39 files and 37 browser cases with one skip. The HTTPS regression covers the provider panel, offline restart and online relock with a synthetic Dropbox account. Real Microsoft and Dropbox consent and file checks are separate.
+
 ## 19 December 2026 · build 2 handoff
 
 - On the live public deployment, a clean Chromium profile registered a disposable Notive account with a virtual authenticator. The same account survived a reload and a sign-out and sign-in. It had no linked storage. The owner flow removed that test profile and the deleted login was refused. The test used no personal passkey or vault.

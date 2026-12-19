@@ -39,5 +39,19 @@ self.addEventListener('fetch', (event) => {
   const entry = u.pathname === '/' || u.pathname === '/app/'
   const key = !SEPARATE_HOMEPAGE && entry ? '/index.html' : u.pathname
   if (!FILES.includes(key)) return
-  event.respondWith(caches.open(NAME).then(async (cache) => (await cache.match(key)) || fetch(req)))
+  event.respondWith(
+    caches.open(NAME).then(async (cache) => {
+      const cached = await cache.match(key)
+      if (!cached) return fetch(req)
+      if (protectedReview && req.mode === 'navigate') {
+        // Let the review gate ask for its passphrase after expiry. An offline
+        // device can still open its local copy. Keep the running app and its
+        // hashed dependencies on the same version until all tabs close.
+        const response = await fetch(req).catch(() => undefined)
+        if (response && !response.ok) return response
+        await response?.body?.cancel().catch(() => {})
+      }
+      return cached
+    }),
+  )
 })

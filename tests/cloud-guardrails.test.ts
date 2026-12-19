@@ -97,6 +97,61 @@ const driveFolder = (id: string, parent: string) => ({
 })
 const driveFile = { ...driveFolder('doc', 'vault'), name: 'A.md', mimeType: 'text/markdown', size: '3' }
 
+it('tracks the Drive content revision across background metadata updates but rejects stale content, moves and replacements', async () => {
+  let file = { ...driveFile, headRevisionId: 'head-A_1' }
+  let mutations = 0
+  const account = new GoogleAccount(async (url, init) => {
+    const u = new URL(url)
+    if (init.method !== 'GET') {
+      mutations++
+      throw Error('Unexpected write to a changed document')
+    }
+    if (u.pathname.endsWith('/startPageToken')) return Response.json({ startPageToken: 'a' })
+    if (u.searchParams.get('alt') === 'media') {
+      file.version = '8'
+      return new Response('One')
+    }
+    if (u.pathname.endsWith('/files/vault')) return Response.json(driveFolder('vault', 'home'))
+    if (u.searchParams.get('q')?.includes('appProperties'))
+      return Response.json({ files: [driveFolder('home', 'user')] })
+    if (u.pathname.endsWith('/files/doc')) return Response.json(file)
+    if (u.searchParams.get('q')?.includes("'vault' in parents")) {
+      expect(u.searchParams.get('fields')).toContain('headRevisionId')
+      return Response.json({ files: [file] })
+    }
+    throw Error('Unexpected Drive request')
+  }, 'owner')
+  const p = await account.open('vault')
+  const [original] = (await p.list()).files
+  file.version = '7'
+  expect(await (await p.read(original)).text()).toBe('One')
+  expect((await p.list()).files[0].rev).toBe(original.rev)
+  const unchanged = { ...file }
+  for (const difference of [
+    { headRevisionId: 'head-B_2' },
+    { name: 'Renamed.md' },
+    { parents: ['elsewhere'] },
+    { id: 'replacement' },
+  ]) {
+    file = { ...unchanged, ...difference }
+    await expect(p.read(original)).rejects.toMatchObject({ status: 412 })
+    await expect(p.write(original.path, new Blob(['Two']), original, 'example')).rejects.toMatchObject({
+      status: 412,
+    })
+    await expect(p.trash(original, 'remove')).rejects.toMatchObject({ status: 412 })
+  }
+  expect(mutations).toBe(0)
+})
+
+it('keeps version checks when Drive omits a head revision and refuses malformed revision data', async () => {
+  const lookup = (extra: object) =>
+    new GoogleAccount(async () => Response.json({ ...driveFile, ...extra }), 'owner').get('doc')
+  expect((await lookup({})).rev).toBe('3')
+  expect((await lookup({ version: '4' })).rev).toBe('4')
+  for (const headRevisionId of ['', 'white space', '\n', null, 12, 'a'.repeat(1025)])
+    await expect(lookup({ headRevisionId })).rejects.toThrow()
+})
+
 it('never creates a replacement Google home while listing or opening a missing vault', async () => {
   let writes = 0
   const google = new GoogleAccount(async (_url, init) => {

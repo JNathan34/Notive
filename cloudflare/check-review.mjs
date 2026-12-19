@@ -183,6 +183,46 @@ try {
     await button('Dropbox').click()
     await expect(button('Continue to Dropbox')).toBeEnabled()
     await button('Cancel').click()
+    // Exercise the cloud-only Sync screen on loopback. Use the fixture's own
+    // PKCE flow and session, without ever navigating to a provider website.
+    const begin = await p.evaluate(async () => {
+      const r = await fetch('/api/v1/cloud/dropbox/authorize', {
+        method: 'POST',
+        headers: { 'X-Folio-Client': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnOrigin: location.origin }),
+      })
+      if (!r.ok) throw Error('Test connection could not start')
+      return (await r.json()).url
+    })
+    const fixture = new URL(begin)
+    storage.challenge = fixture.searchParams.get('code_challenge')
+    const query = new URLSearchParams({ code: randomUUID(), state: fixture.searchParams.get('state') })
+    const paths = []
+    p.on('request', (req) => paths.push(new URL(req.url()).pathname))
+    await p.goto(test + '/api/v1/cloud/dropbox/callback?' + query)
+    await p.getByLabel('New vault name').fill('Trial', { timeout: 10000 })
+    await button('Create vault').click()
+    await button('Sync activity').click({ timeout: 10000 })
+    await expect(p.getByRole('heading', { name: 'Connection details' })).toBeVisible()
+    await button('Test connection').click()
+    await expect(p.getByText(/Connected ·/)).toBeVisible()
+    await expect(button('Manage account')).toBeEnabled()
+    assert.equal(
+      paths.includes('/api/v1/status'),
+      false,
+      'Cloud storage has no server diagnostics endpoint',
+    )
+    await expect(p.getByRole('alert')).toHaveCount(0)
+    console.log(
+      'PASS  Cloud vault connection details and provider health without a server diagnostics request.',
+    )
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 12000 })
+    await p.context().setOffline(true)
+    const offline = await p.reload()
+    assert.equal(offline.status(), 200)
+    assert.ok(offline.fromServiceWorker())
+    await expect(button('Sync activity')).toBeVisible()
+    await p.context().setOffline(false)
     await p.context().clearCookies()
     const locked = await p.reload()
     assert.equal(locked.status(), 401)

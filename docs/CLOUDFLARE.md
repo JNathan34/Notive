@@ -79,7 +79,7 @@ Only deploy the reviewed account build to the intended site with explicit author
 
 ## Isolated sign-in review
 
-The private site is already provisioned. Version `7b184a66-bed8-41ab-86f5-9be2429e5635` from [831f108](https://github.com/JNathan34/Notive/commit/831f108fe913c88e67c77e12967205eb5e9c8aa4) accepts a review passphrase on [the test site](https://notive-test.plexpoint.uk/app/). The login form uses same-origin referrers to retain the POST origin. The rest of the private service sends no referrer. A clean Chromium profile verified entry and only Google Drive showed **Connect**. The [operator instructions](SETUP.md) specify the remaining steps. A test registration is never a public registration.
+The [private site](https://notive-test.plexpoint.uk/app/) has eight encrypted settings. Keep the review and token keys and all three provider client pairs across deployments. Sign in with the private review passphrase. The login form uses same-origin referrers to retain the POST origin. The rest of the private service sends no referrer. The [operator instructions](SETUP.md) cover registration and the Microsoft expiry date. The public and private services require separate registrations.
 
 For a new independent test installation, follow the sequence below. For this site, preserve the existing worker, host, classes, secret bindings and application identity.
 

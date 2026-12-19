@@ -49,9 +49,11 @@ export function ServerPanel({
     [signOut, confirm] = useState(false)
   const root = '/vaults/' + encodeURIComponent(c.root) + '/backups'
   const refresh = useCallback(async () => {
+    // The storage broker exposes provider health, not Node server diagnostics.
+    if (c.provider !== 'server') return
     const status = await json<ServerInfo>(c.origin, '/status')
     details(status)
-    if (c.provider === 'server') set(await json<Summary>(c.origin, root + '?limit=10&offset=' + page))
+    set(await json<Summary>(c.origin, root + '?limit=10&offset=' + page))
   }, [c.origin, c.provider, root, page])
   const run = async (fn: () => Promise<void>) => {
     if (working) return
@@ -216,7 +218,7 @@ export function ServerPanel({
       <h2 className="sectionTitle">Connection details</h2>
       <p className="muted">
         {c.origin}
-        {info && (
+        {c.provider === 'server' && info && (
           <>
             {' '}
             · v{info.version}

@@ -561,6 +561,7 @@ export function SyncView({
               </p>
             ) : (
               <ServerPanel
+                key={v.id}
                 c={c}
                 ended={ended}
                 active={online && !busy && status?.state !== 'auth'}
