@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { nativeShell, mobileHost } from '../../packages/providers/shell.ts'
 import { UpdateNotice, registerApp } from './Availability.tsx'
 import { Pairing, pairingRequest } from './Pairing.tsx'
+import { NativeUpdates } from './NativeUpdates.tsx'
 import { AccountLink } from './HostedAccount.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useData, usePreference } from './hooks.ts'
@@ -162,7 +163,7 @@ function App() {
   const loading = <Loading />
   return (
     <Suspense fallback={loading}>
-      <UpdateNotice />
+      {nativeShell() ? <NativeUpdates /> : <UpdateNotice />}
       <AccountLink connect={connect} />
       {!vaults ? (
         loading

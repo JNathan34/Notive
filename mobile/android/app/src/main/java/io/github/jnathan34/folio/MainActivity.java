@@ -71,6 +71,7 @@ public final class MainActivity extends BridgeActivity {
         registerPlugin(BundledAssets.class);
         registerPlugin(EditorBars.class);
         registerPlugin(VaultDevice.class);
+        registerPlugin(AppUpdates.class);
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
         EdgeToEdge.enable(this);

@@ -18,6 +18,10 @@
   Cache-Control: no-store
 /manifest.webmanifest
   Cache-Control: no-cache
+/updates/v1/*
+  Access-Control-Allow-Origin: *
+  ! Cross-Origin-Resource-Policy
+  Cache-Control: no-store
 /availability.json
   Access-Control-Allow-Origin: *
   ! Cross-Origin-Resource-Policy

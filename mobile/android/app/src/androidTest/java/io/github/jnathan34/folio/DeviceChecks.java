@@ -18,6 +18,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.PixelCopy;
 import android.view.View;
@@ -117,6 +118,12 @@ public class DeviceChecks {
                     + "+' selected='+Number(!!s?.anchorNode && !!e?.contains(s.anchorNode))"
                     + "+' selectionLength='+(s?.toString().length||0)"
                     + "+' editorLength='+(e?.textContent.length||0)"
+                    + "+' lineLength='+(e?.querySelectorAll('.cm-line')[1]?.textContent.length||0)"
+                    + "+' onLine='+Number(!!s?.anchorNode && !!e?.querySelectorAll('.cm-line')[1]?.contains(s.anchorNode))"
+                    + "+' caretLine='+(1+Array.from(document.querySelectorAll('.cm-line')).findIndex(x=>x.contains(s?.anchorNode)))"
+                    + "+' offset='+(s?.anchorOffset||0)"
+                    + "+' inputIndex='+(1+(e?.textContent.indexOf('Saved')??-1))"
+                    + "+' visibleLines='+Number(!!document.querySelector('.cm-focused'))"
                     + "+' lines='+document.querySelectorAll('.cm-line').length"
                     + "+' readerLength='+(r?.textContent.length||0)"
                     + "+' pending='+Number(!!document.querySelector('[data-native-pending=true]'))"
@@ -211,15 +218,48 @@ public class DeviceChecks {
         // The starter note has a blank line below the heading. Use its visible
         // bounding box rather than placing a DOM selection in virtualized text.
         String line = "document.querySelectorAll('.cm-content[contenteditable=true] .cm-line')[1]";
-        waitFor(activity, line + "?.textContent === ''");
+        waitFor(activity, line + "?.textContent === '' && document.fonts.status === 'loaded'");
         tap(activity, line, true);
         waitFor(activity, "document.hasFocus() && document.activeElement?.matches('.cm-content[contenteditable=true]')"
                 + " && document.activeElement.contains(window.getSelection()?.anchorNode)");
         // Real Android keyboard events must reach the focused WebView. Verify
         // the resulting note through both CodeMirror and the Markdown reader.
         Instrumentation runner = InstrumentationRegistry.getInstrumentation();
-        runner.sendStringSync(EDIT);
-        runner.waitForIdleSync();
+        // The virtual keyboard and live heading can both reflow the note
+        // on the first tap. Check the actual caret before sending any text.
+        String atLine = "!!" + line + "?.contains(window.getSelection()?.anchorNode)";
+        waitFor(activity, "document.querySelector('.cm-focused')");
+        SystemClock.sleep(800);
+        if (!"true".equals(evaluate(activity, atLine))) {
+            tap(activity, line, true);
+            SystemClock.sleep(800);
+        }
+        // Some Android IMEs snap a tap on an empty line to the nearest
+        // word. Navigate with real arrow keys if the caret is on a neighbour.
+        for (int move = 0; move < 6 && !"true".equals(evaluate(activity, atLine)); ++move) {
+            String position = evaluate(activity, "Array.from(document.querySelectorAll('.cm-content .cm-line'))"
+                    + ".findIndex(el=>el.contains(window.getSelection()?.anchorNode))");
+            if (!position.matches("[0-9]+")) break;
+            int row = Integer.parseInt(position);
+            runner.sendKeyDownUpSync(row > 1 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
+            runner.waitForIdleSync();
+            SystemClock.sleep(300);
+        }
+        assertEquals(uiState(activity), "true", evaluate(activity, atLine));
+        // waitForIdleSync covers the Activity thread, not Chromium's renderer.
+        // Wait for each physical-key event to reach the visible line before
+        // sending the next one. Chrome may render a trailing space as NBSP.
+        for (int i = 0; i < EDIT.length(); ++i) {
+            runner.sendStringSync(EDIT.substring(i, i + 1));
+            runner.waitForIdleSync();
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds(8));
+            String received = line + "?.textContent.replace(/\\u00a0/g,' ').replace(/[\\u200b\\ufeff]/g,'') === '" + EDIT.substring(0, i + 1) + "'";
+            while (!"true".equals(evaluate(activity, received))) {
+                if (System.nanoTime() >= until)
+                    fail("Timed out waiting for keyboard input at position " + i + "\n" + uiState(activity));
+                Thread.sleep(150);
+            }
+        }
         waitFor(activity, "document.querySelector('.cm-content')?.textContent.includes('" + EDIT + "')");
         waitFor(activity, "!document.querySelector('[data-native-pending=true]')");
     }
@@ -293,6 +333,19 @@ public class DeviceChecks {
                     + "window.sessionCheck=read===value && missing===null;})().catch(()=>{window.sessionCheck=false})");
             waitFor(activity, "window.sessionCheck === true");
             checkBarThemes(activity);
+            // The bundled updater must identify this APK without a network.
+            // An unsigned request may never reach the package installer.
+            evaluate(activity, "(async()=>{const m=window.NotiveMobile,v=await m.updateInfo();"
+                    + "if(v.target!=='android-review'||v.build!==" + BuildConfig.VERSION_CODE
+                    + "||v.version!=='" + BuildConfig.VERSION_NAME.replace("-review", "") + "')return;"
+                    + "try {await m.applyUpdate('invalid','',new Uint8Array([1]))}catch{window.badUpdateRefused=true}"
+                    + "})()");
+            waitFor(activity, "window.badUpdateRefused === true");
+            click(activity, "Updates");
+            waitFor(activity, "document.querySelector('.appUpdates')?.textContent.includes('build " + BuildConfig.VERSION_CODE + "')");
+            waitFor(activity, "document.querySelector('.appUpdates [role=alert]')");
+            click(activity, "Close");
+            waitFor(activity, "!document.querySelector('dialog[open]')");
             click(activity, "Create a local vault");
             waitFor(activity, "document.querySelector('dialog input[data-focus]')");
             activity.onActivity(instance -> instance.getOnBackPressedDispatcher().onBackPressed());
@@ -374,6 +427,45 @@ public class DeviceChecks {
         } finally {
             instrument.removeMonitor(browser);
             instrument.removeMonitor(picker);
+        }
+    }
+
+    /** Optional signed update test on an isolated, older build. No setting is
+     * changed. Android's authorization or installation UI is intercepted. */
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void signedUpdateHandoff() throws Exception {
+        Assume.assumeTrue("offline".equals(InstrumentationRegistry.getArguments().getString("notiveUpdate")));
+        Instrumentation runner = InstrumentationRegistry.getInstrumentation();
+        requireEmptySessionStore(runner.getTargetContext());
+        try (ActivityScenario<MainActivity> activity = ActivityScenario.launch(MainActivity.class);
+             ReviewDocuments documents = new ReviewDocuments(runner)) {
+            waitFor(activity, "window.NotiveMobile?.platform === 'android'");
+            requireOffline(activity);
+            IntentFilter settings = new IntentFilter(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            settings.addDataScheme("package");
+            IntentFilter installer = new IntentFilter(Intent.ACTION_VIEW);
+            installer.addDataScheme("content");
+            installer.addDataType("application/vnd.android.package-archive");
+            Instrumentation.ActivityResult cancelled = new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            Instrumentation.ActivityMonitor permission = runner.addMonitor(settings, cancelled, true);
+            Instrumentation.ActivityMonitor system = runner.addMonitor(installer, cancelled, true);
+            try {
+                click(activity, "Updates");
+                documents.expectPicker(Intent.ACTION_OPEN_DOCUMENT, documents.updateFile(false));
+                tap(activity, button("Open offline update"), false);
+                waitFor(activity, "document.querySelector('.appUpdates')?.textContent.includes('Verified offline record')");
+                documents.verifyPicker();
+                documents.expectPicker(Intent.ACTION_OPEN_DOCUMENT, documents.updateFile(true));
+                tap(activity, button("Choose installer"), false);
+                waitFor(activity, "document.querySelector('.appUpdates')?.textContent.includes('signature, size and contents match')");
+                documents.verifyPicker();
+                tap(activity, button("Install update"), false);
+                waitFor(activity, "/Android needs permission|Confirm the update/.test(document.querySelector('.appUpdates')?.textContent)");
+                assertEquals(1, permission.getHits() + system.getHits());
+            } finally {
+                runner.removeMonitor(system);
+                runner.removeMonitor(permission);
+            }
         }
     }
 

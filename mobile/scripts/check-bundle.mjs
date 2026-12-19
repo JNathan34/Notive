@@ -116,6 +116,11 @@ try {
     const min = Number(manifest.match(/minSdkVersion:'(\d+)'/)?.[1])
     assert(min >= 26 && min <= spec[0])
     assert(!manifest.includes('application-debuggable'))
+    assert(!manifest.includes('REQUEST_INSTALL_PACKAGES'))
+    const build = (
+      await readFile(new URL('../../packages/core/build-number.txt', import.meta.url), 'utf8')
+    ).trim()
+    assert(manifest.includes("versionCode='" + build + "'"))
     const { stdout: xml } = await exec(aapt, ['dump', 'xmltree', '--file', 'AndroidManifest.xml', file])
     assert.match(xml, /android:allowBackup\([^)]+\)=false/)
     assert.match(xml, /android:usesCleartextTraffic\([^)]+\)=false/)

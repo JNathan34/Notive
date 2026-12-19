@@ -1,4 +1,5 @@
 import { HostedAccount } from './HostedAccount.tsx'
+import { UpdateButton } from './NativeUpdates.tsx'
 import { About } from './About.tsx'
 import { BrowserStorage } from './Availability.tsx'
 import { nativeShell } from '../../packages/providers/shell.ts'
@@ -878,7 +879,7 @@ export function SettingsView({
           Sync activity
         </button>
       </div>
-      {!nativeShell() && <BrowserStorage install={install} />}
+      {nativeShell() ? <UpdateButton /> : <BrowserStorage install={install} />}
       <h2 className="sectionTitle">Templates</h2>
       {(
         [

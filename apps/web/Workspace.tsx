@@ -562,7 +562,7 @@ function Desk({
   )
   return (
     <div
-      data-native-pending={busy || failed || backing ? 'true' : undefined}
+      data-native-pending={busy || failed || backing || sync.busy ? 'true' : undefined}
       className={
         'desk ' +
         (focusMode ? 'focus ' : '') +

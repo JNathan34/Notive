@@ -122,6 +122,44 @@ async function run(
   }
 }
 
+async function checkInstalledUpdater(page: Page) {
+  const info = await page.evaluate(async () => {
+    type Call = (
+      name: string,
+      payload?: Uint8Array,
+      options?: { headers: Record<string, string> },
+    ) => Promise<unknown>
+    const invoke = (window as typeof window & { __TAURI__: { core: { invoke: Call } } }).__TAURI__.core
+      .invoke
+    const result = await invoke('update_info')
+    const refused = await invoke('install_update', new Uint8Array([77, 90, 0]), {
+      headers: {
+        'X-Notive-Record': '01',
+        'X-Notive-Signature': '0'.repeat(768),
+      },
+    }).then(
+      () => false,
+      (e) => String(e).includes('not a verified'),
+    )
+    return { result, refused }
+  })
+  const build = Number(
+    await readFile(new URL('../packages/core/build-number.txt', import.meta.url), 'utf8'),
+  )
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.deepEqual(info, { result: { target: 'windows-x64', version, build }, refused: true })
+  await button(page, 'Updates').click()
+  await expect(dialog(page)).toContainText('Windows x64')
+  await expect(dialog(page)).toContainText(version + ' · build ' + build)
+  await expect(button(dialog(page), 'Open offline update')).toBeVisible()
+  await expect(dialog(page).getByRole('alert')).toContainText('Could not check for updates')
+  await button(dialog(page), 'Close').click()
+  await expect(dialog(page)).toHaveCount(0)
+  console.log(
+    'PASS  Installed x64 update identity, offline controls and refusal of unsigned binary IPC',
+  )
+}
+
 async function checkFrame() {
   await run(
     async (page, _action, pid) => {
@@ -154,6 +192,7 @@ async function checkFrame() {
       await expect(button(page, 'Create a local vault')).toBeVisible({ timeout })
       await page.emulateMedia({ forcedColors: 'none' })
       await theme('light')
+      await checkInstalledUpdater(page)
       await inspect('Light')
       await theme('dark')
       await inspect('Dark')
@@ -173,6 +212,9 @@ async function checkFrame() {
       await expect(page.locator('.prose')).toContainText('Window sample')
       await inspect('Editor')
       await button(page.locator('.rail'), 'Settings').click()
+      await button(page, 'Check for updates').click()
+      await expect(dialog(page)).toContainText('Windows x64')
+      await button(dialog(page), 'Close').click()
       await button(page, 'Light').click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
       await expect(page.locator('meta[name=theme-color]')).toHaveAttribute('content', '#f8f8ff')

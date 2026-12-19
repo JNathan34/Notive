@@ -53,7 +53,15 @@ final class ReviewDocuments implements AutoCloseable {
         this.runner = runner;
         context = runner.getTargetContext();
         assertEquals("io.github.jnathan34.folio.review", context.getPackageName());
-        assertTrue(Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish"));
+        // The local software runner is an x86_64 Android 16 container in
+        // a disposable guest with no network interfaces or shared mounts.
+        boolean localGuest = "software".equals(androidx.test.platform.app.InstrumentationRegistry
+                .getArguments().getString("notiveEmulation"))
+                && Build.VERSION.SDK_INT == 36 && "x86_64".equals(Build.SUPPORTED_ABIS[0])
+                && (Build.HARDWARE.equals("redroid") || Build.DEVICE.startsWith("redroid")
+                    || Build.PRODUCT.startsWith("redroid"));
+        assertTrue("Use a disposable Android emulator.",
+                Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") || localGuest);
         resolver = context.getContentResolver();
     }
 
@@ -85,6 +93,39 @@ final class ReviewDocuments implements AutoCloseable {
         }
         ready(attachment);
         archive = reserve("Notebook 早.zip", "application/zip");
+    }
+
+    // Optional upgrade fixtures are added to the instrumentation APK alone.
+    Uri updateFile(boolean packageFile) throws IOException {
+        String basename = "android-review.json";
+        if (packageFile) {
+            try (InputStream metadata = runner.getContext().getAssets().open("review-update.json");
+                 ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+                copy(metadata, buffer);
+                String version = new org.json.JSONObject(buffer.toString("UTF-8"))
+                        .getJSONObject("release").getString("version");
+                assertTrue(version.matches("[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}"));
+                basename = "Notive-" + version + "-review.apk";
+            } catch (org.json.JSONException error) {
+                throw new IOException("Invalid review update record.", error);
+            }
+        }
+        Uri uri = reserve(basename, packageFile ? "application/vnd.android.package-archive" : "application/json");
+        try (InputStream input = runner.getContext().getAssets()
+                    .open(packageFile ? "review-update.bin" : "review-update.json");
+                OutputStream output = resolver.openOutputStream(uri, "wt")) {
+            assertNotNull(output);
+            byte[] buffer = new byte[65536];
+            int count = 0;
+            for (int n; (n = input.read(buffer)) != -1;) {
+                count += n;
+                assertTrue(count <= (packageFile ? 25 * 1024 * 1024 : 16384));
+                output.write(buffer, 0, n);
+            }
+            assertTrue(count > 0);
+        }
+        ready(uri);
+        return uri;
     }
 
     void expectPicker(String action, Uri uri) throws Exception {

@@ -3,6 +3,7 @@ mod disk;
 mod frame;
 mod names;
 mod pairing;
+mod update;
 
 use cap_std::{ambient_authority, fs::Dir};
 use serde::Serialize;
@@ -234,6 +235,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             frame::window_appearance,
+            update::update_info,
+            update::install_update,
             pick_folder,
             forget_folder,
             check_folder,

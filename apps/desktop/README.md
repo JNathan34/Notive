@@ -49,7 +49,7 @@ Synthetic HTTPS pairing verifies the server flow independently of live Google Dr
 
 Use **Export vault** regularly. Keep an independent copy off the working drive. Resolve missing or deferred attachments first. Test restoring the ZIP into a **new** vault. Local recovery copies and synchronisation alone cannot recover a lost disk.
 
-Updates are manual. Export each vault, finish pending sync, close Notive and run the newer installer for the same architecture and Windows user. Keep application data when prompted. Open the app, check the notes and re-grant folder access. Downgrades are blocked. If an update fails, keep the data directory and verified ZIPs, then reinstall a compatible build. Avoid opening a newer database with an older client.
+Choose **Updates** on the welcome screen or **Settings → Check for updates**. The built-in updater checks signed records and can take a private installer from disk. See [the update guide](../../docs/UPDATES.md) for optional daily checks and offline updates. For the first upgrade from a build without this button, export each vault, finish pending sync, close Notive and run the newer installer for the same architecture and Windows user. Keep application data when prompted. Open the app, check the notes and re-grant folder access. Downgrades are blocked. If an update fails, keep the data directory and verified ZIPs, then reinstall a compatible build. Avoid opening a newer database with an older client.
 
 The package retains the `local.folio.workspace` application identifier. Early development builds that used an HTTP WebView origin have separate browser storage. Export from the old build **before** replacing it, then import the ZIP in the HTTPS build.
 

@@ -1,0 +1,117 @@
+.appUpdates {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.appUpdates p,
+.appUpdates h3 {
+  margin: 0;
+  line-height: 1.55;
+}
+.updateCurrent,
+.updateAuto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.updateIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--accentInk);
+  background: var(--wash);
+  border-radius: 14px;
+}
+.updateIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.updateCurrent p,
+.updateHint,
+.appUpdates small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.updateRelease {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.updateRelease h3 {
+  font-size: 16px;
+}
+.updateRelease p {
+  margin-top: 6px;
+}
+.updateRelease p + p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.offlineUpdate .plain {
+  min-height: 42px;
+  padding-inline: 0;
+  color: var(--accentInk);
+}
+.updateAuto {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.updateAuto input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.appUpdates progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.appUpdates .primary,
+.appUpdates .secondary {
+  min-height: 44px;
+  width: 100%;
+}
+.updateNotice .reviewUpdate {
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+  font-size: inherit;
+  min-height: 40px;
+  padding: 2px 4px;
+}
+.updateNotice .reviewUpdate:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.welcome > footer:has(.nativeUpdateAction) {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.welcome > footer .nativeUpdateAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+@media (max-width: 580px) {
+  .welcome > footer:has(.nativeUpdateAction) {
+    justify-content: center;
+  }
+  .welcome > footer .nativeUpdateAction {
+    justify-content: center;
+  }
+  .welcome > footer .nativeUpdateAction .plain {
+    min-height: 42px;
+  }
+  .updateNotice:has(.reviewUpdate) {
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}

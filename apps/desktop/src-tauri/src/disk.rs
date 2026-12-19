@@ -38,7 +38,7 @@ fn single_link(file: &std::fs::File) -> Result<bool> {
 }
 
 #[cfg(windows)]
-fn single_link(file: &std::fs::File) -> Result<bool> {
+pub(crate) fn single_link(file: &std::fs::File) -> Result<bool> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,

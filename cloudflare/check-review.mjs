@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { runtime, origin } from './runtime.mjs'
 import { DropboxFixture } from '../tests/dropbox-fixture.ts'
 import { callbackAddresses } from '../scripts/live-cloud.ts'
+import { checkFeed } from '../scripts/update-feed.mjs'
 const load = async (name) =>
   JSON.parse(await readFile(new URL('.wrangler/' + name + '.json', import.meta.url), 'utf8'))
 const isolated = await load('isolated')
@@ -25,6 +26,23 @@ assert.equal(release.vars.ACCOUNT_ONLY, 'false')
 assert.equal(accounts.assets.directory, './accounts')
 assert.deepEqual(accounts.durable_objects, release.durable_objects)
 assert.deepEqual(accounts.migrations, release.migrations)
+const expectedUpdates = await checkFeed()
+for (const folder of ['site-only', 'release', 'accounts']) {
+  const headers = await readFile(new URL('.wrangler/' + folder + '/_headers', import.meta.url), 'utf8')
+  assert(
+    headers
+      .replaceAll('\r', '')
+      .includes(
+        '/updates/v1/*\n  Access-Control-Allow-Origin: *\n  ! Cross-Origin-Resource-Policy\n  Cache-Control: no-store',
+      ),
+  )
+  for (const record of expectedUpdates) {
+    const target = record.release?.target ?? record.target
+    const entry = new URL('.wrangler/' + folder + '/updates/v1/' + target + '.json', import.meta.url)
+    assert.deepEqual(JSON.parse(await readFile(entry, 'utf8')), record)
+  }
+}
+console.log('PASS  All four update records in each public build with anonymous no-store access.')
 const test = isolated.vars.PUBLIC_ORIGIN
 assert.equal(test, 'https://notive-test.plexpoint.uk')
 assert.notEqual(test, origin)

@@ -102,6 +102,32 @@ test('Android source grants only network use and observation, with no backup or 
   )
 })
 
+test('Only private APK builds can stage packages and request Android installation', () => {
+  const debug = xml('android/app/src/debug/AndroidManifest.xml')
+  const permission = debug.getElementsByTagName('uses-permission')
+  assert.equal(permission.length, 1)
+  assert.equal(
+    permission[0].getAttribute('android:name'),
+    'android.permission.REQUEST_INSTALL_PACKAGES',
+  )
+  const [provider] = Array.from(debug.getElementsByTagName('provider'))
+  assert.equal(provider.getAttribute('android:exported'), 'false')
+  assert.equal(provider.getAttribute('android:grantUriPermissions'), 'true')
+  assert.equal(provider.getAttribute('android:authorities'), '${applicationId}.updates')
+  const paths = xml('android/app/src/debug/res/xml/review_update_paths.xml')
+  assert.equal(paths.getElementsByTagName('cache-path')[0].getAttribute('path'), 'notive-updates/')
+  const play = source('android/app/src/release/java/io/github/jnathan34/folio/AppUpdates.java')
+  assert(play.includes('https://play.google.com/store/apps/details?id='))
+  assert(
+    !/package-archive|REQUEST_INSTALL|FileProvider|PluginMethod public .* (begin|append|finish|cancel)\(/.test(
+      play,
+    ),
+  )
+  const gradle = source('android/app/build.gradle')
+  assert(gradle.includes('versionCode notiveBuild'))
+  assert(gradle.includes('packages/core/build-number.txt'))
+})
+
 test('Xcode references all Swift sources, the launch storyboard and the packaged web resources', () => {
   const project = xcode.project(path('ios/App/App.xcodeproj/project.pbxproj')).parseSync()
   const groups = project.hash.project.objects

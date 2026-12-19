@@ -5,13 +5,13 @@ import { runInNewContext } from 'node:vm'
 
 const script = await readFile(new URL('../shell/native-shell.js', import.meta.url), 'utf8')
 
-function load(platform, handler, custom = {}) {
+function load(platform, handler, custom = {}, plugin = 'VaultDevice') {
   const events = new EventTarget()
   const window = Object.assign(events, {
     Capacitor: {
       getPlatform: () => platform,
       nativePromise: (name, method, options) => {
-        assert.equal(name, 'VaultDevice')
+        assert.equal(name, plugin)
         return handler(method, options)
       },
     },
@@ -33,6 +33,59 @@ function load(platform, handler, custom = {}) {
   })
   return window
 }
+
+test('private Android updates send ordered bounded chunks and cancel incomplete transfers', async () => {
+  const total = 390 * 1024
+  const bytes = Uint8Array.from({ length: total }, (_, i) => i % 251)
+  const chunks = []
+  let received = 0
+  let stop = false
+  let cancelled = 0
+  const m = load(
+    'android',
+    async (method, options) => {
+      switch (method) {
+        case 'updateInfo':
+          return { target: 'android-review' }
+        case 'begin':
+          assert.equal(options.record, 'record')
+          assert.equal(options.signature, 'signature')
+          received = 0
+          return { id: 'job' }
+        case 'append': {
+          if (stop) throw Error('Disk full')
+          assert.equal(options.id, 'job')
+          assert.equal(options.offset, received)
+          const chunk = Buffer.from(options.data, 'base64')
+          assert(chunk.length <= 192 * 1024)
+          chunks.push(chunk)
+          received += chunk.length
+          return
+        }
+        case 'finish':
+          assert.equal(received, total)
+          assert.equal(options.id, 'job')
+          return { status: 'opened' }
+        case 'cancel':
+          assert.equal(options.id, 'job')
+          cancelled++
+          return
+        default:
+          assert.fail('unexpected operation')
+      }
+    },
+    { Uint8Array },
+    'AppUpdates',
+  ).NotiveMobile
+  assert.equal((await m.updateInfo()).target, 'android-review')
+  await assert.rejects(m.applyUpdate('record', 'signature', new Uint8Array()), /Invalid/)
+  assert.equal(await m.applyUpdate('record', 'signature', bytes), 'opened')
+  assert.equal(chunks.length, 3)
+  assert.deepEqual(Buffer.concat(chunks), Buffer.from(bytes))
+  stop = true
+  await assert.rejects(m.applyUpdate('record', 'signature', bytes), /Disk full/)
+  assert.equal(cancelled, 1)
+})
 
 test('foreign origins, frames and non-native access are refused', () => {
   assert.throws(() => load('browser', null))

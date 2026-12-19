@@ -28,6 +28,7 @@
     "e2e": "playwright test",
     "check:pairing": "node scripts/check-pairing.mjs",
     "check:pwa": "node scripts/check-pwa.mjs",
+    "check:updates": "node scripts/update-feed.mjs && node tests/manual/updates.mjs",
     "check:cloud": "node scripts/live-cloud.ts",
     "openapi": "node scripts/openapi.ts",
     "benchmark": "node scripts/benchmark.ts",

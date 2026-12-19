@@ -36,6 +36,8 @@ _The Field atlas sample in the running app. [Download the notebook](https://noti
 
 The shared [Cloudflare site](docs/CLOUDFLARE.md) currently saves locally. Each device and browser profile has its own copy. Hosted provider sign-in is off. For a private synced vault use the [Docker server](#run-your-own-server).
 
+**Already installed?** On Windows and Android, use **Updates** on the welcome screen or **Settings → Check for updates**. See [updating Notive](docs/UPDATES.md) for the first upgrade, optional daily reminders and offline installation.
+
 ## Inside a vault
 
 | [Explore links](docs/screenshots/graph.jpg)                                | [Plan a project](docs/screenshots/canvas.jpg)                                 |

@@ -1,14 +1,19 @@
 apply plugin: 'com.android.application'
 
 def vars = rootProject.ext
+def notiveBuild = new File(rootDir, '../../packages/core/build-number.txt').text.trim().toInteger()
+def updatePublisher = new File(rootDir, '../../packages/security/update-public.txt').text.trim()
+if (!(updatePublisher ==~ /[a-f0-9]{768}/) || notiveBuild < 1 || notiveBuild > 2100000000)
+    throw new GradleException('Invalid Notive build number or update publisher')
 android {
     namespace = "io.github.jnathan34.folio"
     compileSdk = vars.compileSdkVersion
+    buildFeatures { buildConfig = true }
     defaultConfig {
         applicationId "io.github.jnathan34.folio"
         minSdk = vars.minSdkVersion
         targetSdk = vars.targetSdkVersion
-        versionCode 1
+        versionCode notiveBuild
         versionName "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -17,6 +22,7 @@ android {
         debug {
             applicationIdSuffix = ".review"
             versionNameSuffix = "-review"
+            buildConfigField 'String', 'UPDATE_PUBLISHER', '"' + updatePublisher + '"'
         }
         release {
             minifyEnabled = true

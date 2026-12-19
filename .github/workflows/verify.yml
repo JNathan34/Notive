@@ -27,6 +27,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium webkit
+      - name: Check signed update records and the offline update screens
+        run: npm run check:updates
       - run: npm run e2e
       - run: npm run check:pairing
       - run: npm run check:review

@@ -13,6 +13,14 @@
     throw Error('Open the installed app to use native features.')
   }
   const invoke = (method, options) => cap.nativePromise('VaultDevice', method, options)
+  const update = (method, options) => cap.nativePromise('AppUpdates', method, options)
+  const partSize = 192 * 1024
+  function encodedChunk(bytes) {
+    let block = ''
+    for (let i = 0; i < bytes.length; i += 8192)
+      block += String.fromCharCode(...bytes.subarray(i, i + 8192))
+    return btoa(block)
+  }
   const validSession = /^[A-Za-z0-9_-]{43}$/
   const originOf = (value) => {
     const url = new URL(value)
@@ -36,7 +44,6 @@
   let exporting = false
   const save = async (blob, name) => {
     if (exporting) throw Error('Finish your previous export first.')
-    const partSize = 192 * 1024
     if (!(blob instanceof Blob) || blob.size > 600 * 1024 * 1024)
       throw Error('This file is too large for the mobile export. Export folders separately.')
     const title = Array.from(
@@ -54,10 +61,7 @@
       id = job.id
       for (let offset = 0; offset < blob.size; offset += partSize) {
         const bytes = new Uint8Array(await blob.slice(offset, offset + partSize).arrayBuffer())
-        let block = ''
-        for (let i = 0; i < bytes.length; i += 8192)
-          block += String.fromCharCode(...bytes.subarray(i, i + 8192))
-        await invoke('exportChunk', { id, offset, data: btoa(block) })
+        await invoke('exportChunk', { id, offset, data: encodedChunk(bytes) })
       }
       await invoke('exportFinish', { id })
     } catch (error) {
@@ -71,6 +75,25 @@
   const bridge = Object.freeze({
     platform,
     save,
+    ...(platform === 'android' && {
+      updateInfo: () => update('updateInfo'),
+      openStore: () => update('openStore'),
+      async applyUpdate(record, signature, data) {
+        if (!(data instanceof Uint8Array) || !data.length || data.length > 25 * 1024 * 1024)
+          throw Error('Invalid Android update.')
+        const { id } = await update('begin', { record, signature })
+        try {
+          for (let offset = 0; offset < data.length; offset += partSize) {
+            const chunk = encodedChunk(data.subarray(offset, offset + partSize))
+            await update('append', { id, offset, data: chunk })
+          }
+          return (await update('finish', { id })).status
+        } catch (error) {
+          await update('cancel', { id }).catch(() => {})
+          throw error
+        }
+      },
+    }),
     async openExternal(url) {
       const parsed = new URL(url)
       if (

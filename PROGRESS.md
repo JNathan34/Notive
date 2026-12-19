@@ -1,5 +1,12 @@
 # Notive project status
 
+## 19 December 2026 · verified app updates
+
+- Windows and Android now have a [built-in update panel](docs/UPDATES.md). Build 2 adds signed private releases, offline verification, an optional daily reminder and explicit installation. Public builds require an independent publishing decision. A web app update still waits for all old clients to close.
+- The owner authorised a dedicated signing key in the Windows current-user key store. The public part is pinned in the clients. The Windows installers remain unsigned by Authenticode. The Play version has a store-only handoff and no APK install permission.
+- Local tests passed for 214 application cases in 39 files, 37 browser scenarios with the expected WebKit directory skip, five simulated renderer update paths, 11 native Windows tests, 16 mobile project and bridge checks and eight JVM cases. An isolated x64 executable rejected invalid binary update requests. All six generated Android release profiles excluded the review installation permission.
+- Android 16 software emulation showed a real caret-placement race in the test and an intermittent activity startup failure. A clean end-to-end rerun and a signed installer handoff are separate from these results. No physical phone or Windows ARM64 run is claimed.
+
 ## 19 December 2026 · accounts, storage setup and Windows
 
 - **Local checks only.** Node 26.15.0 passed type checking, lint, the 67-operation Node API reference, 207 tests in 38 files and 37 browser cases with one expected WebKit directory-picker skip. Closing the test tab sometimes preceded the storage process releasing IndexedDB. The recovery test now waits for actual deletion and proves the last-vault marker survived. Eight consecutive Chromium and WebKit recovery runs passed.

@@ -30,6 +30,7 @@ npm run check:pairing
 npm run check:review
 node scripts/check-replicas.mjs
 npm run check:pwa
+npm run check:updates
 npm run pack:local
 npm run check:portable
 ```

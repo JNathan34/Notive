@@ -16,6 +16,10 @@ The APK is for private testing with synthetic files. Android Back dismisses the 
 
 Install only the review APK. The unsigned Android App Bundle is for future signing. The instrumentation APK is a test utility. See [store preparation](../mobile/store/README.md) for signing and approval steps.
 
+## App updates
+
+Choose **Updates** at startup or **Settings → Check for updates**. Follow the [update guide](UPDATES.md) for private installer files, offline checks and recovery. The review APK alone can request Android’s installation screen after checking a signed record, APK bytes, app ID, version and signer. It cannot silently grant permission. The Play edition has no APK installer or installation permission. No Play listing is live.
+
 ## Storage and sign-in
 
 Local vaults work without an account or network. The default service is [Notive](https://notive.plexpoint.uk). Its [availability manifest](https://notive.plexpoint.uk/availability.json) reports local storage at the time of this review. Hosted Google Drive, OneDrive and Dropbox sign-in remains disabled pending provider registration and live verification. Notes in the Android app and in a browser have separate local storage. Transfer a ZIP to move a copy between them.

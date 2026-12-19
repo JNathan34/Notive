@@ -1,4 +1,5 @@
 import { HostedAccount } from './HostedAccount.tsx'
+import { UpdateButton } from './NativeUpdates.tsx'
 import { OfflineLabel } from './Availability.tsx'
 import { fileProgress } from './file-progress.ts'
 import { mobileHost } from '../../packages/providers/shell.ts'
@@ -307,10 +308,13 @@ export function Welcome({ vaults, select, connect, dark, toggleTheme, back, lost
           <WifiOff />
           <OfflineLabel />
         </span>
-        <button className="plain" onClick={() => setStep('privacy')}>
-          <ShieldCheck />
-          Storage &amp; privacy
-        </button>
+        <div className={desktop || mobile ? 'nativeUpdateAction' : undefined}>
+          <UpdateButton compact />
+          <button className="plain" onClick={() => setStep('privacy')}>
+            <ShieldCheck />
+            Storage &amp; privacy
+          </button>
+        </div>
       </footer>
       {step === 'privacy' && (
         <Modal title="Storage & privacy" close={close}>

@@ -50,7 +50,7 @@ export function useSync(v: Vault, pending: number, error: (msg: string) => void)
   const run = useCallback(
     async (manual = false, dry = false, approve?: string) => {
       if (!engine || (!localFolder && !navigator.onLine) || (!manual && document.hidden)) return
-      if (active.current) return
+      if (active.current || document.documentElement.dataset.installingUpdate) return
       const ctl = new AbortController()
       active.current = ctl
       setBusy(true)
