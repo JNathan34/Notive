@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · signed private build 3 records
+
+- Built the two Windows installers, the Android review APK and unsigned Android bundle from `b8ef3d547494`. The three signed records match the corresponding private packages. The Play feed remains unpublished. The account-only static build differs from the previous 72 files only in the three private update records.
+- The build 2 x64 updater verified the build 3 installer and opened native confirmation. Cancelling kept the app open. A separate in-place install passed the Windows desktop suite including the caption controls, offline restart, Unicode export and isolated device pairing. ARM64 binary and loader checks passed. Native ARM64 execution is deferred to the owner's PC.
+- The local Cloudflare checks passed with the signed records, including staged settings, passkey registration, account removal and storage isolation. No production key was copied, no release binaries were uploaded and no remote jobs were requested.
+
 ## 20 December 2026 · production registrations staged and private build 3 started
 
 - All three personal accounts completed the fresh-copy test using the private service. The last OneDrive audit verified five files from each client, including 12,582,929 and 4,194,315 byte attachments. Both sessions re-read all three externally renamed test notes. Both temporary clients signed out with verification at 01:14 UTC. The test browser had no pending writes and showed the reconnect prompt after local sign-out.
