@@ -4,7 +4,7 @@ This build targets a single private server and one local administrator. The serv
 
 ## Start a supplied private image
 
-Use a fresh Linux Docker host with Compose 2.24.4 or newer. The private handoff includes `Docker/amd64` for x64 and `Docker/arm64` for 64-bit Arm. Each has a compressed image built from `a75d11235ee3`, a loopback-only Compose file, a cold backup helper and a separate [ZimaOS template](#zimaos). Both images passed a second installation into fresh offline Docker engines. The review configuration disables image pulls, uses the project `notive-review` and requires no account credentials to start.
+Use a fresh Linux Docker host with Compose 2.24.4 or newer. The private handoff includes `Docker/amd64` for x64 and `Docker/arm64` for 64-bit Arm. Each has a compressed image built from `b8ef3d547494`, a loopback-only Compose file, a cold backup helper and a separate [ZimaOS template](#zimaos). Both images passed a second installation into fresh offline Docker engines. The review configuration disables image pulls, uses the project `notive-review` and requires no account credentials to start.
 
 1. Check `docker info --format '{{.Architecture}}'`, `docker compose ls`, `docker image ls`, `docker volume ls` and `ss -lnt`. Stop on an existing project, image tag or volumes with those names, or a listener on port 4180. Use a clean shell with no Compose overrides or unrelated `.env`.
 2. Compare the archive with the [trusted checksums](review-0.1.0.sha256). In the matching folder run the commands below. On Arm, change `amd64` to `arm64` in the filename.

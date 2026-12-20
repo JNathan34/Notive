@@ -68,7 +68,7 @@ _Android 16 emulator captures from [69757d5](https://github.com/JNathan34/Notive
 
 ## Availability
 
-**0.1.0 · build 2 · 19 December 2026.** The website and passkey accounts are live. Source, native installers and images remain private. No store listing or public installer is available.
+**0.1.0 · build 3 · 20 December 2026.** The website and passkey accounts are live. Source, native installers and images remain private. No store listing or public installer is available.
 
 | Edition               | Get started                                                                                         | Evidence                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -99,7 +99,7 @@ Read the setup key in a private terminal. Open <http://localhost:4180> on that m
 
 - **One primary location per vault.** Local, device folder and private server modes keep separate working copies. Review conflicts before overwriting. Copy into a new destination, compare the files and activate it explicitly. Keep the original for recovery.
 - **Optional Notive account.** [Use a passkey](docs/GUIDE.md#your-notive-account) to sign in on an enabled service. The account can identify your devices without copying local notes to a server.
-- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. The private [test registrations](docs/SETUP.md) are configured. All three passed personal-account file checks, including external renames and interrupted uploads. Check the [remaining provider tests](docs/CLOUD.md) before relying on sync. A configured broker can read transferred content. Exported ZIPs and provider files are readable.
+- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. The [private test site](docs/SETUP.md) passed all three personal-account file checks, including external renames and interrupted uploads. The public site has separate registrations and keeps provider sign-in off. Check the [remaining provider tests](docs/CLOUD.md) before relying on sync. A configured broker can read transferred content. Exported ZIPs and provider files are readable.
 - **Optional MCP.** [Connect a client](docs/MCP.md) over STDIO or an independently secured HTTPS resource. Grant access by vault and folder. Review a proposed edit, check the audit record and undo an eligible change. The editor needs no model account.
 
 ## Build from source
