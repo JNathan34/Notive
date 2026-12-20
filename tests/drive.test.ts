@@ -141,9 +141,11 @@ it('simulates Graph AppFolder, limited delta, revision-bound uploads and preauth
             value: [],
             '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/me/drive/items/V/delta?token=x',
           })
-    if (p.endsWith('/createUploadSession')) {
+    if (p.endsWith('/file/content') && init.method === 'PUT') {
       expect(new Headers(init.headers).get('if-match')).toBe('etag1')
-      return Response.json({ uploadUrl: 'https://upload.1drv.com/file' })
+      expect(await (init.body as Blob).text()).toBe('abc')
+      item = { ...item, eTag: 'etag2' }
+      return Response.json(item)
     }
     if (p.endsWith('/file/content'))
       return new Response(null, { status: 302, headers: { Location: 'https://down.1drv.com/file' } })
@@ -157,11 +159,8 @@ it('simulates Graph AppFolder, limited delta, revision-bound uploads and preauth
   }
   const transfer: Send = async (url, init) => {
     expect(new Headers(init.headers).has('Authorization')).toBe(false)
-    if (url.includes('upload')) {
-      expect(new Headers(init.headers).get('Content-Range')).toBe('bytes 0-2/3')
-      item = { ...item, eTag: 'etag2' }
-      return Response.json(item)
-    }
+    expect(url).toBe('https://down.1drv.com/file')
+    expect(init.method).toBe('GET')
     return new Response('abc')
   }
   const account = new OneDriveAccount(send, 'owner', transfer)

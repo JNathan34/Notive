@@ -1,12 +1,18 @@
 # Cloud storage
 
-**Public storage sign-in is off.** [Notive accounts](GUIDE.md#your-notive-account) are available on the [web app](https://notive.plexpoint.uk/app/). Creating one leaves vaults on the device. The [private test service](CLOUDFLARE.md#isolated-sign-in-review) offers all three providers. Google consent, a new disposable vault and a direct file comparison succeeded. The app reported a stale revision after an upload. The [Drive file reference](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) distinguishes content revisions from the version counter that also changes for metadata. The client still needs a live retest. Each provider has outstanding checks.
+Open the [web app](https://notive.plexpoint.uk/app/) and check the status beside each provider. **Connect** opens the permissions summary. **Sign-in off** means the service has no connection for that provider. **Check status** means availability could not be confirmed. [Creating a Notive account](GUIDE.md#your-notive-account) leaves existing vaults on the device.
 
-| Storage            | What the app can see                                         | Live verification still needed                                                                   |
-| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Dropbox            | Vaults inside one registered App Folder                      | App Folder boundary, history, trash, renewals and production approval                            |
-| Google Drive       | Files this app created or was individually granted access to | Personal and permitted Workspace accounts, restricted visibility, change feed and consent expiry |
-| Microsoft OneDrive | The signed-in user's application folder                      | Separate personal and work or school runs, tenant consent, upload sessions and delta fallback    |
+## Isolated service results
+
+On 20 December 2026, the [private HTTPS service](CLOUDFLARE.md#isolated-sign-in-review) used separate OAuth registrations. Two local clients with independent sessions checked the same account on this PC. All writes used new disposable vaults. Sign-in on a different deployment requires its own consent.
+
+| Storage            | What the app can see                                         | Live results                                                                                                                         |
+| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Dropbox            | Vaults inside one registered App Folder                      | Browser edit, 16 storage checks including history, recovery, resume, conflict and fresh copy passed. Development user limits apply.  |
+| Google Drive       | Files this app created or was individually granted access to | Browser edit and provider-side rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Workspace policies vary. |
+| Microsoft OneDrive | The signed-in user's application folder                      | Personal sign-in, vault creation and empty-file read passed. Nonempty files need a retest. Work or school access remains unverified. |
+
+For Drive, compare [content revisions](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) when available. Metadata changes can advance the general version counter without changing file bytes. All providers still require separate verification of revocation, external moves, trash recovery and device-specific behaviour where applicable.
 
 ## How a user connects
 

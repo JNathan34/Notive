@@ -1,5 +1,12 @@
 # Notive project status
 
+## 20 December 2026 · independent cloud file tests
+
+- The private HTTPS deployment of `48b301f` passed extended tests on personal Google Drive (15 storage checks) and Dropbox (16, including revision history). The browser saved a 67-byte Dropbox note and a 98-byte Drive note. Two temporary local clients paired through the Windows sign-in flow verified the exact bytes and matching revisions in separate sessions.
+- New synthetic vaults on both providers passed Unicode paths, stale-write refusal, move, incremental discovery, a 12 MiB plus 17 byte attachment, empty note and trash. Separate checks covered a restored copy from verified bytes, interruption after the first upload part, overlapping edits from two sessions, a new destination and independent download. The source remained unchanged by the copy. These are local clients on one PC. They do not establish physical-device or tenant coverage.
+- Personal OneDrive read the empty note successfully. An upload session for an edit and another for a new note returned an error. The second client confirmed the original was still empty. Direct, conditional uploads now cover files through 10 MiB. Above that threshold, sessions use the existing file ID for updates and range requests include a binary content type. See [Graph upload guidance](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession) and [direct uploads](https://learn.microsoft.com/en-us/graph/api/driveitem-put-content). Personal and organisation retests remain separate.
+- The public-site check can now verify the exact authorised provider set, passkey choices, disabled connections, install, offline restarts and ZIP export in a separate browser profile. It does not approve storage access or use existing sessions.
+
 ## 20 December 2026 · cloud transfer checks
 
 - The private Google Drive test passed another edit after deployment. A separate client verified the 98-byte Markdown file and renamed it in Drive. Sync discovered the new name with unchanged identity and content, with no pending edit.

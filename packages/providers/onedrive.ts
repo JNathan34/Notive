@@ -293,7 +293,10 @@ export class OneDriveAccount extends TreeAccount {
     beforeCommit: () => Promise<void>,
   ) {
     const path = old ? this.path(old.id) : this.path(parent) + ':/' + encodeURIComponent(name) + ':'
-    if (data.size === 0) {
+    // Graph recommends an upload session above 10 MiB. Send small notes directly
+    // with the condition on the actual write, after rechecking the destination.
+    const chunk = 32 * 320 * 1024
+    if (data.size <= chunk) {
       await beforeCommit()
       const r = await checked(
         await this.send(
@@ -313,10 +316,13 @@ export class OneDriveAccount extends TreeAccount {
     const u = await this.call<{ uploadUrl: string }>(
       path + '/createUploadSession',
       'POST',
-      { item: { name, '@microsoft.graph.conflictBehavior': old ? 'replace' : 'fail' } },
+      {
+        item: old
+          ? { '@microsoft.graph.conflictBehavior': 'replace' }
+          : { name, '@microsoft.graph.conflictBehavior': 'fail' },
+      },
       old?.rev,
     )
-    const chunk = 32 * 320 * 1024
     const session = transferUrl(u.uploadUrl).href
     for (let off = 0; off < data.size; off += chunk) {
       const to = Math.min(off + chunk, data.size)
@@ -327,7 +333,10 @@ export class OneDriveAccount extends TreeAccount {
         r = await checked(
           await this.transfer(session, {
             method: 'PUT',
-            headers: { 'Content-Range': `bytes ${off}-${to - 1}/${data.size}` },
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'Content-Range': `bytes ${off}-${to - 1}/${data.size}`,
+            },
             body: data.slice(off, to),
           }),
         )

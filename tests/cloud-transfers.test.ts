@@ -211,20 +211,57 @@ it('refuses Drive sessions on external hosts and ranges beyond submitted bytes',
   }
 })
 
-it('uses conditional Graph writes for zero-byte creates and updates', async () => {
+it('rechecks and conditionally uploads empty files and small notes directly to Graph', async () => {
   for (const expected of [undefined, old]) {
-    const account = new OneDriveAccount(async (url, init) => {
-      const headers = new Headers(init.headers)
-      expect(init.method).toBe('PUT')
-      expect(headers.get(expected ? 'If-Match' : 'If-None-Match')).toBe(expected ? '2' : '*')
-      expect(new URL(url).searchParams.get('@microsoft.graph.conflictBehavior')).toBe(
-        expected ? 'replace' : 'fail',
-      )
-      expect((init.body as Blob).size).toBe(0)
-      return Response.json(graphFile(0))
-    }, 'owner')
-    expect((await account.upload('vault', 'A.md', new Blob(), expected, noop)).size).toBe(0)
+    for (const data of [
+      new Blob(),
+      new Blob(['Résumé 旅\r\n']),
+      new Blob([new Uint8Array(10 * 1024 * 1024)]),
+    ]) {
+      let allowed = false
+      const account = new OneDriveAccount(async (url, init) => {
+        const headers = new Headers(init.headers)
+        expect(allowed).toBe(true)
+        expect(init.method).toBe('PUT')
+        expect(
+          new URL(url).pathname.endsWith(
+            expected ? '/items/note/content' : '/items/vault:/A.md:/content',
+          ),
+        ).toBe(true)
+        expect(headers.get(expected ? 'If-Match' : 'If-None-Match')).toBe(expected ? '2' : '*')
+        expect(new URL(url).searchParams.get('@microsoft.graph.conflictBehavior')).toBe(
+          expected ? 'replace' : 'fail',
+        )
+        expect(init.body).toBe(data)
+        return Response.json(graphFile(data.size))
+      }, 'owner')
+      expect(
+        (
+          await account.upload('vault', 'A.md', data, expected, async () => {
+            allowed = true
+          })
+        ).size,
+      ).toBe(data.size)
+    }
   }
+})
+
+it('does not retry a direct Graph write or upload after a failed final check', async () => {
+  let calls = 0
+  const graph = new OneDriveAccount(async () => {
+    calls++
+    return new Response('', { status: 412 })
+  }, 'owner')
+  await expect(
+    graph.upload('vault', 'A.md', new Blob(['blocked']), old, async () => {
+      throw Error('moved')
+    }),
+  ).rejects.toThrow('moved')
+  expect(calls).toBe(0)
+  await expect(graph.upload('vault', 'A.md', new Blob(['stale']), old, noop)).rejects.toMatchObject({
+    status: 412,
+  })
+  expect(calls).toBe(1)
 })
 
 it('checks Graph session status after a lost first reply, then sends only the last range', async () => {
@@ -232,7 +269,14 @@ it('checks Graph session status after a lost first reply, then sends only the la
     total = chunk + 1
   const sent: string[] = []
   const account = new OneDriveAccount(
-    async () => Response.json({ uploadUrl }),
+    async (url, init) => {
+      expect(url.endsWith('/items/note/createUploadSession')).toBe(true)
+      expect(new Headers(init.headers).get('If-Match')).toBe(old.rev)
+      expect(JSON.parse(String(init.body))).toEqual({
+        item: { '@microsoft.graph.conflictBehavior': 'replace' },
+      })
+      return Response.json({ uploadUrl })
+    },
     'owner',
     async (_url, init) => {
       const headers = new Headers(init.headers)

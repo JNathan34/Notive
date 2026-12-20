@@ -7,8 +7,22 @@ import { tmpdir } from 'node:os'
 import { chromium, expect } from '@playwright/test'
 import { button, dialog, note } from '../tests/e2e/steps.ts'
 import { readZip } from '../packages/storage/archive.ts'
-const edition = process.argv.includes('--site-only') ? 'site-only' : 'accounts'
-const directory = join(import.meta.dirname, '.wrangler', edition)
+const siteOnly = process.argv.includes('--site-only')
+const broker = process.argv.includes('--broker')
+assert.ok(!(siteOnly && broker), 'Choose one service edition.')
+const edition = siteOnly ? 'site-only' : broker ? 'notive' : 'accounts'
+const directory = join(import.meta.dirname, '.wrangler', broker ? 'release' : edition)
+const providers = { google: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox' }
+const required =
+  process.argv
+    .find((arg) => arg.startsWith('--providers='))
+    ?.slice('--providers='.length)
+    .split(',')
+    .filter(Boolean) ?? []
+assert.ok(
+  required.every((kind) => broker && Object.hasOwn(providers, kind)),
+  'Verify named broker providers only.',
+)
 const origin = new URL(
   'https://' +
     JSON.parse(await readFile(join(import.meta.dirname, '.wrangler', edition + '.json'), 'utf8'))
@@ -91,9 +105,52 @@ try {
   await expect(initial.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(initial.locator('a[href="/app/"]').first()).toBeVisible()
   await initial.close()
-  await button(p, 'Dropbox').click()
-  await expect(dialog(p).getByRole('status')).toContainText('not available')
-  await button(dialog(p), 'Got it').click()
+  const availability = await fetch(origin + '/availability.json', {
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000),
+  })
+  assert.equal(availability.status, 200)
+  assert.deepEqual(
+    await availability.json(),
+    siteOnly ? { storage: 'local' } : { storage: broker ? 'broker' : 'local', accounts: 'passkey' },
+  )
+  if (broker) {
+    const res = await fetch(origin + '/api/v1/setup', {
+      headers: { 'X-Folio-Client': '1' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 200)
+    const status = await res.json()
+    assert.ok(status.hosted && status.cloudOnly && !status.needsSetup && !status.user)
+    assert.equal(status.maxFileBytes, 16 * 1024 * 1024)
+    assert.deepEqual(
+      [...status.available].sort(),
+      [...required].sort(),
+      'Public provider configuration differs from the approved list.',
+    )
+    await button(p, 'Notive account').click()
+    await expect(button(dialog(p), 'Sign in with a passkey')).toBeVisible()
+    await expect(button(dialog(p), 'Create an account')).toBeVisible()
+    await p.keyboard.press('Escape')
+    await expect(p.getByRole('dialog')).toHaveCount(0)
+  }
+  for (const [kind, name] of Object.entries(providers)) {
+    const enabled = required.includes(kind)
+    await expect(button(p, name)).toHaveAccessibleDescription(enabled ? 'Connect' : 'Sign-in off')
+    await button(p, name).click()
+    if (enabled) {
+      await expect(button(dialog(p), 'Continue to ' + name)).toBeEnabled()
+      await expect(dialog(p)).toContainText('stores encrypted provider tokens')
+      await button(dialog(p), 'Cancel').click()
+    } else {
+      await expect(dialog(p).getByRole('status')).toContainText('not available')
+      await button(dialog(p), 'Got it').click()
+    }
+    console.log(
+      name + ' connection screen checked. ' + (enabled ? 'Consent available.' : 'Sign-in off.'),
+    )
+  }
   await button(p, 'Create a local vault').click()
   await p.getByLabel('Vault name').fill('Seaside notebook')
   await p.getByLabel('Ask this browser to keep local data').uncheck()

@@ -413,8 +413,8 @@ function Home() {
               <Cloud />
               <h3>In your storage</h3>
               <p>
-                Connect Google Drive, OneDrive or Dropbox through a configured server. Live account
-                checks are still pending.
+                Choose Google Drive, OneDrive or Dropbox in the app. Check which connections are
+                available before moving your notes.
               </p>
               <Next to="storage">How access works</Next>
             </div>
@@ -772,18 +772,19 @@ function Storage() {
           <Next to="privacy">How your account works</Next>
         </Module>
         <Module icon={Cloud} title="Connect your own storage" id="providers">
-          <Label>Cloud sign-in pending</Label>
+          <Label>Optional cloud sync</Label>
           <p>
-            Your Notive account and storage are separate. If a provider shows{' '}
-            <strong>Sign-in off</strong>, the site is not accepting connections to it yet. Opening a
-            Notive account won’t change that. Choose the provider and select{' '}
-            <strong>Check again</strong> to refresh its status.
+            Creating a Notive account keeps your existing vaults on this device. To sync one, choose
+            storage marked <strong>Connect</strong> and review the access request. If you see{' '}
+            <strong>Sign-in off</strong>, choose the provider and select <strong>Check again</strong> to
+            refresh its status.
           </p>
           <p>
-            On a configured service, choose a provider and sign in on its official page. Review the
-            account and permissions. Choose an existing app vault or create a new one, let sync finish,
-            then select the same account and vault on your next device. Hosted connections accept files
-            up to 16 MiB each.
+            Sign in on the provider’s own page. A linked provider can also sign you in to the same
+            Notive account. Choose an existing app vault or create a new one. To bring local notes
+            across, open the original vault and choose <strong>Copy to another storage location</strong>{' '}
+            in Sync activity. Let sync finish before opening the same vault on your next device. Hosted
+            connections accept files up to 16 MiB each.
           </p>
           <h3>Google Drive</h3>
           <p>
@@ -799,8 +800,9 @@ function Storage() {
           </p>
           <h3>Dropbox</h3>
           <p>
-            The connection requires an App Folder registration. It can see files in that folder. The
-            preview is limited to authorised testers while production approval is pending.
+            Notive only has access to its folder in Dropbox. During this preview, Dropbox limits the
+            number of people who can connect. If access is restricted, keep working locally and export a
+            ZIP backup.
           </p>
           <p>
             Provider connections need a server configured by the operator. Users never need developer

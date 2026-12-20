@@ -150,6 +150,18 @@ export function service(kind: Kind, wire = false) {
       controls.downloads++
       return new Response(current)
     }
+    if (
+      !google &&
+      path === graphRoot + '/items/sample:/' + encodeURIComponent(filename) + ':/content'
+    ) {
+      assert.equal(req.method, 'PUT')
+      assert.equal(req.headers.get('if-none-match'), '*')
+      assert.equal(url.searchParams.get('@microsoft.graph.conflictBehavior'), 'fail')
+      if (current) return new Response(null, { status: 412 })
+      current = await req.blob()
+      rev++
+      return Response.json(metadata(attachment), { status: 201 })
+    }
     if (!google && path === graphRoot + '/items/binary/content') {
       assert.equal(req.headers.get('if-match'), '"rev-' + rev + '"')
       return new Response(null, { status: 302, headers: { location: download } })
