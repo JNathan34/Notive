@@ -277,6 +277,13 @@ export class DropboxAccount implements CloudAccount {
           if (!incremental && identities.has(m.id))
             throw new RequestError(409, 'A Dropbox item moved during the scan. Retry.')
           identities.add(m.id)
+          // A recursive listing by ID can include the starting folder itself.
+          // Only the exact, accessible root is a marker. Never treat its ID as a child.
+          if (m.id === id) {
+            if (m['.tag'] === 'folder' && m.path_display === prefix && m.name === prefix.slice(1))
+              continue
+            throw new RequestError(409, 'The Dropbox vault changed during the scan. Reopen it.')
+          }
           if (m['.tag'] === 'file') latest.set(m.id, metadata(m))
           else folders.push(local(m))
         }

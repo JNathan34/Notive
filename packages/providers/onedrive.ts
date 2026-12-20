@@ -78,9 +78,15 @@ function transferUrl(url: string) {
     u.username ||
     u.password ||
     u.hash ||
-    !['.1drv.com', '.sharepoint.com', '.onedrive.com', '.storage.live.com', '.onedrive.live.com'].some(
-      (d) => u.hostname.endsWith(d),
-    )
+    // Migrated OneDrive Personal accounts use this exact Microsoft origin.
+    (u.hostname !== 'my.microsoftpersonalcontent.com' &&
+      ![
+        '.1drv.com',
+        '.sharepoint.com',
+        '.onedrive.com',
+        '.storage.live.com',
+        '.onedrive.live.com',
+      ].some((d) => u.hostname.endsWith(d)))
   )
     throw new RequestError(502, 'Unexpected file transfer host. Reconnect OneDrive.')
   return u

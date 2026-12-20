@@ -1,5 +1,12 @@
 # Notive project status
 
+## 20 December 2026 · cloud transfer checks
+
+- The private Google Drive test passed another edit after deployment. A separate client verified the 98-byte Markdown file and renamed it in Drive. Sync discovered the new name with unchanged identity and content, with no pending edit.
+- Personal OneDrive and Dropbox sign-in completed on the private service. The first empty OneDrive file hit a transfer-host refusal. The first Dropbox folder scan hit the vault boundary check. Local regressions reproduced both errors before the changes. Retest against the live services before enabling either public connection.
+- The OneDrive adapter now accepts the exact personal transfer host `my.microsoftpersonalcontent.com`. It strips credentials and rejects redirects, lookalike hosts and alternate ports. Microsoft documents [consumer file migration](https://learn.microsoft.com/en-gb/microsoft-365-apps/privacy/required-diagnostic-data) and [preauthenticated downloads](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content). Dropbox ignores a listing's own accessible root only when the folder type, ID, name and full path match. Entries still have to be descendants and the root is rechecked before returning.
+- Local validation passed 218 tests, type checking, the HTTP specification, lint, the client build and the Worker suite with simulated providers. Public authorisation and file transfers are tracked separately.
+
 ## 19 December 2026 · storage tests and Drive verification
 
 - The isolated service now has independent Google Drive, OneDrive and Dropbox registrations. All three sign-in choices loaded in a real browser. A local HTTPS client checked the exact callbacks, requested scopes, PKCE and secure browser binding. These checks alone do not establish usable file access.

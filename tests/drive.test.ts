@@ -1,7 +1,44 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { GoogleAccount } from '../packages/providers/google.ts'
 import { OneDriveAccount, signedTransfer } from '../packages/providers/onedrive.ts'
 import type { Send } from '../packages/providers/cloud.ts'
+
+it('allows only the exact personal OneDrive transfer origin without forwarding secrets or redirects', async () => {
+  const send = vi.fn(async (_url: URL, _init: RequestInit) => new Response('ok'))
+  vi.stubGlobal('fetch', send)
+  const host = 'my.microsoftpersonalcontent.com'
+  try {
+    for (const bad of [
+      'http://' + host,
+      'https://' + host + '.example.org',
+      'https://other.' + host,
+      'https://microsoftpersonalcontent.com',
+      'https://other.microsoftpersonalcontent.com',
+      'https://' + host + '@example.org',
+      'https://user@' + host,
+      'https://' + host + ':444',
+      'https://' + host + '/#untrusted',
+    ])
+      await expect(signedTransfer(bad, {})).rejects.toMatchObject({ status: 502 })
+    expect(send).not.toHaveBeenCalled()
+    const url = 'https://' + host + '/personal/test/_layouts/15/download.aspx?UniqueId=test'
+    await signedTransfer(url, {
+      method: 'GET',
+      headers: { Authorization: 'private', Cookie: 'private' },
+    })
+    const [target, init] = send.mock.calls[0]
+    expect(target.href).toBe(url)
+    expect(init).toMatchObject({
+      redirect: 'error',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    })
+    expect(new Headers(init.headers).has('authorization')).toBe(false)
+    expect(new Headers(init.headers).has('cookie')).toBe(false)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('simulates Drive discovery, pagination, cursor polling, upload and safe scope checks', async () => {
   const folder = (id: string, parent: string) => ({

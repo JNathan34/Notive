@@ -11,6 +11,42 @@ it('verifies empty and non-empty Dropbox block hashes', async () => {
     '4f8b42c22dd3729b519ba6f68d2da7cc5b2d606d05daed5ad5128cc03e6c6358',
   )
 })
+it('ignores an exact recursive root entry but rejects substitutes, duplicates and partial access', async () => {
+  const root = { '.tag': 'folder', path_display: '/Trial', name: 'Trial', id: 'id:root' }
+  const child = { '.tag': 'folder', path_display: '/Trial/A', name: 'A', id: 'id:child' }
+  let entries: unknown[] = [root]
+  let current = root
+  const account = new DropboxAccount(async (url) => {
+    if (url.endsWith('get_metadata')) return Response.json(current)
+    if (url.endsWith('list_folder') || url.endsWith('/continue'))
+      return Response.json({ entries, cursor: 'next', has_more: false })
+    throw Error('Unexpected call')
+  }, 'owner')
+  const p = await account.open(root.id)
+  await expect(p.list()).resolves.toMatchObject({ files: [], folders: [], complete: true })
+  entries = [child, root]
+  await expect(p.list()).resolves.toMatchObject({ folders: ['A'] })
+  await expect(p.list('old')).resolves.toMatchObject({ folders: ['A'], incremental: false })
+  for (const entry of [
+    { ...root, name: 'Other' },
+    { ...root, id: 'id:substitute' },
+    { ...root, path_display: '/trial' },
+    { ...child, id: root.id },
+    { ...root, '.tag': 'file' },
+    { ...root, path_display: undefined },
+    { ...root, sharing_info: { no_access: true } },
+    { ...child, path_display: '/TrialCopy/A' },
+  ]) {
+    entries = [entry]
+    await expect(p.list()).rejects.toBeInstanceOf(RequestError)
+  }
+  entries = [root, root]
+  await expect(p.list()).rejects.toMatchObject({ status: 409 })
+  entries = [root]
+  current = { ...root, name: 'Moved', path_display: '/Moved' }
+  await expect(p.list()).rejects.toMatchObject({ status: 409 })
+})
+
 it('exercises scoped Dropbox requests with a simulated HTTP service', async () => {
   const requests: { url: string; args: Record<string, unknown> }[] = []
   const root = { '.tag': 'folder', path_display: '/Folio', name: 'Folio', id: 'id:root' }
