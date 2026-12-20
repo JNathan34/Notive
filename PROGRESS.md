@@ -1,5 +1,10 @@
 # Notive project status
 
+## 20 December 2026 · OneDrive app folder transfers
+
+- Both independent clients read the same Markdown bytes and file identity after external renames in Dropbox and OneDrive. The private app displayed both new names with zero pending edits. The latest personal OneDrive run also read the moved Unicode note, then stopped with HTTP 400 during the 12 MiB transfer.
+- A new guarded path handles an HTTP 400 at Graph session creation before the first fragment. It keeps the app-folder permission, repeats the destination check and uses the same conditional write as small notes. Fifty focused checks and all 223 local tests passed. Only a fresh live run can establish whether this resolves the large-file error.
+
 ## 20 December 2026 · field-specific sync diagnostics
 
 - The public passkey-only deployment of `9691a07` retained its domain, accounts and storage namespaces. All 71 HTTPS routes matched the build. Chrome 159 installed the app, restarted offline twice and verified the exported Markdown. Three disabled provider dialogs matched the unconfigured service. The local upgrade test confirmed that an existing passkey profile survived manual-key preparation.

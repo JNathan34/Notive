@@ -264,6 +264,60 @@ it('does not retry a direct Graph write or upload after a failed final check', a
   expect(calls).toBe(1)
 })
 
+it('uses a guarded single PUT when a personal app folder rejects session creation', async () => {
+  const data = new Blob([new Uint8Array(10 * 1024 * 1024 + 1)])
+  for (const previous of [undefined, old]) {
+    const actions: string[] = []
+    const graph = new OneDriveAccount(async (url, init) => {
+      actions.push(init.method!)
+      if (init.method === 'POST') {
+        expect(url.endsWith('/createUploadSession')).toBe(true)
+        return new Response('', { status: 400 })
+      }
+      expect(init.body).toBe(data)
+      expect(new URL(url).searchParams.get('@microsoft.graph.conflictBehavior')).toBe(
+        previous ? 'replace' : 'fail',
+      )
+      expect(new Headers(init.headers).get(previous ? 'If-Match' : 'If-None-Match')).toBe(
+        previous ? old.rev : '*',
+      )
+      return Response.json(graphFile(data.size))
+    }, 'owner')
+    expect(
+      (
+        await graph.upload('vault', 'A.md', data, previous, async () => {
+          actions.push('recheck')
+        })
+      ).size,
+    ).toBe(data.size)
+    expect(actions).toEqual(['POST', 'recheck', 'PUT'])
+    actions.length = 0
+    await expect(
+      graph.upload('vault', 'A.md', data, previous, async () => {
+        throw Error('changed')
+      }),
+    ).rejects.toThrow('changed')
+    expect(actions).toEqual(['POST'])
+  }
+})
+
+it('never falls back after a Graph fragment, a denied or uncertain session, or throttling', async () => {
+  const data = new Blob([new Uint8Array(10 * 1024 * 1024 + 1)])
+  for (const status of [200, 403, 409, 412, 429, 500, 0, 400]) {
+    const send = vi.fn(async () => {
+      if (!status) throw new TypeError('connection closed')
+      if (status === 200) return Response.json({ uploadUrl })
+      if (status === 400) return Response.json({ error: { code: 'tooManyRequests' } }, { status })
+      return new Response('', { status })
+    })
+    const transfer = vi.fn(async () => new Response('', { status: 400 }))
+    const graph = new OneDriveAccount(send, 'owner', transfer)
+    await expect(graph.upload('vault', 'A.md', data, old, noop)).rejects.toThrow()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(transfer).toHaveBeenCalledTimes(status === 200 ? 1 : 0)
+  }
+})
+
 it('checks Graph session status after a lost first reply, then sends only the last range', async () => {
   const chunk = 32 * 320 * 1024,
     total = chunk + 1

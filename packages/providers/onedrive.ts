@@ -3,6 +3,7 @@ import { cloudItem, TreeAccount, type CloudItem } from './tree.ts'
 import { cloudCapabilities } from './index.ts'
 import type { Capabilities } from './index.ts'
 import { RequestError } from './http.ts'
+import { fileLimit } from './upload.ts'
 const api = 'https://graph.microsoft.com/v1.0/me/drive'
 interface DriveItem {
   id: string
@@ -298,7 +299,7 @@ export class OneDriveAccount extends TreeAccount {
     // Graph recommends an upload session above 10 MiB. Send small notes directly
     // with the condition on the actual write, after rechecking the destination.
     const chunk = 32 * 320 * 1024
-    if (data.size <= chunk) {
+    const direct = async () => {
       await beforeCommit()
       const r = await checked(
         await this.send(
@@ -315,16 +316,30 @@ export class OneDriveAccount extends TreeAccount {
       )
       return checkBytes(asItem((await r.json()) as DriveItem, this.owner), data)
     }
-    const u = await this.call<{ uploadUrl: string }>(
-      path + '/createUploadSession',
-      'POST',
-      {
+    if (data.size <= chunk) return direct()
+    const response = await this.send(api + path + '/createUploadSession', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(old ? { 'If-Match': old.rev } : {}),
+      },
+      body: JSON.stringify({
         item: old
           ? { '@microsoft.graph.conflictBehavior': 'replace' }
           : { name, '@microsoft.graph.conflictBehavior': 'fail' },
-      },
-      old?.rev,
-    )
+      }),
+    })
+    try {
+      await checked(response)
+    } catch (error) {
+      // Personal app folders can reject session creation with 400. No bytes
+      // have been sent. Our file limit is below Graph's 250 MB single PUT cap.
+      // A failed fragment or an uncertain commit must never reach this retry.
+      if (error instanceof RequestError && error.status === 400 && data.size <= fileLimit)
+        return direct()
+      throw error
+    }
+    const u = (await response.json()) as { uploadUrl: string }
     const session = transferUrl(u.uploadUrl).href
     for (let off = 0; off < data.size; off += chunk) {
       const to = Math.min(off + chunk, data.size)
