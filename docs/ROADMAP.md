@@ -5,7 +5,7 @@ Notive 0.1.0 is available for private evaluation. The [public website and local 
 ## Before enabling public storage sign-in
 
 1. Keep the shared passkey service, isolated Cloudflare test site and private server separate. The test site has separate registrations for all three services. Rehearse recovery with disposable data and verify revocation and access restrictions.
-2. Run the [live account checks](CLOUD.md#required-live-checks) for Dropbox App Folder, Google Drive `drive.file`, OneDrive Personal and OneDrive work or school separately. Verify consent and restrictions, external changes, two-device conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
+2. Review the [isolated results](CLOUD.md#isolated-service-results) for Dropbox App Folder, Google Drive `drive.file` and personal OneDrive. Test OneDrive work or school separately. The two test clients used one PC. Repeat on distinct devices and verify consent and restrictions, external changes, conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
 3. Test each approved provider on Windows and Android using the external browser. Check interrupted consent, account mismatch, cancellation, invalid or replayed proofs and reconnection after revocation.
 4. Confirm callback redaction, rate limits, data retention, restore drills, monitoring, incident ownership, service quotas and a tested return to local-only service. Review privacy and support wording with the owner. Keep provider access gated until these steps are complete.
 

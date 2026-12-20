@@ -14,6 +14,7 @@ for (const [config, output] of [
   ['wrangler.jsonc', 'dry'],
   ['.wrangler/notive.json', 'compiled'],
   ['.wrangler/accounts.json', 'accounts-compiled'],
+  ['.wrangler/prepare-connections.json', 'connections-compiled'],
   ['.wrangler/paused.json', 'paused-compiled'],
   ['.wrangler/isolated.json', 'isolated-compiled'],
   ['.wrangler/site-only.json', 'static-check'],

@@ -90,21 +90,32 @@ export class Authority extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       try {
         const origin = env.PUBLIC_ORIGIN
-        const providers = registrations(env)
+        const mode: unknown = Reflect.get(env, 'ACCOUNT_ONLY')
+        const staging = mode === 'prepare-connections'
+        // Cloudflare creates a new version on each dashboard edit. For explicit
+        // pre-activation only, never read even a partial registration. A separate
+        // broker release is required after the operator finishes entering secrets.
+        const providers = staging ? {} : registrations(env)
         const check = this.db.one<{ envelope: string }>(
           'SELECT envelope FROM key_check WHERE singleton=1',
         )
         const settings = { origin, allowed: [origin], providers, secure: true, hosted: true }
-        const mode: unknown = Reflect.get(env, 'ACCOUNT_ONLY')
-        if (mode !== undefined && mode !== 'true' && mode !== 'false' && mode !== 'prepare-key') return
-        if (mode === 'true' || mode === 'prepare-key') {
+        if (
+          !staging &&
+          mode !== undefined &&
+          mode !== 'true' &&
+          mode !== 'false' &&
+          mode !== 'prepare-key'
+        )
+          return
+        if (mode === 'true' || mode === 'prepare-key' || staging) {
           // A passkey-only directory must never accept or wrap provider credentials.
           // Once a broker has been provisioned this mode cannot replace it.
           if (
             check ||
             // Dashboard key entry creates a deployment. Ignore the key in this
             // explicit pre-activation mode and never open a previously keyed DB.
-            (mode !== 'prepare-key' && env.TOKEN_KEY) ||
+            (mode === 'true' && env.TOKEN_KEY) ||
             Object.keys(providers).length ||
             this.db.one('SELECT 1 FROM cloud LIMIT 1') ||
             String(env.ACCESS_MODE) !== 'public'

@@ -416,7 +416,42 @@ const test = async () => {
     assert.deepEqual(current.available, [])
     assert.deepEqual(current.providers, [])
   }
-  for (const unexpected of [fixture, { TOKEN_KEY: fixture.TOKEN_KEY }, { ...preparing, ...fixture }]) {
+  check('Inert provider registrations')
+  const staging = { ACCOUNT_ONLY: 'prepare-connections' }
+  for (const secrets of [
+    {},
+    { DROPBOX_CLIENT_ID: fixture.DROPBOX_CLIENT_ID },
+    { GOOGLE_CLIENT_SECRET: store.secret, TOKEN_KEY: 'unfinished' },
+    fixture,
+  ]) {
+    await run({ ...staging, ...secrets })
+    assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 200)
+    const current = await profile()
+    assert.equal(current.account, replacement)
+    assert.deepEqual(current.available, [])
+    assert.deepEqual(current.providers, [])
+    for (const kind of ['dropbox', 'google', 'onedrive']) {
+      // Use a distinct loopback fixture client for each provider. The shared
+      // runtime caps all authorise routes together at 12 per minute per client.
+      const ip = { google: '192.0.2.11', dropbox: '192.0.2.12', onedrive: '192.0.2.13' }[kind]
+      await service(
+        '/cloud/' + kind + '/authorize',
+        { returnOrigin: origin },
+        { 'CF-Connecting-IP': ip },
+        404,
+      )
+    }
+  }
+  console.log(
+    'PASS  Staged credentials remained inactive with partial and complete entries, existing passkeys and no provider routes.',
+  )
+  for (const unexpected of [
+    fixture,
+    { TOKEN_KEY: fixture.TOKEN_KEY },
+    { ...preparing, ...fixture },
+    { ...staging, ACCESS_MODE: 'review' },
+    { ACCOUNT_ONLY: 'prepare-typo', ...fixture },
+  ]) {
     await run(unexpected)
     assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
   }
@@ -434,7 +469,13 @@ const test = async () => {
   assert.ok(upgraded.account === replacement && upgraded.passkeys.length === 1)
   assert.deepEqual(upgraded.available, ['dropbox'])
   assert.deepEqual(upgraded.providers, [])
-  for (const previous of [{}, preparing, { ...preparing, TOKEN_KEY: fixture.TOKEN_KEY }]) {
+  for (const previous of [
+    {},
+    preparing,
+    { ...preparing, TOKEN_KEY: fixture.TOKEN_KEY },
+    staging,
+    { ...staging, ...fixture },
+  ]) {
     await run(previous)
     assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
   }

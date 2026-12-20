@@ -18,6 +18,10 @@ const staticSite = await load('site-only')
 const accounts = await load('accounts')
 const prepare = await load('prepare-key')
 assert.deepEqual(prepare, { ...accounts, vars: { ...accounts.vars, ACCOUNT_ONLY: 'prepare-key' } })
+assert.deepEqual(await load('prepare-connections'), {
+  ...accounts,
+  vars: { ...accounts.vars, ACCOUNT_ONLY: 'prepare-connections' },
+})
 const paused = await load('paused')
 assert.deepEqual(paused.durable_objects, accounts.durable_objects)
 assert.deepEqual(paused.migrations, accounts.migrations)
@@ -218,11 +222,18 @@ try {
     console.log(
       'PASS  Cloud vault connection details and provider health without a server diagnostics request.',
     )
-    await p.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 12000 })
+    // The callback can begin before activation and finish after clients.claim().
+    // Check activation first, then require control on the offline navigation.
+    await p.waitForFunction(
+      async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated',
+      null,
+      { timeout: 12000 },
+    )
     await p.context().setOffline(true)
     const offline = await p.reload()
     assert.equal(offline.status(), 200)
     assert.ok(offline.fromServiceWorker())
+    assert.ok(await p.evaluate(() => navigator.serviceWorker.controller?.state === 'activated'))
     await expect(button('Sync activity')).toBeVisible()
     await p.context().setOffline(false)
     await p.context().clearCookies()

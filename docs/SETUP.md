@@ -2,7 +2,7 @@
 
 **For the owner of Notive.** People can create a Notive account with a passkey and use local vaults without registering an app. The account identifies them when they return. Signing in by itself leaves notes on their device. Each storage connection needs a separate registration and a successful test against the chosen service.
 
-**19 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) has separate registrations for Drive, OneDrive and Dropbox. Their sign-in requests passed endpoint, callback, scope, PKCE and browser-binding checks. Google consent and one file comparison succeeded. See the [test status](CLOUD.md) before using a provider. Public storage sign-in remains off.
+**20 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) has separate registrations for Drive, OneDrive and Dropbox. Their sign-in requests passed endpoint, callback, scope, PKCE and browser-binding checks. All three personal accounts passed consent, external rename, interrupted transfer, recovery and two-client conflict checks. See the [test status](CLOUD.md) before using a provider. Public storage sign-in remains off.
 
 **Rotate the Microsoft test credential before 17 June 2027.** Create a replacement on the Notive Test app. Replace only the encrypted `ONEDRIVE_CLIENT_SECRET` binding on the private service. Verify a new sign-in and an existing link refresh before retiring the old value. Do not transfer the test credential to the public service.
 

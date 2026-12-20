@@ -13,7 +13,7 @@
 | `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)             | Unsigned release bundle. The review APK is the installable file.                                                                                                                                                                        |
 | `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                                    | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                                                        |
 | Private Docker images and source                | [Offline setup](HOSTING.md#start-a-supplied-private-image) | Each Linux architecture has a compressed image, local-only Compose file, ZimaOS template and backup helper. Protect all four volumes.                                                                                                   |
-| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration)       | Private Drive consent and one file comparison passed. Retest the revision fix. Verify Dropbox App Folder and both Microsoft account types.                                                                                              |
+| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration)       | Isolated Google Drive, Dropbox and personal OneDrive passed file, conflict, recovery and resume checks. Work or school OneDrive and public connections remain unverified.                                                               |
 | MCP                                             | [Client setup](MCP.md)                                     | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                                            |
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact nine private packages. Rebuilds can differ, particularly for native installers. From the review folder with the four platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
@@ -115,9 +115,11 @@ Check an item only after recording the environment and observed result. A fixtur
 - [x] Verify restricted-scope cloud adapters and callback handling with local fixtures.
 - [ ] Repeat the Android checks on real Galaxy and Pixel hardware and complete provider approval.
 - [ ] Verify Windows ARM64 execution on owner hardware when requested. The installer and WebView loader have passed package inspection.
-- [ ] Run a live Dropbox App Folder test on isolated HTTPS.
-- [ ] Run a live Google Drive drive.file test on isolated HTTPS.
-- [ ] Run live OneDrive personal and managed account tests independently.
+- [x] Run a live Dropbox App Folder test on isolated HTTPS.
+- [x] Run a live Google Drive drive.file test on isolated HTTPS.
+- [x] Run a live personal OneDrive App Folder test on isolated HTTPS.
+- [ ] Run an independent live OneDrive test with a work or school account.
+- [ ] Repeat consent, file and relaunch tests against the separate production registrations. Test real device pairs, provider revocation, re-linking and provider recycle-bin restore separately.
 - [x] Exercise real Docker setup, restart, upgrade, failed upgrade and independent restore on each architecture.
 - [x] Prepare hosted and ZimaOS operator recipes with HTTPS, storage, secret, monitoring, rollback and backup instructions.
 - [x] Prepare private review artifacts, checksums, pinned workflows, release notes, contributor guidance and support links.

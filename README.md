@@ -34,7 +34,7 @@ _The Field atlas sample in the running app. [Download the notebook](https://noti
 3. Wait for **Ready offline**. In a supported browser use the install command and reopen the app offline.
 4. Choose **Export vault** to save a ZIP outside the app. Keep an independent copy. Clearing browser or app data can erase a local vault.
 
-You can [create a Notive account with a passkey](https://notive.plexpoint.uk/app/#account) on the [shared site](docs/CLOUDFLARE.md). Your vault stays in this browser until you export it or set up sync. Google Drive, OneDrive and Dropbox have separate sign-in controls. They’re off on the public site while the [private tests](docs/CLOUD.md) are in progress. For a private synced vault use the [Docker server](#run-your-own-server).
+You can [create a Notive account with a passkey](https://notive.plexpoint.uk/app/#account) on the [shared site](docs/CLOUDFLARE.md). Your vault stays in this browser until you export it or set up sync. Google Drive, OneDrive and Dropbox have separate sign-in controls. The public controls stay off until storage activation. See the [real file tests](docs/CLOUD.md) on the separate test service. For a private synced vault use the [Docker server](#run-your-own-server).
 
 **Already installed?** On Windows and Android, use **Updates** on the welcome screen or **Settings → Check for updates**. See [updating Notive](docs/UPDATES.md) for the first upgrade, optional daily reminders and offline installation.
 
@@ -99,7 +99,7 @@ Read the setup key in a private terminal. Open <http://localhost:4180> on that m
 
 - **One primary location per vault.** Local, device folder and private server modes keep separate working copies. Review conflicts before overwriting. Copy into a new destination, compare the files and activate it explicitly. Keep the original for recovery.
 - **Optional Notive account.** [Use a passkey](docs/GUIDE.md#your-notive-account) to sign in on an enabled service. The account can identify your devices without copying local notes to a server.
-- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. The private [test registrations](docs/SETUP.md) are configured. Google consent and one file comparison passed. Check the [remaining provider tests](docs/CLOUD.md) before relying on sync. A configured broker can read transferred content. Exported ZIPs and provider files are readable.
+- **Optional cloud storage.** Google Drive, OneDrive and Dropbox have narrow-scope adapters. The private [test registrations](docs/SETUP.md) are configured. All three passed personal-account file checks, including external renames and interrupted uploads. Check the [remaining provider tests](docs/CLOUD.md) before relying on sync. A configured broker can read transferred content. Exported ZIPs and provider files are readable.
 - **Optional MCP.** [Connect a client](docs/MCP.md) over STDIO or an independently secured HTTPS resource. Grant access by vault and folder. Review a proposed edit, check the audit record and undo an eligible change. The editor needs no model account.
 
 ## Build from source

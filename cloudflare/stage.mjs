@@ -180,6 +180,16 @@ const prepareKey = {
   vars: { ...accountBuild.vars, ACCOUNT_ONLY: 'prepare-key' },
 }
 await writeFile(join(working, 'prepare-key.json'), JSON.stringify(prepareKey, null, 2) + '\n')
+// Allow operators to enter encrypted registrations separately from key entry.
+// This account-only build has no provider endpoints. It cannot activate itself.
+const prepareConnections = {
+  ...accountBuild,
+  vars: { ...accountBuild.vars, ACCOUNT_ONLY: 'prepare-connections' },
+}
+await writeFile(
+  join(working, 'prepare-connections.json'),
+  JSON.stringify(prepareConnections, null, 2) + '\n',
+)
 // Preserve the storage namespaces if the hosted account service has to be paused.
 const paused = {
   ...accountBuild,

@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · personal OneDrive and staged registration checks
+
+- The private deployment of `8c4ebe8` passed 15 personal OneDrive storage checks with a change cursor, including move, zero-byte Markdown and a 12 MiB plus 17 byte attachment. It also passed note recovery, interrupted transfer resume and conflict handling across two independent sessions on this Windows PC. This is separate from a work or school account or testing two physical devices.
+- The optional [registration preparation deployment](docs/CLOUDFLARE.md#preparing-registrations-before-the-first-key) ignores all credential entries while the operator prepares them. No storage route opens automatically. In local workerd, partial and complete settings preserved the existing passkey profile and returned 404 on all three authorisation endpoints. Explicit broker upgrade retained the profile. Reverting a keyed database to preparation failed closed.
+- Three of 23 loopback browser runs timed out checking control of a page that started navigating during service worker installation. Each had an active worker and 33 cached assets. The test now waits for activation, goes offline and requires the worker to both serve and control the reloaded page. All 24 consecutive Chromium reruns passed, including re-lock after clearing the review cookie. The full Worker suite passed as well.
+
 ## 20 December 2026 · OneDrive app folder transfers
 
 - Both independent clients read the same Markdown bytes and file identity after external renames in Dropbox and OneDrive. The private app displayed both new names with zero pending edits. The latest personal OneDrive run also read the moved Unicode note, then stopped with HTTP 400 during the 12 MiB transfer.
