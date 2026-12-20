@@ -1,0 +1,12 @@
+{
+  "release": {
+    "target": "android-review",
+    "version": "0.1.0",
+    "build": 3,
+    "delivery": "direct",
+    "size": 7834641,
+    "sha256": "1a069ca0288b304d8b86a81b99edcccc6429cb05814be1f9c3cf2975f64a7735",
+    "notes": "Android test build with a test signing key. Use sample notes and export a backup before updating. Includes cloud connection status and sync details."
+  },
+  "signature": "01c7e0c1eda1cf003baa5adc1903d756e7ac2221686b0c95b07c02161d0e1437d11864d0a9e9d05dcbfb72f9066d7a76fd2835ba8837658c5d9fcef0f2711768e4bfba60a8c0780ed1b80545a1dcfcb29b87118e485bdf90deac27dac3a5339b22b46adc29a3d58ea74ee8c391f9643488cc823a7f0a063887ede1c45cf14bc341400fbbe7fea7ea0c835bff325e3ceacb30bd6f41b4ee0e2b4a1e63c9b09f5dfa70fcbe5f118c71888f828b80b38c734ae23eb2b961d2657415864eb6586471802a620e6100a2be5378fc10479d5ff41db97ef56503e9aad0ac5fb92c67cab8572141b91ffc867ec22279eed6cd4f9817620415abf2dd5ea2e80e0b0fdce5a5159de0c2e8aa035728749bb049862c5627d852a5778420c03a9ad66e4e65c7c22b285dcf3bace5ee5a7a8e48a6fa5ef8250c7f437272e72a2c0197fa82c48ceb535b79022ec441bdc06cc0d63587fb53086d3297a99c2a96ac7862840a2ca2e16619b4f45ba08f11a9115bae1707291d721f93ba9cb57e26885b6a1ab28564b0"
+}

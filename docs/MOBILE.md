@@ -4,9 +4,9 @@ This release targets Android phones and tablets, including Samsung Galaxy and Go
 
 ## Try the Android review build
 
-Use a spare device with Android 8.0 or newer, a current Android System WebView (120 or newer) and free space. Obtain **Notive Review** and its SHA-256 checksum through the private handoff. The review package has its own app storage. Its signing certificate may differ between build machines or workflow runs.
+Use a spare device with Android 8.0 or newer, a current Android System WebView (120 or newer) and free space. Select **Download APK** on [the website](https://notive.plexpoint.uk/welcome/download/) and compare the SHA-256 checksum under **Verify your download**. This debuggable test build installs as **Notive Review** and uses a test signing key. Use sample data. The review package has its own app storage. Its signing certificate may differ between build machines or workflow runs.
 
-1. Open the APK from **Downloads** in Samsung **My Files**, Google **Files** or your device’s file manager. If Android asks, allow that file manager to install this one private build, then turn its install permission back off. Leave Play Protect enabled. If device policy or another protection blocks private APKs, use an approved distribution channel. Keep those protections enabled.
+1. Open the APK from **Downloads** in Samsung **My Files**, Google **Files** or your device’s file manager. If Android asks, allow that file manager to install this test build, then turn its install permission back off. Leave Play Protect enabled. If device policy or another protection blocks downloaded APKs, use an approved distribution channel. Keep those protections enabled.
 2. Start with **Create a local vault**. No account or connection is required. Choose a name, keep the introductory note, tap **Edit** and write something recognisable. Tap **Done** beside the formatting buttons to bring the navigation back. Switch to **Read**, wait for the save to finish, close the app and reopen it in airplane mode.
 3. To bring in notes, first ZIP a copy of the source folder with its relative paths intact. Use **Import an existing vault → Choose ZIP** and review warnings before importing as a new vault. **Attach files** in the editor opens the system picker. Choose up to 32 attachments per batch, up to 96 MiB each and 256 MiB in total.
 4. Choose **More → Export vault** and save a new ZIP outside the app. For a recovery check, import that copy as a separate vault and verify a note and an attachment. Keep more than one dated backup, including one on a different device. A ZIP contains readable files.
@@ -18,7 +18,7 @@ Install only the review APK. The unsigned Android App Bundle is for future signi
 
 ## App updates
 
-Choose **Updates** at startup or **Settings → Check for updates**. Follow the [update guide](UPDATES.md) for private installer files, offline checks and recovery. The review APK alone can request Android’s installation screen after checking a signed record, APK bytes, app ID, version and signer. It cannot silently grant permission. The Play edition has no APK installer or installation permission. No Play listing is live.
+Choose **Updates** at startup or **Settings → Check for updates**. Follow the [update guide](UPDATES.md) for signed downloads, private installer files, offline checks and recovery. The review APK alone can request Android’s installation screen after checking a signed record, APK bytes, app ID, version and signer. It cannot silently grant permission. The Play edition has no APK installer or installation permission. No Play listing is live.
 
 ## Storage and sign-in
 

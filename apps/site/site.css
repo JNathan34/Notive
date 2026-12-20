@@ -668,6 +668,172 @@ body:has(.inner) {
   line-height: 1.55;
   max-width: 745px;
 }
+.downloads .intro {
+  padding-block: clamp(42px, 4.4vw, 70px) 32px;
+}
+.downloads .intro h1 {
+  margin: 18px 0 6px;
+}
+.downloads .intro p {
+  max-width: 850px;
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+}
+.installers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.installer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: clamp(18px, 2vw, 27px);
+  background: var(--panel);
+  box-shadow: 0 5px 24px #34257809;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+}
+.platform {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.platform > svg {
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  background: var(--moon);
+  border-radius: 12px;
+  color: var(--violet);
+}
+.platform h2 {
+  font-family: var(--body);
+  font-size: clamp(1.15rem, 2vw, 1.34rem);
+  line-height: 1.23;
+  font-weight: 630;
+  letter-spacing: -0.035em;
+}
+.installer p {
+  margin: 9px 0 auto;
+  line-height: 1.4;
+}
+.installer small {
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.installer .cta {
+  margin-top: 16px;
+  padding-inline: 10px;
+  min-height: 48px;
+}
+.hashes {
+  padding: 18px 0 20px;
+  color: var(--muted);
+}
+.hashes summary {
+  cursor: pointer;
+  color: var(--violet);
+  font-weight: 570;
+  width: fit-content;
+  padding: 5px 0;
+}
+.hashes p {
+  margin-top: 10px;
+  max-width: 740px;
+}
+.hashes dt {
+  margin-top: 12px;
+  font-weight: 560;
+  color: var(--ink);
+}
+.hashes dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.hashes code {
+  padding: 0;
+  background: none;
+}
+.browserOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 26px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  gap: 18px;
+}
+.browserOption h2 {
+  font-size: 2rem;
+  margin-bottom: 6px;
+}
+.browserOption .cta {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .installers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .installer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  .installer p {
+    margin: 3px 0 0;
+  }
+  .installer .cta {
+    grid-area: 1 / 2 / 4 / 3;
+    min-width: 198px;
+    align-self: center;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .downloads .intro {
+    padding-block: 28px 20px;
+  }
+  .downloads .intro h1 {
+    margin: 13px 0 6px;
+    font-size: clamp(2.4rem, 10vw, 3.25rem);
+  }
+  .downloads .overline {
+    font-size: 0.84rem;
+    gap: 6px;
+  }
+  .installer {
+    display: flex;
+    gap: 3px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .platform {
+    gap: 9px;
+  }
+  .platform > svg {
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 9px;
+  }
+  .installer p {
+    font-size: 0.94rem;
+  }
+  .installer .cta {
+    min-height: 44px;
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px 8px;
+    border-radius: 11px;
+  }
+  .hashes {
+    padding: 14px 0;
+  }
+}
 .document {
   padding-bottom: clamp(70px, 8vw, 113px);
 }

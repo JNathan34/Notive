@@ -1,0 +1,12 @@
+{
+  "release": {
+    "target": "windows-x64",
+    "version": "0.1.0",
+    "build": 3,
+    "delivery": "direct",
+    "size": 4818834,
+    "sha256": "ce42036e2999bb8db359e11bd68ba6a8b2e76dccf5f9df86a916bc69c3916c89",
+    "notes": "Windows test build. The installer has no Windows publisher signature. Use sample notes and export a backup before updating. Includes cloud connection status and sync details."
+  },
+  "signature": "8234fea55b7ba76e9ab6c366c73393dc6e2ecb654e44a46e6074a38d2ebde073768ccd23926c330ab7c03b3dbd9c6d4d053f6ad0b05ce0c8470b8bb89e501765c642f47bea409f20a14e72db36ceedaa5d57aef26a1a983e1437c56a45a3a63f6aea8fe4157fe9170319da8fc90a635bab622dd0c299ab8d73ea3cbd67c7b6e6778450882ceaeaad31173039d5105730f7c41a900048c11aba05f7ddf3a731c2fb37dae0d3021cdf201226f2f1d1e561ab270f786cbf2b4bdd8f12ea6a06e8e32aa7749a2e9824d9ec780e7cb2918ca0399d1eb0d292af8a636ce3f0af297d23564127377b7d7c9f9ca15d8054ce779c9c3fa3d30c54cc03e855d2a3d726ed527fdbc541160129ce1d1b4682a1011575a085f831e29996bef38997e9d41d1ce874f62af20e85a1e280542140a91246012c0e379bc5f6abeb84582bc9773ff08ab06c5fde10feef2b5a73f4e744b8eb0728e5757bd4c13e35e75fde1ece3d489ed687508d9308a61e8dc327523743fa0d48435aee9f4fea5139c224e20b3a7763"
+}

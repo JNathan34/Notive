@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { chromium, expect } from '@playwright/test'
 import { button, dialog, note } from '../tests/e2e/steps.ts'
 import { readZip } from '../packages/storage/archive.ts'
+import { verifyDownloads } from './verify-downloads.mjs'
 const siteOnly = process.argv.includes('--site-only')
 const broker = process.argv.includes('--broker')
 assert.ok(!(siteOnly && broker), 'Choose one service edition.')
@@ -104,6 +105,10 @@ try {
   await initial.goto(origin + '/')
   await expect(initial.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(initial.locator('a[href="/app/"]').first()).toBeVisible()
+  if (process.argv.includes('--downloads')) {
+    assert.ok(broker, 'Check downloads on the public service only.')
+    await verifyDownloads(initial)
+  }
   await initial.close()
   const availability = await fetch(origin + '/availability.json', {
     redirect: 'error',

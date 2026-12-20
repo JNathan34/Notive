@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://notive.plexpoint.uk/app/">Open Notive</a> ·
   <a href="https://notive.plexpoint.uk/">Website</a> ·
+  <a href="https://notive.plexpoint.uk/welcome/download/">Download test builds</a> ·
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="docs/HOSTING.md">Self-host</a> ·
   <a href="docs/RELEASE.md">Release status</a>
@@ -68,13 +69,13 @@ _Android 16 emulator captures from [69757d5](https://github.com/JNathan34/Notive
 
 ## Availability
 
-**0.1.0 · build 3 · 20 December 2026.** The website and passkey accounts are live. Source, native installers and images remain private. No store listing or public installer is available.
+**0.1.0 · build 3 · 20 December 2026.** The [test builds](https://notive.plexpoint.uk/welcome/download/) are available without an account. Check the signing information and SHA-256 values before installing. The Windows installers are unsigned and the Android test app uses a test key with debugging enabled. Start with sample notes. Source and server images stay private.
 
 | Edition               | Get started                                                                                         | Evidence                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Browser and PWA       | [Open](https://notive.plexpoint.uk/app/) · [Install](https://notive.plexpoint.uk/welcome/download/) | [Live HTTPS](docs/CLOUDFLARE.md). Local installation, offline restart, recovery and update passed in Chrome, Edge and Chromium on Windows.             |
-| Windows x64           | [Use the private x64 installer](apps/desktop/README.md)                                             | Installed and upgraded on Windows 11. The window controls follow the theme. Signed update records, unsigned installer.                                 |
-| Windows ARM64         | [Use the private Arm installer](apps/desktop/README.md)                                             | Cross-built. Runtime testing deferred by the owner. Unsigned installer.                                                                                |
+| Windows x64           | [Install the x64 test build](apps/desktop/README.md)                                                | Installed and upgraded on Windows 11. The window controls follow the theme. Signed update records, unsigned installer.                                 |
+| Windows ARM64         | [Install the Arm test build](apps/desktop/README.md)                                                | Cross-built. Runtime testing deferred by the owner. Unsigned installer.                                                                                |
 | Android               | [Install the review APK](docs/MOBILE.md)                                                            | Android 16 emulator passed offline editing, document round trips, update handoff and an in-place upgrade. Galaxy and Pixel hardware tests remain open. |
 | Docker                | [Private server](docs/HOSTING.md) · [ZimaOS](docs/HOSTING.md#zimaos)                                | Real Docker on Linux AMD64 and ARM64. Setup, restart, migration, restore, rollback and HTTPS passed. [Test environments](docs/VALIDATION.md).          |
 | Optional portable app | [Run the launcher or extracted ZIP](docs/PORTABLE.md)                                               | Both loopback servers and their offline Chromium reloads verified with Node 26.                                                                        |

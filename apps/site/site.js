@@ -25,6 +25,9 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem(storageKey, saved)
     } catch {}
   })
+  // Keep all choices visible, with the APK first on Android. No detection request.
+  const apk = document.querySelector('.installer [download$=".apk"]')?.closest('.installer')
+  if (apk && /Android/i.test(navigator.userAgent)) apk.parentElement.prepend(apk)
   const header = document.querySelector('.siteHead')
   const account = header.querySelector('[data-accounts]')
   if (account && location.origin === account.dataset.accounts) {

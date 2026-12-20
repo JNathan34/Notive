@@ -2,10 +2,11 @@
 
 ## Shared web service · 20 December 2026
 
+- Offer [Windows x64, Windows ARM64 and Android test builds](https://notive.plexpoint.uk/welcome/download/) without an account. Each file has a signed update record and checksum. The original installer bytes are unchanged.
 - Enabled Google Drive, OneDrive and Dropbox alongside passkey accounts. Checked [each public sign-in and storage connection](docs/CLOUD.md#public-service-results) using new trial vaults.
 - Offer configured providers from Account and explain when connections create profiles or add a sign-in method. Microsoft now prompts for an account. Only an explicit reconnect reuses a previous server address.
 - Explain how to handle [work or school restrictions](docs/CLOUD.md#work-or-school-onedrive) on OneDrive. After a refused storage sign-in, clear only the matching pending attempt. Show provider guidance and let the user review permissions before retrying.
-- Show the light graph in the website gallery and correct the label for a single reviewed sync operation. The signed native update records and private build 3 downloads are unchanged.
+- Show the light graph in the website gallery and correct the label for a single reviewed sync operation.
 
 ## 0.1.0 · Private build 3 · 20 December 2026
 

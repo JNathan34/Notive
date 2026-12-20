@@ -4,7 +4,7 @@
 
 ## What is live
 
-On 20 December 2026, Worker version `c260c256-8d2c-4637-96bb-a35c3bb38ccd` from [fa2bf74](https://github.com/JNathan34/Notive/commit/fa2bf74a6d76f69f6aebe26a2e5f11d95e10b074) served the shared site, including the [account screen](https://notive.plexpoint.uk/app/#account). Passkeys and all three hosted provider connections are active. The website, light graph image and three signed update records use static assets. Neither installers nor the private Docker edition are hosted here. All 71 HTTPS routes matched the staged build. Chrome installed the PWA and checked provider entry, two offline restarts and ZIP bytes.
+On 20 December 2026, Worker version `c260c256-8d2c-4637-96bb-a35c3bb38ccd` from [fa2bf74](https://github.com/JNathan34/Notive/commit/fa2bf74a6d76f69f6aebe26a2e5f11d95e10b074) served the shared site, including the [account screen](https://notive.plexpoint.uk/app/#account). Passkeys and all three hosted provider connections are active. The website, light graph image and three signed update records use static assets. At that point the installers were held in the private kit. See [Site updates](#site-updates) for the newly approved test downloads. All 71 HTTPS routes matched the staged build. Chrome installed the PWA and checked provider entry, two offline restarts and ZIP bytes.
 
 **Keep the production configuration.** The manifest reports `{"storage":"broker","accounts":"passkey"}`. Use `.wrangler/notive.json` and preserve the production key, six provider settings, Authority and Workspace databases, limits, migration tag and custom domain. The owner completed the first-key procedure. The protected Windows copy passed a local recovery check. The live value cannot be read back. Do not rotate the key, repeat initial setup or deploy a passkey-only or preparation build here. Retain a protected independent recovery copy before replacing this PC.
 
@@ -79,6 +79,20 @@ To restore a paused account-only service, first reproduce the issue with an isol
 
 ### Site updates
 
+**Keep the approved test downloads in the production release.** Ordinary builds and `npm run check:workers` deliberately stage a site without native packages. Run the following from the repository root **after** those checks and before every production dry run. The directory on the release PC contains only `3/` and the three owner-approved files listed by the [signed records](../cloudflare/direct/). Each file must match the signed size, name and SHA-256 value. Never point this at the private handoff or add binaries to Git.
+
+```powershell
+$installers = Join-Path $env:LOCALAPPDATA 'Notive-Operator/Installers'
+node cloudflare/stage.mjs --public-installers $installers
+if ($LASTEXITCODE) { throw 'Check the signed package set' }
+node cloudflare/compile.mjs
+if ($LASTEXITCODE) { throw 'Check the local dry runs' }
+npm --prefix cloudflare test
+if ($LASTEXITCODE) { throw 'Check the public download buttons and isolation tests' }
+```
+
+The browser check saves all three downloads and their checksum list, compares the received bytes and discards the temporary copies. The APK appears first on Android. Downloading requires no account. The browser’s offline cache excludes these files. Only `.wrangler/release` carries the native packages. If staging runs again, repeat this step. Never deploy an ordinary local build over the public downloads.
+
 Before updating, preserve a trusted copy of the active release’s static directory outside the project. Use the same storage mode for both versions. Run the [local upgrade exercise](../cloudflare/check-upgrade.mjs) from the repository root with two distinct web builds.
 
 ```sh
@@ -95,7 +109,7 @@ cd cloudflare
 node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config .wrangler/notive.json --keep-vars
 ```
 
-With authorisation, deploy the reviewed broker using the command above without `--dry-run`. Keep the configuration, the existing secrets and `--keep-vars`. Check that all traffic uses the intended version. Run `node cloudflare/verify-site.mjs chrome --broker --providers=google,onedrive,dropbox --all-assets` from the repository root for the current shared deployment. This verifies static files, anonymous configuration, sign-in entry and an offline export. Test actual provider consent and file access separately. Use only local checks when the target is a local build.
+With authorisation, deploy the reviewed broker using the command above without `--dry-run`. Keep the configuration, the existing secrets and `--keep-vars`. Check that all traffic uses the intended version. Run `node cloudflare/verify-site.mjs chrome --broker --providers=google,onedrive,dropbox --all-assets --downloads` from the repository root for the current shared deployment. This verifies static files, anonymous configuration, sign-in entry and an offline export. Test actual provider consent and file access separately. Use only local checks when the target is a local build.
 
 ## Isolated sign-in review
 

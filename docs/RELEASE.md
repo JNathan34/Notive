@@ -1,8 +1,10 @@
 # Notive 0.1.0 release review
 
-**20 December 2026 · private build 3.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). Optional passkey accounts are live. Local vaults stay in the browser. The shared service also offers Google Drive, OneDrive and Dropbox. Connected providers can sign you back in. There is no public installer, store listing, published container, licence selection or personal-server deployment.
+**20 December 2026 · test build 3.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). Optional passkey accounts are live. Local vaults stay in the browser. The shared service also offers Google Drive, OneDrive and Dropbox. Connected providers can sign you back in.
 
-## Private delivery
+## Package inventory
+
+The [public test builds](https://notive.plexpoint.uk/welcome/download/) for Windows x64, Windows ARM64 and Android are the same files as in the original review kit. The [signed download records](../cloudflare/direct/) list the approved sizes and hashes. The private kit, Android test companion, store bundle, server images and source archives remain separate. There is no store listing or personal-server deployment.
 
 | Package                                         | Use                                                        | Evidence and limitations                                                                                                                                                                                      |
 | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,7 +90,7 @@ All workflows require a manual dispatch. The owner selected local checks only. K
 
 For an approved candidate, update the version in the root, independent package locks, Rust crate and lock, Tauri settings, Android version name and [shared build number](../packages/core/build-number.txt). Follow the [signed update procedure](UPDATES.md) before replacing the public records. Run `npm run check:docs` and the [local checks](../CONTRIBUTING.md#before-review). Use a clean commit, write [release notes](../CHANGELOG.md) and capture the commit, lockfiles, tool versions, target, signatures, tests, known issues and rollback path. Rehearse [Windows signing](../apps/desktop/BUILD.md) and [Android signing](MOBILE.md) in a protected environment. Review dependency notices, archive hashes and metadata after signing. Keep the reviewed source and release checksums separately from signing keys.
 
-An owner decision is required for the licence, terms, privacy notice, monitored support channel, signing identities and publication. Enable only the exact provider and account combinations that pass the [live procedure](CLOUD.md#required-live-checks). Retain the [active broker configuration](CLOUDFLARE.md#what-is-live). Check quotas, restore and access before widening the preview.
+The owner approved the three test downloads on the website. A general release still needs decisions on the licence, terms, privacy notice, monitored support channel and production signing identities. Enable only the exact provider and account combinations that pass the [live procedure](CLOUD.md#required-live-checks). Retain the [active broker configuration](CLOUDFLARE.md#what-is-live). Check quotas, restore and access before widening the preview.
 
 ## Baseline · 12 December 2026
 

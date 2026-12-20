@@ -1,13 +1,14 @@
 // Run Chromium against a loopback proxy to the exact minified Worker and
 // staged website. Public DNS and other users' browser profiles are never used.
 import { chromium, expect } from '@playwright/test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { access, mkdtemp, rm } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import { runtime, origin } from './runtime.mjs'
 import { loopback } from './loopback.mjs'
+import { verifyDownloads } from './verify-downloads.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'notive-browse-'))
 const userData = join(dir, 'profile')
@@ -22,6 +23,16 @@ try {
     undefined,
     { assetsOnly, accountsOnly },
   )
+  const downloads =
+    !assetsOnly &&
+    !accountsOnly &&
+    (await access(new URL('.wrangler/release/updates/v1/SHA256SUMS.txt', import.meta.url)).then(
+      () => true,
+      (e) => {
+        if (e.code !== 'ENOENT') throw e
+        return false
+      },
+    ))
   const local = await loopback(dir, async (url, init) => {
     if (init.method !== 'GET') throw Error('Unexpected request')
     visited.push(url.split('?')[0])
@@ -36,7 +47,7 @@ try {
       args,
       headless: true,
       offline,
-      acceptDownloads: false,
+      acceptDownloads: downloads,
     })
     return ctx.pages()[0] ?? (await ctx.newPage())
   }
@@ -80,6 +91,11 @@ try {
       assert.deepEqual(header, { fits: true, overlaps: false }, 'Website navigation at ' + width)
     }
   }
+  assert(!visited.some((url) => url.startsWith('/updates/')))
+  if (downloads) {
+    await verifyDownloads(p)
+    await p.goto(origin + '/')
+  }
   const openApp = p.getByRole('banner').getByRole('link', { name: 'Open app', exact: true })
   await expect(openApp).toHaveAttribute('href', '/app/')
   await openApp.click()
@@ -113,7 +129,7 @@ try {
     list.includes('/app/') &&
       list.includes('/notices.txt') &&
       !list.includes('/availability.json') &&
-      !list.some((k) => /^\/(?:welcome|api|pair)\/|^\/$/.test(k)),
+      !list.some((k) => /^\/(?:welcome|api|pair|updates)\/|^\/$/.test(k)),
   )
   const providers = { google: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox' }
   const dialog = p.getByRole('dialog')

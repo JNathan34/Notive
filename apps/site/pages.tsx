@@ -35,6 +35,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { brand } from '../../packages/ui/brand.ts'
+import { releasePath, updateFile, type Release } from '../../packages/security/updates.ts'
 
 const repo = 'https://github.com/JNathan34/Notive'
 const source = repo + '/tree/main'
@@ -49,7 +50,7 @@ const destinations = {
   download: [
     'download',
     'Get Notive',
-    'Open Notive in a browser or check the Windows x64, Windows ARM64 and Android private build instructions.',
+    'Get Notive for Windows x64, Windows ARM64 and Android, or open the web app in your browser.',
   ],
   help: [
     'help',
@@ -306,7 +307,7 @@ function Home() {
               <Open />
               <a className="cta subtle" href={url('download')}>
                 <Download />
-                Get Notive
+                Download Notive
               </a>
             </div>
             <small>No account needed for a local vault.</small>
@@ -507,105 +508,145 @@ function More({ to, text }: { to: Section; text: string }) {
     </section>
   )
 }
-function DownloadPage() {
+type DownloadProps = { downloads: Release[] }
+function Installers({ downloads }: DownloadProps) {
   return (
-    <div className="inner wrap">
+    <>
+      <div className="installers">
+        {downloads.map((release) => {
+          const { target, size } = release
+          const android = target === 'android-review'
+          const arm = target === 'windows-arm64'
+          const Icon = android ? Smartphone : arm ? Laptop : Monitor
+          const edition = android ? 'Android' : arm ? 'Windows ARM64' : 'Windows x64'
+          const label = android ? 'APK' : arm ? 'ARM64' : 'x64'
+          const file = updateFile(release)
+          return (
+            <section className="installer" key={target}>
+              <div className="platform">
+                <Icon />
+                <h2>{edition}</h2>
+              </div>
+              <p>
+                {android
+                  ? 'Phones and tablets'
+                  : arm
+                    ? 'Snapdragon and other Arm PCs'
+                    : 'Most Intel and AMD PCs'}
+              </p>
+              <small id={target}>
+                {android ? 'APK · Test signing key' : 'EXE · Unsigned'} ·{' '}
+                {(size / 1_000_000).toFixed(1)} MB
+              </small>
+              <a
+                className="cta"
+                href={new URL(releasePath(release)).pathname}
+                download={file}
+                aria-label={'Download ' + label + ' for ' + (android ? 'Android' : 'Windows')}
+                aria-describedby={target}
+              >
+                <ArrowDownToLine />
+                Download {label}
+              </a>
+            </section>
+          )
+        })}
+      </div>
+      <details className="hashes">
+        <summary>Verify your download</summary>
+        <p>
+          Compare the SHA-256 checksum of your file with the matching value below. If it differs, delete
+          the download and try again. Keep your device’s security protections on.
+        </p>
+        <dl>
+          {downloads.map((release) => (
+            <div key={release.target}>
+              <dt>{updateFile(release)}</dt>
+              <dd>
+                <code>{release.sha256}</code>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <a className="link" href="/updates/v1/SHA256SUMS.txt" download="SHA256SUMS.txt">
+          <Download /> Download checksums
+        </a>
+      </details>
+    </>
+  )
+}
+function DownloadPage({ downloads }: DownloadProps) {
+  const current = downloads[0]
+  return (
+    <div className="inner wrap downloads">
       <Intro
         icon={Download}
-        caption="Get Notive"
+        caption={
+          current ? `Public test builds · v${current.version} · Build ${current.build}` : 'Get Notive'
+        }
         title={
           <>
-            Pick up where <em>you left off.</em>
+            Download <em>Notive.</em>
           </>
         }
       >
-        Use the web app here. Windows and Android builds are available to invited reviewers. There’s no
-        public app store release yet.
+        {current
+          ? 'Choose a test build for your device. Start with sample notes and keep a backup of your vault.'
+          : 'Open Notive in your browser. This copy of the site does not include desktop or Android installers.'}
       </Intro>
+      {current && <Installers downloads={downloads} />}
       <div className="document">
-        <Module icon={PanelTop} title="In your browser" id="browser">
-          <Label>Local use without an account</Label>
-          <p>
-            Open the web app and choose <b>Create a local vault</b>. For a separate window, use Chrome’s
-            install command or the install option in Settings when offered. On Android, look for Install
-            app or Add to Home screen in the browser menu.
-          </p>
-          <p>
-            Wait for <b>Ready offline</b> before disconnecting. Use the same address, device and browser
-            profile to find your notes. A home screen shortcut alone does not prove the app works
-            offline.
-          </p>
-          <p>
-            Installed offline reopening has been checked in Chrome on Windows. Installation support
-            varies by browser, operating system and device policy. If there’s no install option, use a
-            regular tab.
-          </p>
+        <section className="browserOption" id="browser">
+          <div>
+            <h2>Prefer the browser?</h2>
+            <p>
+              Write locally without an account. Wait for <b>Ready offline</b> before disconnecting.
+            </p>
+          </div>
           <Open />
+        </section>
+        <Module icon={Monitor} title="Which Windows version?" id="windows">
+          <p>
+            Open <b>Settings → System → About</b> and look for <b>System type</b>. Choose
+            <b> x64</b> for an x64-based processor or <b>ARM64</b> for an ARM-based processor. There’s
+            no 32-bit build.
+          </p>
+          <p>
+            Both test installers are unsigned. Windows may display an unknown publisher warning. If
+            you’re unsure about the file, use the web app. Keep Windows security enabled.
+          </p>
+          <p>
+            Run the matching installer, then open Notive from Start. The app uses Microsoft Edge
+            WebView2. We’ve tested Windows 11 x64. The ARM64 installer has been checked for the correct
+            architecture and still needs testing on an Arm PC.
+          </p>
         </Module>
-        <Module icon={Monitor} title="Windows" id="windows">
-          <Label>Private installers · unsigned</Label>
+        <Module icon={Smartphone} title="Installing the Android APK" id="android">
           <p>
-            In <b>Settings → System → About</b>, check <b>System type</b>. Choose x64 for an Intel or
-            AMD 64-bit PC, or ARM64 for a Windows on ARM PC. There is no 32-bit build.
-          </p>
-          <ol>
-            <li>
-              Get the installer and <code>SHA256SUMS</code> from the review pack shared by the owner.
-              Only open a package from a source you trust.
-            </li>
-            <li>
-              Compare its SHA-256 checksum. Unsigned builds may trigger a Windows warning. If the source
-              or checksum is uncertain, stop and check with the owner.
-            </li>
-            <li>
-              Run the installer for your account. Open Notive from Start, then create a local vault,
-              choose a folder or import a ZIP.
-            </li>
-          </ol>
-          <p>
-            Windows 11 x64 has been tested with WebView2. The ARM64 package has been checked for the
-            correct application and loader architecture. Execution on ARM hardware still needs
-            verification.
-          </p>
-          <a className="link" href={repo + '/actions/workflows/desktop.yml'}>
-            Windows build workflow <ArrowUpRight />
-          </a>
-        </Module>
-        <Module icon={Smartphone} title="Android phones and tablets" id="android">
-          <Label>Private test APK</Label>
-          <p>
-            On a Samsung Galaxy, Google Pixel or another compatible Android device, get the review APK
-            from the owner. Verify its checksum first. Open the APK in Files and follow the Android
-            installation prompts if your device policy permits it.
+            Use Android 8 or newer with Android System WebView 120 or newer. On a Samsung Galaxy, open{' '}
+            <b>My Files → Downloads</b>. On a Google Pixel, open <b>Files → Downloads</b>. Tap the APK
+            and follow Android’s prompts if your device policy allows it.
           </p>
           <p>
-            Use the APK for testing. The AAB is an unsigned submission bundle and cannot be opened as an
-            app. The Android 16 emulator reopened an offline edit after a restart. Physical Galaxy and
-            Pixel tests are still pending. There’s no Google Play listing.
+            Look for <b>Notive Review</b> in your apps. This test build uses a test signing key and has
+            debugging enabled. Keep Play Protect on and use sample files. We’ve tested offline editing
+            on an Android 16 emulator. Physical Galaxy and Pixel checks are still pending.
           </p>
-          <p>
-            Use <b>Import an existing vault → Choose ZIP</b> to keep folder paths intact. To save a copy
-            elsewhere, choose <b>More → Export vault</b> and pick a location in Files.
-          </p>
-          <a className="link" href={repo + '/actions/workflows/mobile.yml'}>
-            Android review builds <ArrowUpRight />
-          </a>
         </Module>
         <Module icon={Archive} title="Before any update">
           <p>
             Export each vault and keep the ZIP outside the app. Check that you can restore it as a
-            separate copy. Never remove an app or clear site data to fix a sync problem until your
-            changes are backed up.
+            separate copy. The browser, Windows and Android each have their own local storage.
           </p>
           <p>
-            For a web update, save your work and close every app window and tab. Reopen the app, then
-            resume paused sync. For a native update, install the next trusted build for the same
-            architecture and signing identity. If Android refuses an update signed by a different key,
-            preserve the old app until you’ve verified the export.
+            Choose <b>Updates</b> on the welcome screen or <b>Settings → Check for updates</b> in a
+            vault. Use the same Windows architecture or Android signing identity. If Android rejects the
+            update, keep the original installation and your backup.
           </p>
           <p>
-            Build links require access to the private repository. If you received a review pack
-            directly, you can install it without a developer account or a terminal.
+            To install the web app, use your browser’s install option when available. For a web update,
+            save your work, close all Notive tabs and windows, then reopen the same address in the same
+            browser profile.
           </p>
         </Module>
         <More to="help" text="Opening your first vault?" />
@@ -1129,8 +1170,8 @@ function Support() {
         <Module icon={Download} title="I can’t install the app">
           <p>
             Use the web app in a regular browser tab. An install option depends on browser support,
-            secure access and device policy. Windows and Android review packages are shared privately.
-            Ask the person who invited you for the matching package and checksum.
+            secure access and device policy. Check your Windows processor type or Android version before
+            installing a test build. Keep your device’s security protections enabled.
           </p>
           <Next to="download">Check installation options</Next>
         </Module>
@@ -1168,7 +1209,7 @@ const pages = {
   terms: Terms,
   support: Support,
 }
-export function generate() {
+export function generate(downloads: Release[] = []) {
   return (Object.keys(pages) as Section[]).map((key) => {
     const Content = pages[key]
     const [path, title, description] = destinations[key]
@@ -1194,7 +1235,7 @@ export function generate() {
           </a>
           <Header page={key} />
           <main id="main">
-            <Content />
+            <Content downloads={downloads} />
           </main>
           <Footer />
           {key === 'home' && (

@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · Public test downloads
+
+- The owner approved public website delivery of the two Windows test installers and the Android review APK from build 3. The [download page](https://notive.plexpoint.uk/welcome/download/) shows version, architecture, file size, signing status and SHA-256 checksums. Android lists the APK first. All three links work without JavaScript or sign-in. The private repository, review kit, Android companion, unsigned Play bundle and server images stay separate.
+- The original package bytes matched the [review digests](docs/review-0.1.0.sha256) and the three private signed records. The same signing key produced [direct records](cloudflare/direct/) for the same build. Android's package verifier confirmed one v2 signer and the review identity. Windows has no publisher signatures. The APK uses a test certificate with debugging enabled.
+- A local loopback browser clicked all three buttons and saved each expected file plus the checksum list. Every download matched. Staging rejected missing, oversized and wrong-content packages. The test page passed desktop and Android accessibility and width checks from 320 to 1440 pixels. The other service configurations exclude native downloads. All 227 unit tests passed, along with 39 browser scenarios and one WebKit directory-handle skip. No new platform installation or cloud account access was needed.
+
 ## 20 December 2026 · Live sign-in guidance
 
 - Deployed [fa2bf74](https://github.com/JNathan34/Notive/commit/fa2bf74a6d76f69f6aebe26a2e5f11d95e10b074) as Worker `c260c256-8d2c-4637-96bb-a35c3bb38ccd`. All traffic reached the new build with the same 16 bindings, seven encrypted settings, two databases and rate limits. Status and anonymous profile checks confirmed active passkeys and all three services. No registration, permission, billing, private server or desktop package changes.

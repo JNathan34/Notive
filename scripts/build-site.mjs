@@ -4,7 +4,7 @@ import { copyFile, lstat, mkdir, realpath, rm, writeFile } from 'node:fs/promise
 import { resolve, join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createServer } from 'vite'
+import { renderWebsite } from './render-website.mjs'
 
 const root = await realpath(resolve(import.meta.dirname, '..'))
 const site = join(root, 'apps', 'site')
@@ -20,24 +20,7 @@ if (prior) {
   await rm(dist, { recursive: true })
 }
 await mkdir(media, { recursive: true })
-const vite = await createServer({
-  root,
-  configFile: false,
-  cacheDir: join(root, 'node_modules/.vite-site'),
-  optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false, watch: null },
-  appType: 'custom',
-})
-try {
-  const { generate } = await vite.ssrLoadModule('/apps/site/pages.tsx')
-  const { Landscape } = await vite.ssrLoadModule('/packages/ui/Landscape.tsx')
-  const pages = generate()
-  for (const { path, html } of pages) {
-    if (!/^[a-z-]*$/.test(path)) throw Error('Unexpected site route.')
-    const target = join(dist, path)
-    await mkdir(target, { recursive: true })
-    await writeFile(join(target, 'index.html'), html)
-  }
+const pages = await renderWebsite([], async (Landscape) => {
   for (const wide of [false, true]) {
     // The seeded ridges contain over 70,000 coordinates. Two decimals keep the
     // artwork within 0.005 viewBox units and remove platform-dependent trig noise.
@@ -48,10 +31,14 @@ try {
       )
     await writeFile(join(media, wide ? 'panorama.svg' : 'valley.svg'), svg + '\n')
   }
-  console.log('Built ' + pages.length + ' public pages under /welcome/.')
-} finally {
-  await vite.close()
+})
+for (const { path, html } of pages) {
+  if (!/^[a-z-]*$/.test(path)) throw Error('Unexpected site route.')
+  const target = join(dist, path)
+  await mkdir(target, { recursive: true })
+  await writeFile(join(target, 'index.html'), html)
 }
+console.log('Built ' + pages.length + ' public pages under /welcome/.')
 
 for (const name of ['site.js', 'site.css']) await copyFile(join(site, name), join(dist, name))
 for (const file of ['mark-light.png', 'mark-dark.png', 'favicon.ico', 'favicon-dark.ico']) {

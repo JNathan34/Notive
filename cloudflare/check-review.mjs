@@ -1,6 +1,6 @@
 // Verify the separately gated operator package. The local runtime intercepts all requests.
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
@@ -9,7 +9,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { runtime, origin } from './runtime.mjs'
 import { DropboxFixture } from '../tests/dropbox-fixture.ts'
 import { callbackAddresses } from '../scripts/live-cloud.ts'
-import { checkFeed } from '../scripts/update-feed.mjs'
+import { checkFeed, publicFeed } from '../scripts/update-feed.mjs'
+import { checkBytes, releasePath, updateFile } from '../packages/security/updates.ts'
 import { staged } from './verify-staging.mjs'
 const load = async (name) =>
   JSON.parse(await readFile(new URL('.wrangler/' + name + '.json', import.meta.url), 'utf8'))
@@ -61,22 +62,40 @@ assert.equal(accounts.assets.directory, './accounts')
 assert.deepEqual(accounts.durable_objects, release.durable_objects)
 assert.deepEqual(accounts.migrations, release.migrations)
 const expectedUpdates = await checkFeed()
-for (const folder of ['site-only', 'release', 'accounts']) {
-  const headers = await readFile(new URL('.wrangler/' + folder + '/_headers', import.meta.url), 'utf8')
+const direct = await publicFeed()
+for (const folder of ['site-only', 'release', 'accounts', 'public']) {
+  const root = new URL('.wrangler/' + folder + '/', import.meta.url)
+  const paths = (await readdir(root, { recursive: true })).map((name) => name.replaceAll('\\', '/'))
+  const binaries = paths.filter((p) => /\.(?:exe|apk|aab)$/i.test(p))
+  const page = await readFile(new URL('welcome/download/index.html', root), 'utf8')
+  const published = folder === 'release' && paths.includes('updates/v1/SHA256SUMS.txt')
+  const files = published ? direct.flatMap(({ release }) => (release ? [release] : [])) : []
+  const expected = files.map((r) => new URL(releasePath(r)).pathname.slice(1))
+  assert.deepEqual(binaries.sort(), expected.sort(), 'Exact installer set in ' + folder)
+  assert.equal(page.includes('Public test builds'), published)
+  assert.equal(page.includes('/updates/v1/'), published)
+  assert.equal(paths.includes('updates/v1/SHA256SUMS.txt'), published)
+  assert.doesNotMatch(await readFile(new URL('sw.js', root), 'utf8'), /\/updates\/v1\//)
+  if (folder === 'public') continue
+  const headers = (await readFile(new URL('_headers', root), 'utf8')).replaceAll('\r', '')
   assert(
-    headers
-      .replaceAll('\r', '')
-      .includes(
-        '/updates/v1/*\n  Access-Control-Allow-Origin: *\n  ! Cross-Origin-Resource-Policy\n  Cache-Control: no-store',
-      ),
+    headers.includes(
+      '/updates/v1/*\n  Access-Control-Allow-Origin: *\n  ! Cross-Origin-Resource-Policy\n  Cache-Control: no-store',
+    ),
   )
-  for (const record of expectedUpdates) {
+  for (const record of published ? direct : expectedUpdates) {
     const target = record.release?.target ?? record.target
-    const entry = new URL('.wrangler/' + folder + '/updates/v1/' + target + '.json', import.meta.url)
+    const entry = new URL('updates/v1/' + target + '.json', root)
     assert.deepEqual(JSON.parse(await readFile(entry, 'utf8')), record)
   }
+  for (const r of files) {
+    const path = new URL(releasePath(r)).pathname
+    await checkBytes(r, await readFile(new URL(path.slice(1), root)))
+    assert(page.includes('href="' + path + '"') && page.includes(r.sha256))
+    assert(headers.includes('Content-Disposition: attachment; filename="' + updateFile(r) + '"'))
+  }
 }
-console.log('PASS  All four update records in each public build with anonymous no-store access.')
+console.log('PASS  Signed update records, download links and isolated package inventories.')
 const test = isolated.vars.PUBLIC_ORIGIN
 assert.equal(test, 'https://notive-test.plexpoint.uk')
 assert.notEqual(test, origin)

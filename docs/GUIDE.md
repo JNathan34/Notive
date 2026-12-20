@@ -115,7 +115,7 @@ On Android, use **More** for additional actions. Keep Notive in the foreground f
 
 ## Updates
 
-On Windows and Android, choose **Updates** at startup or **Settings → Check for updates**. Use the optional daily check for reminders. Confirm a verified installer only after you have saved and exported important work. Read [Updating Notive](UPDATES.md) for private packages, offline installation and the first upgrade from an older build.
+On Windows and Android, choose **Updates** at startup or **Settings → Check for updates**. Use the optional daily check for reminders. Confirm a verified installer only after you have saved and exported important work. See [the test builds](https://notive.plexpoint.uk/welcome/download/) for the first installation. Read [Updating Notive](UPDATES.md) for verified downloads, offline installation and the first upgrade from an older build.
 
 The web app stages an update while you work. Save your changes, export important local files and close **all** Notive windows and tabs for that address. Reopen online, wait for **Ready offline**, then reopen offline as a check. An older client can be asked to update before syncing. Keep its pending data until the new version opens the same vault. Do not clear storage to force the update. Install native updates from the same trusted channel and follow the platform guide before changing editions or signing keys.
 

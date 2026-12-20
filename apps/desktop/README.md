@@ -2,16 +2,16 @@
 
 Notive embeds the same Markdown workspace as the browser edition. Local vaults work without an account or a server. The installed app keeps its own working copies. Opening a website in a browser does not open the same local database.
 
-## Install the private review build
+## Install the Windows test build
 
 1. Open **Settings → System → About** and look at **System type**. Choose `Notive_0.1.0_x64-setup.exe` for an Intel or AMD 64-bit PC, or `Notive_0.1.0_arm64-setup.exe` for Windows on Arm.
-2. Obtain the installer and SHA-256 checksum from the trusted private review channel. These builds are **unsigned**. Windows may warn about an unknown publisher. Stop if the source or checksum is uncertain. Leave Windows security settings enabled.
+2. Use [Download Notive](https://notive.plexpoint.uk/welcome/download/) to get the matching installer and check its SHA-256 value under **Verify your download**. These builds are **unsigned**. Windows may warn about an unknown publisher. Stop if the source or checksum is uncertain. Leave Windows security settings enabled.
 3. Run the installer for your Windows account. The first installation needs internet access if [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) is missing. No Node.js, developer account or provider key is needed.
 4. Launch **Notive**. Choose **Create a local vault** for an offline notebook or **Import an existing vault** for a ZIP. Start with a copy when evaluating a review build.
 
 The Windows 11 x64 installer was exercised locally. The ARM64 package was built on x64 and inspected after extraction. A native ARM64 run is a separate acceptance check. Both use Tauri’s [32-bit NSIS setup launcher](https://v2.tauri.app/distribute/windows-installer/). The installed app is native to the chosen architecture.
 
-Find web dependency notices under **Settings → About → Third-party notices**. These private installers also include Windows licence texts and the Rust dependency inventory in `%LOCALAPPDATA%\Notive\Notices`.
+Find web dependency notices under **Settings → About → Third-party notices**. These test installers also include Windows licence texts and the Rust dependency inventory in `%LOCALAPPDATA%\Notive\Notices`.
 
 ## The top bar
 
@@ -49,7 +49,7 @@ Synthetic HTTPS pairing verifies the server flow independently of live Google Dr
 
 Use **Export vault** regularly. Keep an independent copy off the working drive. Resolve missing or deferred attachments first. Test restoring the ZIP into a **new** vault. Local recovery copies and synchronisation alone cannot recover a lost disk.
 
-Choose **Updates** on the welcome screen or **Settings → Check for updates**. The built-in updater checks signed records and can take a private installer from disk. See [the update guide](../../docs/UPDATES.md) for optional daily checks and offline updates. For the first upgrade from a build without this button, export each vault, finish pending sync, close Notive and run the newer installer for the same architecture and Windows user. Keep application data when prompted. Open the app, check the notes and re-grant folder access. Downgrades are blocked. If an update fails, keep the data directory and verified ZIPs, then reinstall a compatible build. Avoid opening a newer database with an older client.
+Choose **Updates** on the welcome screen or **Settings → Check for updates**. The built-in updater checks signed records before offering a download or accepting a private installer from disk. See [the update guide](../../docs/UPDATES.md) for optional daily checks and offline updates. For the first upgrade from a build without this button, export each vault, finish pending sync, close Notive and run the newer installer for the same architecture and Windows user. Keep application data when prompted. Open the app, check the notes and re-grant folder access. Downgrades are blocked. If an update fails, keep the data directory and verified ZIPs, then reinstall a compatible build. Avoid opening a newer database with an older client.
 
 The package retains the `local.folio.workspace` application identifier. Early development builds that used an HTTP WebView origin have separate browser storage. Export from the old build **before** replacing it, then import the ZIP in the HTTPS build.
 

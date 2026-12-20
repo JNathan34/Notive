@@ -97,7 +97,6 @@ const { stageUpdates } = await import('../scripts/update-feed.mjs')
 const flags = process.argv.slice(2)
 if (flags.length && (flags.length !== 2 || flags[0] !== '--public-installers' || !flags[1]))
   throw Error('Unexpected static packaging option.')
-await stageUpdates(release, flags[1])
 const cfg = JSON.parse(await readFile(join(root, 'cloudflare/wrangler.jsonc'), 'utf8'))
 const url = new URL(cfg.vars.PUBLIC_ORIGIN)
 if (url.origin !== cfg.vars.PUBLIC_ORIGIN || url.protocol !== 'https:')
@@ -138,6 +137,39 @@ await writeFile(join(working, 'isolated.json'), JSON.stringify(isolated, null, 2
 const { cp } = await import('node:fs/promises')
 await cp(release, siteOnly, { recursive: true, filter: (src) => src !== join(release, 'pair') })
 await cp(release, accounts, { recursive: true })
+// Only an explicitly prepared production release carries native downloads.
+// Keep the isolated, account-only and paused variants free of installers.
+await stageUpdates(siteOnly)
+await stageUpdates(accounts)
+const downloads = await stageUpdates(release, flags[1])
+if (downloads.length) {
+  const { renderWebsite } = await import('../scripts/render-website.mjs')
+  const { updateFile, releasePath } = await import('../packages/security/updates.ts')
+  const pages = await renderWebsite(downloads)
+  const page = pages.find((item) => item.path === 'download')
+  if (!page) throw Error('Download page is missing.')
+  const headers = join(release, '_headers')
+  let rules = (await readFile(headers, 'utf8')).trimEnd() + '\n'
+  for (const r of downloads) {
+    const type =
+      r.target === 'android-review'
+        ? 'application/vnd.android.package-archive'
+        : 'application/octet-stream'
+    rules +=
+      new URL(releasePath(r)).pathname +
+      '\n  Content-Type: ' +
+      type +
+      '\n  Content-Disposition: attachment; filename="' +
+      updateFile(r) +
+      '"\n'
+  }
+  rules += '/updates/v1/SHA256SUMS.txt\n  Content-Disposition: attachment; filename="SHA256SUMS.txt"\n'
+  await writeFile(headers, rules)
+  await writeFile(join(release, 'welcome/download/index.html'), page.html)
+  console.log(
+    'Staged ' + downloads.length + ' verified public test builds, checksums and direct links.',
+  )
+}
 await writeFile(
   join(directory, 'availability.json'),
   JSON.stringify({ storage: 'broker', accounts: 'passkey' }) + '\n',
