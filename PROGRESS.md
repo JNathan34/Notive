@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · Live sign-in guidance
+
+- Deployed [fa2bf74](https://github.com/JNathan34/Notive/commit/fa2bf74a6d76f69f6aebe26a2e5f11d95e10b074) as Worker `c260c256-8d2c-4637-96bb-a35c3bb38ccd`. All traffic reached the new build with the same 16 bindings, seven encrypted settings, two databases and rate limits. Status and anonymous profile checks confirmed active passkeys and all three services. No registration, permission, billing, private server or desktop package changes.
+- The local Chrome check compared all 71 public routes byte for byte. All three provider entry points opened. The PWA installed and the saved note and ZIP matched after two offline restarts. In the original browser, the prior version showed an update notice. Reopening the test tab retained the trial note. Previewing each failure screen on the new site removed its query. OneDrive permission review stayed on Notive. The account dialog remained signed out. These previews did not request fresh grants.
+- All 486 source paths were present in a clean Git archive. Four offline installs passed. The rebuilt 72 assets matched the release. All 227 unit tests and 39 browser scenarios passed with one additional WebKit folder test skipped. The tests ran on the operator’s PC. The live organisation result remains [administrator approval required](docs/CLOUD.md#work-or-school-onedrive).
+
 ## 20 December 2026 · Microsoft organisation consent and sign-in recovery
 
 - A separate [work or school sign-in](docs/CLOUD.md#work-or-school-onedrive) on the shared service reached Microsoft’s **Need admin approval** screen (AADSTS90094). We returned without granting consent. Account showed the signed-out choices. No administrator request, permission change or organisation file operation occurred. The personal OneDrive results stand separately.
