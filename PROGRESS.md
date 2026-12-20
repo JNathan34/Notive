@@ -1,5 +1,10 @@
 # Notive project status
 
+## 20 December 2026 · field-specific sync diagnostics
+
+- The public passkey-only deployment of `9691a07` retained its domain, accounts and storage namespaces. All 71 HTTPS routes matched the build. Chrome 159 installed the app, restarted offline twice and verified the exported Markdown. Three disabled provider dialogs matched the unconfigured service. The local upgrade test confirmed that an existing passkey profile survived manual-key preparation.
+- On the private deployment, two Windows test sessions re-read the first moved OneDrive file. Another disposable run still failed on the post-move read, so the folder total change did not resolve the issue. A previously queued edit in a separate vault succeeded. The tree adapter now identifies which metadata field is invalid without disclosing paths, revisions or provider values. Field-level tests and all 221 local tests passed.
+
 ## 20 December 2026 · passkey continuity and OneDrive moves
 
 - On the private service, `3f10cb3` passed a new personal OneDrive Unicode file, independent reads, edit, stale-write rejection and move. A subsequent read and full scan stopped on incomplete metadata. Ignore aggregate byte totals on folders. File lengths, parent, drive, identity, timestamps, revision and content checks remain enforced. Recheck the same trial after deploying this change.

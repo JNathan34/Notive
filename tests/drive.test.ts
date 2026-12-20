@@ -2,6 +2,31 @@ import { expect, it, vi } from 'vitest'
 import { GoogleAccount } from '../packages/providers/google.ts'
 import { OneDriveAccount, signedTransfer } from '../packages/providers/onedrive.ts'
 import type { Send } from '../packages/providers/cloud.ts'
+import { cloudItem } from '../packages/providers/tree.ts'
+
+it('identifies invalid cloud fields without including private metadata', () => {
+  const file = {
+    id: 'doc',
+    name: 'Private.md',
+    folder: false,
+    parent: 'vault',
+    rev: 'private',
+    size: 1,
+    modified: 1,
+  }
+  for (const [patch, label] of [
+    [{ name: 'Private-e\u0301.md' }, 'file names'],
+    [{ rev: 'private\n' }, 'file revision'],
+    [{ modified: NaN }, 'file modification time'],
+    [{ size: -1 }, 'file size'],
+    [{ hash: 'private' }, 'file checksum'],
+    [{ folder: true, modified: NaN }, 'folder modification time'],
+  ] as const) {
+    const check = () => cloudItem({ ...file, ...patch })
+    expect(check).toThrow(label)
+    expect(check).not.toThrow(/private/i)
+  }
+})
 
 it('allows only the exact personal OneDrive transfer origin without forwarding secrets or redirects', async () => {
   const send = vi.fn(async (_url: URL, _init: RequestInit) => new Response('ok'))

@@ -17,18 +17,25 @@ export type CloudItem = {
 export function cloudItem(item: CloudItem) {
   cloudId(item.id)
   cloudId(item.parent)
-  if (
-    item.name !== segment(item.name) ||
-    typeof item.rev !== 'string' ||
-    !item.rev ||
-    item.rev.length > 1024 ||
-    /\p{Cc}/u.test(item.rev) ||
-    !Number.isSafeInteger(item.modified) ||
-    !Number.isSafeInteger(item.size) ||
-    item.size < 0 ||
-    (item.hash !== undefined && !/^[a-f0-9]{64}$/.test(item.hash))
-  )
-    throw new RequestError(409, 'A cloud item has incomplete metadata. Check the original file.')
+  const kind = item.folder ? 'folder' : 'file'
+  // A provider may return partial metadata while a move propagates. Report
+  // the field, never the private file name, revision or service response.
+  if (item.name !== segment(item.name))
+    throw new RequestError(
+      409,
+      'Check the spelling of the cloud ' + kind + ' name. Use normalised file names.',
+    )
+  if (typeof item.rev !== 'string' || !item.rev || item.rev.length > 1024 || /\p{Cc}/u.test(item.rev))
+    throw new RequestError(409, 'The cloud ' + kind + ' revision is invalid. Refresh before syncing.')
+  if (!Number.isSafeInteger(item.modified))
+    throw new RequestError(
+      409,
+      'The cloud ' + kind + ' modification time is missing or invalid. Retry the scan.',
+    )
+  if (!Number.isSafeInteger(item.size) || item.size < 0)
+    throw new RequestError(409, 'The cloud ' + kind + ' size is invalid. Check the original and retry.')
+  if (item.hash !== undefined && !/^[a-f0-9]{64}$/.test(item.hash))
+    throw new RequestError(409, 'The cloud ' + kind + ' checksum is invalid. Retry the scan.')
   return item
 }
 export abstract class TreeAccount implements CloudAccount {
