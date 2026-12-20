@@ -30,6 +30,7 @@ it.each(['google', 'onedrive'] as const)(
       expect(auth.host).toBe(kind === 'google' ? 'accounts.google.com' : 'login.microsoftonline.com')
       const query = auth.searchParams
       expect(query.get('scope')).toBe(kind === 'google' ? googleScope : 'offline_access ' + msScope)
+      expect(query.get('prompt')).toBe(kind === 'onedrive' ? 'select_account' : 'consent')
       if (kind === 'google') expect(query.get('access_type')).toBe('offline')
       expect(query.get('code_challenge_method')).toBe('S256')
       expect(query.get('redirect_uri')).toBe(origin + api + prefix + '/callback')

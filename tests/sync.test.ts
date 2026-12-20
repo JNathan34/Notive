@@ -92,6 +92,29 @@ it('survives failed uploads, lost replies and application restart', () =>
     expect(p.objects.size).toBe(1)
     expect(await a.db.conflicts.count()).toBe(0)
   }))
+it('keeps a pending edit through a listing timeout and retries without duplicating the file', () =>
+  pair(async (a, b, p) => {
+    const draft = await a.db.edit(await note(a), 'local text after a slow response')
+    p.interrupt = 'list-timeout'
+    const start = Date.now()
+    await expect(a.engine.run()).rejects.toMatchObject({ name: 'TimeoutError' })
+    const status = await a.db.statuses.get(a.v.id)
+    expect(status?.state).toBe('retry')
+    expect(status?.retry).toBeGreaterThan(start)
+    expect(status?.cursor).toBeUndefined()
+    expect((await a.db.dirty.get(draft.id))?.rev).toBe(draft.rev)
+    p.interrupt = undefined
+    await a.engine.run()
+    expect(p.writes).toBe(1)
+    await a.db.statuses.update(a.v.id, { retry: Date.now() - 1 })
+    await a.engine.run()
+    await run(b)
+    expect((await note(b)).text).toBe('local text after a slow response')
+    expect(p.writes).toBe(2)
+    expect(p.objects.size).toBe(1)
+    expect(await a.db.dirty.count()).toBe(0)
+    expect((await a.db.statuses.get(a.v.id))?.state).toBe('idle')
+  }))
 it('pauses on empty listings, fails closed on incomplete scans and checks approval freshness', () =>
   pair(async (a, _b, p) => {
     p.interrupt = 'empty'

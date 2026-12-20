@@ -24,6 +24,7 @@ export class MemoryProvider implements Provider {
     | 'empty'
     | 'auth'
     | 'limit'
+    | 'list-timeout'
     | 'cursor'
   writes = 0
   async health() {
@@ -31,6 +32,7 @@ export class MemoryProvider implements Provider {
     return { account: this.account, capabilities: this.capabilities }
   }
   async list(cursor?: string): Promise<Listing> {
+    if (this.interrupt === 'list-timeout') throw new DOMException('Listing timeout', 'TimeoutError')
     if (this.interrupt === 'limit') throw new RequestError(429, 'Slow down', 45000)
     if (cursor && this.interrupt === 'cursor') throw new RequestError(410, 'Cursor expired')
     return {

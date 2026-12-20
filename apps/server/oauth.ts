@@ -222,6 +222,8 @@ export class Broker {
       url.searchParams.set('access_type', 'offline')
       url.searchParams.set('prompt', 'consent')
     }
+    // A browser may already have a personal Microsoft session when the user needs a work account.
+    if (kind === 'onedrive') url.searchParams.set('prompt', 'select_account')
     if (kind === 'dropbox') url.searchParams.set('token_access_type', 'offline')
     const digest = await sha(state)
     db.run('DELETE FROM auth_states WHERE expires<=?', Date.now())

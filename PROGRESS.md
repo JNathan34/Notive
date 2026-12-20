@@ -1,5 +1,12 @@
 # Notive project status
 
+## 20 December 2026 · Hosted sign-in checks and Microsoft account selection
+
+- The web changes in `71b3447` reached the shared site as Worker version `53441a3b-7d8e-45f5-bd15-1d5a8828b62a`. All 71 public routes matched. Each website sign-in option opened its disclosure and consent entry. Chrome installed, restarted offline twice and checked an exported ZIP. The enlarged Graph view used the 2124 × 1335 light capture.
+- Public Google Drive passed 15 storage checks, personal OneDrive 15 and Dropbox 16. Each passed note recovery from a verified copy, interrupted upload resume, stale-write protection, preservation of both edits, and a comparison copy with an independent download. Provider-side renames reached both temporary clients and the browser without a duplicate. Three separate sign-ins from Account returned to the same three-provider profile. Both temporary clients confirmed sign-out. The browser stayed signed out after reload. Dropbox showed one of 500 development slots in use. No external review was submitted.
+- One independent OneDrive listing timed out after the web update. The browser and subsequent checks on both clients succeeded. A new regression test checks that a listing timeout retains a pending edit, clears the stale cursor and backs off before syncing exactly once.
+- Microsoft initially returned the browser’s personal session automatically. Request [account selection](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) for interactive OneDrive authorisation, including renewal that requires consent. No new permissions. The test failed on the missing parameter before the change. Node and the local Worker now both check the prompt, scopes, redirect and proof key challenge.
+
 ## 20 December 2026 · Public storage activation and account flow
 
 - The owner entered the production key. The read-only preparation check confirmed seven encrypted bindings, and the protected local copy passed its recovery check. The service does not expose the stored value. Production version `fddf71d0-688b-4c60-91b7-49d556f14871` from `4347f35` kept the original domain, passkey directory, storage classes, limits, provider credentials and update records. The public site now uses the broker configuration. Never repeat first-key preparation against this database.

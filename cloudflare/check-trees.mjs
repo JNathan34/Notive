@@ -48,6 +48,7 @@ for (const kind of ['google', 'onedrive']) {
       login.searchParams.get('scope'),
       kind === 'google' ? googleScope : 'offline_access ' + msScope,
     )
+    assert.equal(login.searchParams.get('prompt'), kind === 'onedrive' ? 'select_account' : 'consent')
     assert.equal(login.searchParams.get('redirect_uri'), prefix + '/callback')
     assert.equal(login.searchParams.get('code_challenge_method'), 'S256')
     remote.controls.challenge = login.searchParams.get('code_challenge')
