@@ -2,9 +2,9 @@
 
 **For the owner of Notive.** People can create a Notive account with a passkey and use local vaults without registering an app. The account identifies them when they return. Signing in by itself leaves notes on their device. Each storage connection needs a separate registration and a successful test against the chosen service.
 
-**20 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) has separate registrations for Drive, OneDrive and Dropbox. Their sign-in requests passed endpoint, callback, scope, PKCE and browser-binding checks. All three personal accounts passed consent, external rename, interrupted transfer, recovery and two-client conflict checks. See the [test status](CLOUD.md) before using a provider. Public storage sign-in remains off.
+**20 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) has separate registrations for Drive, OneDrive and Dropbox. Their sign-in requests passed endpoint, callback, scope, PKCE and browser-binding checks. All three personal accounts passed consent, external rename, interrupted transfer, recovery and two-client conflict checks. See the [test status](CLOUD.md) before using a provider. The public service also passed independent [new-account, sign-in and file checks](CLOUD.md#public-service-results).
 
-The three public web registrations use the production callbacks below. Cloudflare holds three encrypted client pairs in the separate production environment. They are inactive during first-key preparation. Test and public registrations use separate grants. Google uses an external audience. Dropbox remains in development with a limited number of users. No external review has been submitted.
+The three public web registrations use the production callbacks below. Cloudflare holds three encrypted client pairs in the separate production environment. The separate production encryption key is in service. Preserve it and all six encrypted client settings. Do not repeat first-key preparation or use that earlier build for rollback. Test and public registrations use separate grants. Google uses an external audience. Dropbox remains in development with a limited number of users. No external review has been submitted.
 
 **Rotate the public Microsoft credential before 18 June 2027.** Use the public Notive app and the encrypted production binding only. Confirm a new sign-in and renewal before retiring the old credential. Schedule the work with time for a rollback.
 
@@ -77,9 +77,9 @@ The isolated service uses `notive-test.plexpoint.uk`. Follow the [Cloudflare han
 - If the app cannot see an expected vault, confirm the registration, account and folder before writing. Keep the original copy intact. A different registration can have a different view of storage.
 - For [real-account checks](CLOUD.md#required-live-checks), use the local test runner only when the operator authorises external testing. Review consent personally in a browser. Test with disposable files, compare independent downloads and verify revocation. The storage service and transfer server can read file contents.
 
-## Public addresses for later
+## Active public callbacks
 
-Create a separate production registration for each approved service. Make only the matching callback available to that registration. Keep the same production registration across future upgrades. Leave production disabled until the relevant test accounts, recovery, support and privacy checks are complete.
+These callbacks are registered and live for Notive. Preserve each production application and the corresponding encrypted credentials across upgrades. For a new deployment, register separate clients and test them on that deployment before allowing users to connect. Keep the private service and its callbacks separate.
 
 | Service      | Production web redirect                                      |
 | ------------ | ------------------------------------------------------------ |
@@ -87,6 +87,6 @@ Create a separate production registration for each approved service. Make only t
 | OneDrive     | `https://notive.plexpoint.uk/api/v1/cloud/onedrive/callback` |
 | Dropbox      | `https://notive.plexpoint.uk/api/v1/cloud/dropbox/callback`  |
 
-Use **Notive** as the product name, subject to the provider's naming rules. Check the [homepage](https://notive.plexpoint.uk/), [support page](https://notive.plexpoint.uk/welcome/support/), [privacy information](https://notive.plexpoint.uk/welcome/privacy/) and [terms](https://notive.plexpoint.uk/welcome/terms/) before submitting them for review. The owner still needs to approve the public contact and legal text.
+Use **Notive** as the product name, subject to the provider's naming rules. Check the [homepage](https://notive.plexpoint.uk/), [support page](https://notive.plexpoint.uk/welcome/support/), [privacy information](https://notive.plexpoint.uk/welcome/privacy/) and [terms](https://notive.plexpoint.uk/welcome/terms/) before submitting them for review. The Google registration uses the approved support email. Review which contact details to show on the site and approve the legal text before a wider release.
 
 Personal installations use their own registrations and exact hostnames. See [private server setup](CLOUD.md#operator-configuration).

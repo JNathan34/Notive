@@ -1,6 +1,6 @@
 # Notive 0.1.0 release review
 
-**20 December 2026 · private build 3.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). Optional passkey accounts are live. Local vaults stay in the browser. Provider sign-in is limited to a separate test service. There is no public installer, store listing, published container, licence selection or personal-server deployment.
+**20 December 2026 · private build 3.** [Open the website](https://notive.plexpoint.uk/) or [use the web app](https://notive.plexpoint.uk/app/). Optional passkey accounts are live. Local vaults stay in the browser. The shared service also offers Google Drive, OneDrive and Dropbox. Connected providers can sign you back in. There is no public installer, store listing, published container, licence selection or personal-server deployment.
 
 ## Private delivery
 
@@ -13,7 +13,7 @@
 | `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)             | Unsigned release bundle. The review APK is the installable file.                                                                                                                                              |
 | `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                                    | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                              |
 | Private Docker images and source                | [Offline setup](HOSTING.md#start-a-supplied-private-image) | Each Linux architecture has a compressed image, local-only Compose file, ZimaOS template and backup helper. Protect all four volumes.                                                                         |
-| Cloud providers                                 | [Operator settings](CLOUD.md#operator-configuration)       | Isolated Google Drive, Dropbox and personal OneDrive passed file, conflict, recovery and resume checks. Work or school OneDrive and public connections remain unverified.                                     |
+| Cloud providers                                 | [Public checks](CLOUD.md#public-service-results)           | Google Drive, Dropbox and personal OneDrive passed sign-in, file, conflict, recovery and resume checks on both services. Work or school OneDrive remains unverified.                                          |
 | MCP                                             | [Client setup](MCP.md)                                     | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                  |
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact nine private packages. Rebuilds can differ, particularly for native installers. From the review folder with the four platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
@@ -22,7 +22,7 @@ Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for r
 
 Extract the private `Notive-0.1.0-Devices.zip` and start with `START-HERE.txt`. It includes both Windows installers, the Android review APK, three signed update records, the Field atlas sample, notices and installation help. Its SHA-256 is `4601c84e5176f6a1608d11c74d3abc05b84219a44842d478a2040d8d07719d56`. Keep the original file names when using [verified updates](UPDATES.md). Build 2 can verify build 3 in the app. Older builds without the update panel require a backup and direct installation.
 
-The private Windows, Android, portable and Docker builds use [b8ef3d5](https://github.com/JNathan34/Notive/commit/b8ef3d547494055744ae026b8ff9de48fe9c5dfa). Both offline images include the password-change fix and passed fresh-engine load, restart, recovery and rollback. The shared site uses [47ecf18](https://github.com/JNathan34/Notive/commit/47ecf1832ae1e842e2d516bd23768a3a3f280fa7). The private review gate uses [8c4ebe8](https://github.com/JNathan34/Notive/commit/8c4ebe82de4a2cfc998ccb5c5f229d74936baac2). Check the accompanying source inventory for the final documentation and packaging revision.
+The private Windows, Android, portable and Docker builds use [b8ef3d5](https://github.com/JNathan34/Notive/commit/b8ef3d547494055744ae026b8ff9de48fe9c5dfa). Both offline images include the password-change fix and passed fresh-engine load, restart, recovery and rollback. The shared site uses [4fd51a4](https://github.com/JNathan34/Notive/commit/4fd51a48c208dc25658d3e3f4c7e91da03671105). The private review gate uses [8c4ebe8](https://github.com/JNathan34/Notive/commit/8c4ebe82de4a2cfc998ccb5c5f229d74936baac2). Check the accompanying source inventory for the final documentation and packaging revision.
 
 ## Offline review folder
 
@@ -88,7 +88,7 @@ All workflows require a manual dispatch. The owner selected local checks only. K
 
 For an approved candidate, update the version in the root, independent package locks, Rust crate and lock, Tauri settings, Android version name and [shared build number](../packages/core/build-number.txt). Follow the [signed update procedure](UPDATES.md) before replacing the public records. Run `npm run check:docs` and the [local checks](../CONTRIBUTING.md#before-review). Use a clean commit, write [release notes](../CHANGELOG.md) and capture the commit, lockfiles, tool versions, target, signatures, tests, known issues and rollback path. Rehearse [Windows signing](../apps/desktop/BUILD.md) and [Android signing](MOBILE.md) in a protected environment. Review dependency notices, archive hashes and metadata after signing. Keep the reviewed source and release checksums separately from signing keys.
 
-An owner decision is required for the licence, terms, privacy notice, monitored support channel, signing identities and publication. Enable only the exact provider and account combinations that pass the [live procedure](CLOUD.md#required-live-checks). Leave the [free static configuration](CLOUDFLARE.md) in place until the separate broker has passed its own quota, restore and access checks.
+An owner decision is required for the licence, terms, privacy notice, monitored support channel, signing identities and publication. Enable only the exact provider and account combinations that pass the [live procedure](CLOUD.md#required-live-checks). Retain the [active broker configuration](CLOUDFLARE.md#what-is-live). Check quotas, restore and access before widening the preview.
 
 ## Baseline · 12 December 2026
 
@@ -119,9 +119,10 @@ Check an item only after recording the environment and observed result. A fixtur
 - [x] Run a live Google Drive drive.file test on isolated HTTPS.
 - [x] Run a live personal OneDrive App Folder test on isolated HTTPS.
 - [ ] Run an independent live OneDrive test with a work or school account.
-- [x] Stage the six production client settings as encrypted bindings while preserving public passkeys and local-only storage. Check the [active configuration](CLOUDFLARE.md#preparing-registrations-before-the-first-key) and test a disposable passkey profile.
-- [ ] Complete the one-time production key entry, verify recovery material and activate the tested broker separately. Keep the current account directory and domain.
-- [ ] Repeat consent, file and relaunch tests against the separate production registrations. Test real device pairs, provider revocation, re-linking and provider recycle-bin restore separately.
+- [x] Stage the six production client settings as encrypted bindings while preserving public passkeys. Test a disposable passkey profile.
+- [x] Complete the one-time production key entry, verify the protected local copy and activate storage while retaining the same account directory and domain.
+- [x] Check the three public callbacks, independent browser sign-ins, real files, external rename, two-client transfers and app relaunch.
+- [ ] Test real device pairs, provider revocation, re-linking, renewal after natural expiry and provider recycle-bin restore separately.
 - [x] Exercise real Docker setup, restart, upgrade, failed upgrade and independent restore on each architecture.
 - [x] Prepare hosted and ZimaOS operator recipes with HTTPS, storage, secret, monitoring, rollback and backup instructions.
 - [x] Prepare private review artifacts, checksums, pinned workflows, release notes, contributor guidance and support links.

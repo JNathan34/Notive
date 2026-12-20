@@ -18,7 +18,7 @@ pwsh -File scripts/desktop-build.ps1 -Architecture x64
 
 On a native ARM64 machine use `1.100.1-aarch64-pc-windows-msvc` and `-Architecture arm64`. To cross-build with MSVC from x64, add `rustup target add aarch64-pc-windows-msvc` to the x64 setup, then run the packaging script with `-Architecture arm64`.
 
-The first build needs network access for dependencies and NSIS tooling. The web build runs from the repository root. Leave `VITE_HOSTED_ORIGIN` unset to reproduce this review build. The [shared brand settings](../../packages/ui/brand.ts) default to `https://notive.plexpoint.uk`. The hosted website currently advertises local storage only, so the app shows an availability message when a user selects a hosted provider. Each provider also offers **Use my own server**. The dedicated **Self-hosted server** option always asks for an address.
+The first build needs network access for dependencies and NSIS tooling. The web build runs from the repository root. Leave `VITE_HOSTED_ORIGIN` unset to reproduce this review build. The [shared brand settings](../../packages/ui/brand.ts) default to `https://notive.plexpoint.uk`. The app checks the live availability manifest when you choose a hosted provider. The shared service offers all three connections. Confirm the matching device code in the browser. Each provider also offers **Use my own server**. The dedicated **Self-hosted server** option always asks for an address.
 
 For a separate distribution, set `$env:VITE_HOSTED_ORIGIN` to the operator’s verified public HTTPS origin before building. Every Vite variable is public. Keep provider secrets in the server environment. Test the availability response, server access from `https://tauri.localhost` and browser pairing before enabling a provider.
 

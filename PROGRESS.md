@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · Public service verification
+
+- [Public release](docs/CLOUDFLARE.md#what-is-live) `4fd51a4` deployed as `14d932df-55a6-4ff8-a259-57a7b466ad3b` with the same 72 static files and all 16 expected settings. The 71 HTTPS routes matched. Chrome checked all three storage entries through Account and the welcome screen, PWA installation, two offline launches and a verified export. Local vaults still work without signup. No new billing or hosted CI.
+- The live Microsoft request kept the exact redirect and app-folder permissions. Microsoft offered the personal account and a separate account option. Personal sign-in reopened the renamed trial note, Test connection passed and a manual sync finished with no pending operations. Only the browser was signed in after both test clients exited. Signing out persisted after reload.
+- Local Node and workerd tests passed. Lint, types, API, 224 unit tests, web build, Worker checks, 37 passing browser scenarios with one WebKit folder case skipped, pairing, PWA, review and update checks completed on this PC. For the remaining limits see [validation](docs/VALIDATION.md). The private device, server and ZIP artifacts retain their original digests.
+
 ## 20 December 2026 · Hosted sign-in checks and Microsoft account selection
 
 - The web changes in `71b3447` reached the shared site as Worker version `53441a3b-7d8e-45f5-bd15-1d5a8828b62a`. All 71 public routes matched. Each website sign-in option opened its disclosure and consent entry. Chrome installed, restarted offline twice and checked an exported ZIP. The enlarged Graph view used the 2124 × 1335 light capture.

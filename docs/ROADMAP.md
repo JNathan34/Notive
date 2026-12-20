@@ -1,13 +1,13 @@
 # Release roadmap
 
-Notive 0.1.0 is available for private evaluation. The [public website and local web app](CLOUDFLARE.md) are live. See [release evidence](RELEASE.md) for what has already passed and the [original plan](PLAN.md) for the initial order of work.
+Notive 0.1.0 is available for private evaluation. The [public website and offline-capable web app](CLOUDFLARE.md) are live. See [release evidence](RELEASE.md) for what has already passed and the [original plan](PLAN.md) for the initial order of work.
 
-## Before enabling public storage sign-in
+## Before widening the storage preview
 
-1. Keep the shared passkey service, isolated Cloudflare test site and private server separate. The test site has separate registrations for all three services. Rehearse recovery with disposable data and verify revocation and access restrictions.
-2. Review the [isolated results](CLOUD.md#isolated-service-results) for Dropbox App Folder, Google Drive `drive.file` and personal OneDrive. Test OneDrive work or school separately. The two test clients used one PC. Repeat on distinct devices and verify consent and restrictions, external changes, conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
+1. Keep the shared account and cloud service, isolated Cloudflare test site and private server separate. The test site has separate registrations for all three services. Rehearse recovery with disposable data and verify revocation and access restrictions.
+2. Review the [public](CLOUD.md#public-service-results) and [isolated](CLOUD.md#isolated-service-results) file checks for Dropbox App Folder, Google Drive `drive.file` and personal OneDrive. Test OneDrive work or school separately. The two test clients used one PC. Repeat on distinct devices and verify consent and restrictions, external changes, conflicts, partial transfers, refresh, reconnect, revocation and migration. A restricted tenant must stay restricted. Release only the combinations that pass.
 3. Test each approved provider on Windows and Android using the external browser. Check interrupted consent, account mismatch, cancellation, invalid or replayed proofs and reconnection after revocation.
-4. Confirm callback redaction, rate limits, data retention, restore drills, monitoring, incident ownership, service quotas and a tested return to local-only service. Review privacy and support wording with the owner. Keep provider access gated until these steps are complete.
+4. Confirm callback redaction, rate limits, data retention, restore drills, monitoring, incident ownership, service quotas and a compatible pause and recovery plan. Review privacy and support wording with the owner. Watch Dropbox’s development count and obtain owner approval before submitting an external review.
 
 ## Before distributing native apps
 

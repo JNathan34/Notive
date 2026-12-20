@@ -1,18 +1,24 @@
 # Change log
 
+## Shared web service · 20 December 2026
+
+- Enabled Google Drive, OneDrive and Dropbox alongside passkey accounts. Checked [each public sign-in and storage connection](docs/CLOUD.md#public-service-results) using new trial vaults.
+- Offer configured providers from Account and explain when connections create profiles or add a sign-in method. Microsoft now prompts for an account. Only an explicit reconnect reuses a previous server address.
+- Show the light graph in the website gallery and correct the label for a single reviewed sync operation. The signed native update records and private build 3 downloads are unchanged.
+
 ## 0.1.0 · Private build 3 · 20 December 2026
 
 - Check individual storage choices against the configured service. Allow a new status check without leaving the app and keep cloud connection details separate from private-server diagnostics.
 - Follow content revisions in Google Drive, handle the Dropbox root marker, and support conditional content uploads with OneDrive’s app-folder permission. Keep stale updates blocked. Report incomplete metadata without revealing filenames.
-- Add a passkey-preserving deployment for provider setup and a read-only [pre-activation check](docs/CLOUDFLARE.md#preparing-registrations-before-the-first-key). The public service still needs its first storage key and a separate broker deployment.
+- Add a passkey-preserving deployment for provider setup and a read-only [pre-activation check](docs/CLOUDFLARE.md#preparing-registrations-before-the-first-key). The account-only snapshot preceded production activation.
 - Ship private Windows and Android update records signed for the exact build 3 packages. Exercise x64 and Android upgrades and both fresh offline Docker installations.
-- Preserve public passkey sign-in while staging the three independent client pairs. Public storage remains disabled pending the first key and broker activation.
+- Preserve public passkey sign-in while staging the three independent client pairs.
 - Record real file checks on all three personal accounts using the private service. Check [remaining limitations](docs/CLOUD.md#isolated-service-results) before relying on a connection.
 
 ## 0.1.0 · Private build 2 · 19 December 2026
 
 - Added optional passkey accounts with recovery, device pairing and session controls on the public website. Notes stay local until the user chooses a connection.
-- Added per-provider availability, retry controls and Drive privacy information. Provisioned a separate access-controlled Google test integration. Public provider access remains off.
+- Added per-provider availability, retry controls and Drive privacy information. Provisioned a separate access-controlled Google test integration. Public access was off in build 2.
 - Matched the Windows title bar and controls to the active screen and theme. Added a signed update feed, manual checks, optional daily reminders and offline package verification for Windows and Android.
 - Verified the Android review upgrade in an emulator and both Linux packages on separate offline Docker engines. Refreshed the installer checksums and operator handbook.
 
@@ -20,7 +26,7 @@
 
 - Fixed recovery when several notes cannot be saved. The warning explains a full storage quota, identifies a different affected file and lets you save a separate copy of every pending draft. [Recovery steps](docs/GUIDE.md#when-a-save-fails).
 - Added **Done** beside the formatting controls so phone users can get back to navigation while typing in landscape. Kept the note tappable in short split-screen windows.
-- Rebranded Folio as Notive using the supplied artwork and colours. Existing profile, storage and vault identifiers are retained. Added a [website](https://notive.plexpoint.uk/), [offline app](https://notive.plexpoint.uk/app/), real screenshots, a sample notebook and built-in notices. The website offers local storage only.
+- Rebranded Folio as Notive using the supplied artwork and colours. Existing profile, storage and vault identifiers are retained. Added a [website](https://notive.plexpoint.uk/), [offline app](https://notive.plexpoint.uk/app/), real screenshots, a sample notebook and built-in notices. The first website snapshot supported local storage only.
 - Fixed first-load offline chunks, WebKit attachment storage, selected-file contrast, long tab lists and keyboard access to the editor. Installed-app tests cover offline edits, independent ZIP restore, update deferral and resuming a queue after compatibility errors.
 - Added private Windows x64 and ARM64 installers, an Android review APK, an unsigned Android bundle and two optional portable packages. See [platform evidence](docs/RELEASE.md) before installing. No public installers, automatic updater or store release.
 - Fixed a delay where typing a new search and immediately clicking or pressing Enter could open a previous result. The command palette and full search now wait for a result matching the current query.

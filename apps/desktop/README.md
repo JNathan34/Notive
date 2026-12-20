@@ -35,7 +35,7 @@ The app opens folders through the [Windows picker](https://docs.rs/tauri-plugin-
 
 Choose **Account → Continue in browser** to [create a Notive account or sign in](../../docs/GUIDE.md#your-notive-account). Check the domain, enter the eight digits displayed by this app and approve only your own request. Manage passkeys and recovery codes on the website. A Notive login leaves your vaults on this PC.
 
-The review build checks [Notive’s hosted service](https://notive.plexpoint.uk) when you choose Google Drive, OneDrive or Dropbox. Hosted provider sign-in is disabled for this preview. Local vaults, ZIP imports and local folders work offline.
+The review build checks [Notive’s hosted service](https://notive.plexpoint.uk) when you choose Google Drive, OneDrive or Dropbox. The shared site offers all three. Its [public tests](../../docs/CLOUD.md#public-service-results) used a web browser and two local client sessions. Live Windows browser handoff still needs its own check. Local vaults, ZIP imports and local folders work offline.
 
 To use a provider through your own [configured server](../../docs/CLOUD.md), select the provider, choose **Use my own server** and enter its trusted HTTPS address. Choose **Use Notive’s hosted service** to return to the default. To store vaults directly on your own server, select **Self-hosted server** instead. Complete first-owner setup in a browser before pairing. The Windows app contains no confidential provider credentials.
 

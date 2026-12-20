@@ -22,7 +22,7 @@ Choose **Updates** at startup or **Settings → Check for updates**. Follow the 
 
 ## Storage and sign-in
 
-Local vaults work without an account or network. The default service is [Notive](https://notive.plexpoint.uk). Its [availability manifest](https://notive.plexpoint.uk/availability.json) reports local storage at the time of this review. Google Drive, OneDrive and Dropbox registrations are staged on the public service. Sign-in stays off while the operator prepares the production key and storage service. The separate private file tests do not cover the Android system browser. Notes in the Android app and in a browser have separate local storage. Transfer a ZIP to move a copy between them.
+Local vaults work without an account or network. The default service is [Notive](https://notive.plexpoint.uk). Its [availability manifest](https://notive.plexpoint.uk/availability.json) reports hosted storage and passkeys. Google Drive, OneDrive and Dropbox are enabled. The [live file tests](CLOUD.md#public-service-results) used Windows, with separate Android pairing tests in a local environment. A real provider handoff through the Android system browser remains open. The Android app and browser keep separate local copies. Transfer a ZIP to move a copy between them.
 
 To connect your own deployment, choose **Self-hosted server** under **Connect storage**. To use a provider configured by your own administrator, choose that provider and then **Use my own server**. Enter the trusted HTTPS server address. The deployment administrator must finish setup in the browser and [configure the provider callbacks](CLOUD.md) before enabling these connections. The app needs no developer keys.
 

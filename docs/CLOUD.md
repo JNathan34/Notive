@@ -2,6 +2,22 @@
 
 Open the [web app](https://notive.plexpoint.uk/app/) and check the status beside each provider. **Connect** opens the permissions summary. **Sign-in off** means the service has no connection for that provider. **Check status** means availability could not be confirmed. [Creating a Notive account](GUIDE.md#your-notive-account) leaves existing vaults on the device.
 
+## Public service results
+
+On 20 December 2026 [Notive](https://notive.plexpoint.uk/app/#account) opened all three production callbacks on its existing Cloudflare service. A new trial profile used one Google account, one personal Microsoft account and one Dropbox account. Each linked provider signed in independently after the browser signed out. The browser kept the same profile and three links across the web update. Two additional local clients used separate approved sessions on the same Windows PC.
+
+| Provider     | Actual access                                        | Public checks and limits                                                                                                                                                        |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google Drive | Files created by or explicitly granted to Notive     | 15 storage checks. A reviewed save and a rename in Drive reached both clients. An outside app can add a file that Notive cannot see.                                            |
+| OneDrive     | The Notive application folder and background renewal | 15 checks with a personal account. Microsoft showed an unverified publisher. Work or school sign-in needs an independent tenant test.                                           |
+| Dropbox      | Account identification and the Apps → Notive folder  | 16 checks including history. Development users are enabled. The [approval rules](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) still apply. |
+
+For each provider, the browser created a fresh folder and saved a multilingual Markdown note. Both clients verified the exact bytes and revision. After a separate rename at the provider, the browser showed one renamed file with the original text. Both clients read it again. One post-update OneDrive listing timed out. The browser and two further reads from each client succeeded. A regression test checks that a timed-out listing keeps unsent edits for retry.
+
+Other new vaults tested a zero-byte note, a 12 MiB plus 17 byte attachment, Unicode, CRLF, moves, stale writes and a new listing. A verified independent copy restored a discarded note. After the first acknowledged part, the interrupted transfer resumed through a newly opened provider instance on the same PC. A stale peer write was refused and both edits were retained. The transfer check downloaded and compared five files at a fresh destination and checked the source again. It did not switch anyone’s primary vault. The two temporary sessions and the browser signed out. The trial account and provider links remain.
+
+These checks cover personal accounts on one PC. They do not establish provider recycle-bin restore, real revocation, renewal after natural expiry, organisation policies, multi-device behaviour or native system-browser handoff. Keep an independent backup. No public installer, store listing or external review was submitted.
+
 ## Isolated service results
 
 On 20 December 2026, the [private HTTPS service](CLOUDFLARE.md#isolated-sign-in-review) used separate OAuth registrations. Two local clients with independent sessions checked the same account on this PC. All writes used new disposable vaults. Sign-in on a different deployment requires its own consent.
@@ -12,7 +28,7 @@ On 20 December 2026, the [private HTTPS service](CLOUDFLARE.md#isolated-sign-in-
 | Google Drive       | Files this app created or was individually granted access to | Browser edit and provider-side rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Workspace policies vary.                    |
 | Microsoft OneDrive | The signed-in user's application folder                      | Personal sign-in, edit, external rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Work or school access remains unverified. |
 
-The storage checks included a 12 MiB attachment plus 17 bytes, Unicode and CRLF Markdown, a rejected stale update, move, zero-byte file and a final scan. Recovery recreated a trashed test note from a verified copy. Resume interrupted a device-to-service transfer after an accepted part and reopened it. For the conflict check, a second client attempted a stale write and both independent edits survived in the reconciled note. All accounts and grants were separate from the public registrations.
+The storage checks included a 12 MiB attachment plus 17 bytes, Unicode and CRLF Markdown, a rejected stale update, move, zero-byte file and a final scan. Recovery recreated a trashed test note from a verified copy. Resume interrupted a device-to-service transfer after an accepted part and reopened it. For the conflict check, a second client attempted a stale write and both independent edits survived in the reconciled note. The same approved personal identities used separate app grants and profiles on the two deployments.
 
 For Drive, compare [content revisions](https://developers.google.com/workspace/drive/api/reference/rest/v3/files) when available. Metadata changes can advance the general version counter without changing file bytes. All providers still require separate verification of revocation, external moves, trash recovery and device-specific behaviour where applicable.
 
@@ -84,7 +100,7 @@ Signed transfers receive no bearer token. The adapter checks [QuickXorHash](http
 
 ## Failure handling and migration
 
-- Keep the app open during transfer. Background sync depends on the device. A file can be up to 96 MiB with the private server or 16 MiB with the proposed Workers broker. Keep a separate backup, including remote-only attachments.
+- Keep the app open during transfer. Background sync depends on the device. A file can be up to 96 MiB with the private server or 16 MiB with the shared Workers service. Keep a separate backup, including remote-only attachments.
 - For expired access, reconnect the original account and vault. Check the exact origin, redirect, cookies, test-user list, organisation policy, grant and secret expiry. A different account needs a separate connection. If a listing appears empty or incomplete, pause changes and inspect the original files before retrying.
 - Allow the provider's retry delay after throttling. Free storage after a quota error. Review conflicts before replacing anything. A lost final upload response can mean the file already arrived. Refresh and compare before retrying.
 - For migration, finish sync, resolve conflicts and download a verified backup. Use **Add vault** for a new empty connected destination. Return to the original, choose **Copy to another storage location**, then **Copy and verify files**. Keep the source unchanged. Review the result and choose **Activate new vault** explicitly. Current files and folders transfer. Trash, history, credentials and AI permissions stay behind. Retain the original for recovery and switch other devices to the new destination.

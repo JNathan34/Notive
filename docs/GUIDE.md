@@ -4,7 +4,7 @@
 
 ## Install and open offline
 
-Open Notive online at least once in a regular browser profile. Wait for **Ready offline** before disconnecting. Use the install icon or **Install** command in a browser that offers it. In Chrome on Android the command can appear under **Add to Home screen**. If the browser only offers a shortcut, check that it can open offline before depending on it. The current shared site works without a login. Google Drive, OneDrive and Dropbox sign-in there is still disabled.
+Open Notive online at least once in a regular browser profile. Wait for **Ready offline** before disconnecting. Use the install icon or **Install** command in a browser that offers it. In Chrome on Android the command can appear under **Add to Home screen**. If the browser only offers a shortcut, check that it can open offline before depending on it. You can work locally without signing in. The shared site also offers Google Drive, personal OneDrive and Dropbox.
 
 For a separate installed application see [Windows x64 and ARM64](../apps/desktop/README.md) or [Android](MOBILE.md). The browser, Windows app and Android app have separate local storage. Use **Export vault** and import a copy to move your notes. Both copies will be independent. For regular multi-device editing, open the same vault on a [private server](HOSTING.md) from each device.
 
@@ -12,7 +12,11 @@ For a separate installed application see [Windows x64 and ARM64](../apps/desktop
 
 ## Your Notive account
 
-You can keep using local vaults without signing in. A Notive account gives you a profile and a way to recognise your devices. It does not copy a vault between devices, back it up or lock the local copy. Google Drive, OneDrive and Dropbox need [separate setup by the operator](SETUP.md).
+A Notive account gives you a profile and a way to recognise your devices. Signing in leaves existing vaults on this device. Keep independent backups and use a separate device profile when you share a computer.
+
+**To sign in with storage**, open [Account](https://notive.plexpoint.uk/app/#account) and choose Google Drive, OneDrive or Dropbox. Your first connection creates a Notive account. If you already have one, sign in with its passkey or a linked provider before adding another one. Each connected provider can sign you back in. Check the selected account on the provider’s own page. Choose the same vault on each device. To move local notes across, create a new empty connected vault and follow the [storage guide](CLOUD.md#how-a-user-connects).
+
+**To use a passkey** follow these steps.
 
 1. [Open the account screen](https://notive.plexpoint.uk/app/#account) or choose **Sign in** on the website. In a vault, open **Settings → Notive account**. Choose **Create an account** and enter a display name you recognise. Names can repeat.
 2. Accept the passkey prompt in your browser. Your device handles your PIN or biometric check. Notive receives the public part of the passkey. Keep the passkey in a manager you can access again. To return, choose **Sign in with a passkey** and select the right entry for this site.
