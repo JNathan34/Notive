@@ -1,5 +1,10 @@
 # Notive project status
 
+## 20 December 2026 · Light graph in the website gallery
+
+- Captured the 48-note Field atlas graph in light mode at 2124 × 1335. The screenshot script now returns to light mode immediately after the dedicated dark example. Only `welcome/media/graph.jpg` changed in the 72-file public build. The app’s theme preferences, the other examples, update records and account settings are unchanged.
+- The gallery test detected the old dark screenshot before replacement. With the new capture, all five views passed the image and zoom checks. Local Playwright passed 37 scenarios with one WebKit directory-handle skip. The 223 unit tests, build, types, lint, API reference, documentation, PWA, pairing, owner review and local Workers checks also passed.
+
 ## 20 December 2026 · Build 3 delivery and live checks
 
 - Source `b8ef3d547494055744ae026b8ff9de48fe9c5dfa` was built from a fresh Git archive on Windows 11. The [nine package digests](docs/review-0.1.0.sha256) and [release checklist](docs/RELEASE.md) identify these private artifacts. The Windows and Android kit is 17.26 MiB with 14 checked files. Its SHA-256 is `4601c84e5176f6a1608d11c74d3abc05b84219a44842d478a2040d8d07719d56`.

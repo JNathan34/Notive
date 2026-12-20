@@ -131,12 +131,24 @@ test('choose and zoom each view, persist theme, navigate on a phone, open the ap
     const modal = page.getByRole('dialog')
     await expect(modal).toBeVisible()
     await expect(modal.locator('img')).toHaveAttribute('src', src!)
-    expect(
-      await modal.locator('img').evaluate(async (img: HTMLImageElement) => {
-        await img.decode()
-        return img.naturalWidth
-      }),
-    ).toBeGreaterThanOrEqual(1416)
+    const shot = await modal.locator('img').evaluate(async (img: HTMLImageElement) => {
+      await img.decode()
+      // Sample the rendered screenshot itself, independent of the site's own theme.
+      const canvas = document.createElement('canvas')
+      canvas.width = 32
+      canvas.height = 20
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let light = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * 180) light++
+      }
+      return { width: img.naturalWidth, light: light / (pixels.length / 4) }
+    })
+    expect(shot.width).toBeGreaterThanOrEqual(1416)
+    if (name === 'Dark mode') expect(shot.light).toBeLessThan(0.25)
+    else expect(shot.light, name + ' should show the light theme').toBeGreaterThan(0.75)
     await page.keyboard.press('Escape')
     await expect(modal).toBeHidden()
     await expect(opener).toBeFocused()

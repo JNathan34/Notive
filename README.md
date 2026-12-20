@@ -42,7 +42,7 @@ You can [create a Notive account with a passkey](https://notive.plexpoint.uk/app
 
 | [Explore links](docs/screenshots/graph.jpg)                                | [Plan a project](docs/screenshots/canvas.jpg)                                 |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| ![Dark graph of the sample notebook](docs/screenshots/graph.jpg)           | ![Fieldwork cards arranged on a canvas](docs/screenshots/canvas.jpg)          |
+| ![The sample notebook graph in light mode](docs/screenshots/graph.jpg)     | ![Fieldwork cards arranged on a canvas](docs/screenshots/canvas.jpg)          |
 | Open neighbours, follow links and spot disconnected notes.                 | Arrange Markdown files and text cards on a portable JSON Canvas.              |
 | [Write and revise](docs/screenshots/writing.jpg)                           | [See what is due](docs/screenshots/tasks.jpg)                                 |
 | ![Editing a field note with live formatting](docs/screenshots/writing.jpg) | ![Tasks collected from linked Markdown files](docs/screenshots/tasks.jpg)     |
