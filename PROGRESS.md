@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · passkey continuity and OneDrive moves
+
+- On the private service, `3f10cb3` passed a new personal OneDrive Unicode file, independent reads, edit, stale-write rejection and move. A subsequent read and full scan stopped on incomplete metadata. Ignore aggregate byte totals on folders. File lengths, parent, drive, identity, timestamps, revision and content checks remain enforced. Recheck the same trial after deploying this change.
+- The one-time [key entry configuration](docs/CLOUDFLARE.md#preparing-the-first-storage-key) keeps existing passkeys and local storage active while an operator uses Cloudflare’s production secret form. It cannot connect a provider. The local upgrade test kept the original identity across missing, incomplete and valid key entry, rejected premature provider configuration and refused a return to preparation mode after storage activation.
+- Local regression checks passed 220 tests, type checking, lint, build, the API reference and documentation checks. No production credential was transmitted as part of these local checks.
+
 ## 20 December 2026 · independent cloud file tests
 
 - The private HTTPS deployment of `48b301f` passed extended tests on personal Google Drive (15 storage checks) and Dropbox (16, including revision history). The browser saved a 67-byte Dropbox note and a 98-byte Drive note. Two temporary local clients paired through the Windows sign-in flow verified the exact bytes and matching revisions in separate sessions.

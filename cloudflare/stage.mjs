@@ -173,6 +173,13 @@ const staticConfig = {
   },
 }
 await writeFile(join(working, 'site-only.json'), JSON.stringify(staticConfig, null, 2) + '\n')
+// A dashboard secret change deploys immediately. Keep storage disabled while
+// the operator enters the key on an existing passkey-only installation.
+const prepareKey = {
+  ...accountBuild,
+  vars: { ...accountBuild.vars, ACCOUNT_ONLY: 'prepare-key' },
+}
+await writeFile(join(working, 'prepare-key.json'), JSON.stringify(prepareKey, null, 2) + '\n')
 // Preserve the storage namespaces if the hosted account service has to be paused.
 const paused = {
   ...accountBuild,

@@ -10,7 +10,7 @@ On 19 December 2026, version `3619dd8c-1bc1-4fab-80f5-b9f1c8e6590f` from [d2382d
 
 The private `Hosting` directory contains the current `Notive-0.1.0-static.zip` and the previous `Notive-f276b7f-previous-static.zip`. Both contain 72 files under `accounts/`. The previous Worker version was `1b65a652-aff6-47ca-a911-af7da8a2c3b0`. Check `SHA256SUMS` and `assets.sha256` before use. Neither snapshot contains the account database, deployment secrets or a complete Worker. Use the [account recovery procedure](#pausing-accounts-safely) when restoring service.
 
-The [private test deployment](#isolated-sign-in-review) is independent. Its Google registration has reached the official sign-in endpoint. An account grant and a file transfer remain unverified.
+The [private test deployment](#isolated-sign-in-review) has independent provider registrations, storage and test accounts. See the [isolated service results](CLOUD.md#isolated-service-results) for actual file tests.
 
 ### Cost boundary
 
@@ -50,6 +50,15 @@ The shared site serves the website at `/`, the app at `/app/` and help at `/welc
 The [account service](../cloudflare/src/passkeys.ts) stores a random account identifier, display name, passkey public material and use counters, the digest of any active recovery code, session digests and temporary challenges in the per-origin **Authority** SQLite object. A challenge is valid for five minutes and can finish once from its originating browser. Security changes require recent authentication. Recovery cancels old passkeys, sessions and pending authorisations. Account deletion removes active records. Cloudflare recovery history can outlast those records. Clearing the app's local storage or closing a session does not delete the hosted profile.
 
 The accounts configuration uses **no provider credentials or token encryption key**. It refuses to initialise against a provisioned broker. The optional Workspace class is reserved for a later storage service. Signing in cannot create a provider link or send a local vault to it. An explicitly configured and approved broker can keep the same origin and Authority when storage is added. The [local migration test](../cloudflare/check-accounts.mjs) verifies the profile and passkey still work, storage consent remains separate and unsafe downgrades fail closed.
+
+### Preparing the first storage key
+
+Only use this sequence on an existing public **passkey-only** deployment with no previous storage links or broker key. Confirm the current version, accounts, custom domain, bindings, backup and free tier first. A [dashboard secret change](https://developers.cloudflare.com/workers/configuration/secrets/) publishes immediately.
+
+1. Test the upgrade locally. Use the staged `.wrangler/prepare-key.json` config on the same Worker and origin. It uses the accounts assets and the original databases. Verify the passkey screen and that all storage choices are off.
+2. In the Worker’s production settings add **TOKEN_KEY** as a **Secret** for production only. Use a separate, backed-up, random 32-byte key encoded as Base64. Keep it out of logs, files in the repository, chat, screenshots and previews. Verify the encrypted binding, sign-in screen and service readiness after the change. The preparation mode ignores this value and refuses provider credentials.
+3. After checking the backup, move to `.wrangler/notive.json` while retaining the encrypted key. Check readiness, the existing accounts and the empty provider list before adding any client credentials. Add both encrypted settings for each tested provider together. Use the [public-site check](../cloudflare/verify-site.mjs) with the exact enabled list, for example `node cloudflare/verify-site.mjs chrome --broker --providers=google,dropbox --all-assets`.
+4. Once the broker first uses its key, preserve that key and use a compatible broker build for upgrades or rollback. The account-only and preparation modes reject a provisioned database. Never replace the key to resolve a failed status check.
 
 ### Pausing accounts safely
 

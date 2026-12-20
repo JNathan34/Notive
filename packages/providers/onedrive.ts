@@ -40,7 +40,9 @@ function asItem(f: DriveItem, owner: string): GraphItem {
     parent: f.parentReference.id,
     rev: f.eTag,
     modified: Date.parse(f.lastModifiedDateTime),
-    size: f.size,
+    // A folder's aggregate size can lag moves. Only regular file lengths
+    // participate in byte verification, just as they do for Drive folders.
+    size: f.folder ? 0 : f.size,
   })
   return { ...item, quickXorHash: f.file?.hashes?.quickXorHash }
 }

@@ -95,12 +95,16 @@ export class Authority extends DurableObject<Env> {
           'SELECT envelope FROM key_check WHERE singleton=1',
         )
         const settings = { origin, allowed: [origin], providers, secure: true, hosted: true }
-        if (Reflect.get(env, 'ACCOUNT_ONLY') === 'true') {
+        const mode: unknown = Reflect.get(env, 'ACCOUNT_ONLY')
+        if (mode !== undefined && mode !== 'true' && mode !== 'false' && mode !== 'prepare-key') return
+        if (mode === 'true' || mode === 'prepare-key') {
           // A passkey-only directory must never accept or wrap provider credentials.
           // Once a broker has been provisioned this mode cannot replace it.
           if (
             check ||
-            env.TOKEN_KEY ||
+            // Dashboard key entry creates a deployment. Ignore the key in this
+            // explicit pre-activation mode and never open a previously keyed DB.
+            (mode !== 'prepare-key' && env.TOKEN_KEY) ||
             Object.keys(providers).length ||
             this.db.one('SELECT 1 FROM cloud LIMIT 1') ||
             String(env.ACCESS_MODE) !== 'public'

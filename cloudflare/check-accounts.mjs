@@ -407,8 +407,22 @@ const test = async () => {
     DROPBOX_CLIENT_ID: store.client,
     DROPBOX_CLIENT_SECRET: store.secret,
   }
-  await run(fixture)
-  assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
+  const preparing = { ACCOUNT_ONLY: 'prepare-key' }
+  for (const key of [{}, { TOKEN_KEY: 'entry-in-progress' }, { TOKEN_KEY: fixture.TOKEN_KEY }]) {
+    await run({ ...preparing, ...key })
+    assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 200)
+    const current = await profile()
+    assert.equal(current.account, replacement)
+    assert.deepEqual(current.available, [])
+    assert.deepEqual(current.providers, [])
+  }
+  for (const unexpected of [fixture, { TOKEN_KEY: fixture.TOKEN_KEY }, { ...preparing, ...fixture }]) {
+    await run(unexpected)
+    assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
+  }
+  console.log(
+    'PASS  Manual key entry kept passkeys active with storage off and refused premature provider access.',
+  )
   await run(fixture, false)
   assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 200)
   assert.ok((await profile()).account === replacement)
@@ -420,8 +434,10 @@ const test = async () => {
   assert.ok(upgraded.account === replacement && upgraded.passkeys.length === 1)
   assert.deepEqual(upgraded.available, ['dropbox'])
   assert.deepEqual(upgraded.providers, [])
-  await run()
-  assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
+  for (const previous of [{}, preparing, { ...preparing, TOKEN_KEY: fixture.TOKEN_KEY }]) {
+    await run(previous)
+    assert.equal((await mf.dispatchFetch(origin + '/readyz')).status, 503)
+  }
   await run(fixture, false)
   assert.ok((await profile()).account === replacement)
   await click('Sign out')

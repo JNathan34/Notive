@@ -105,6 +105,38 @@ it('simulates Drive discovery, pagination, cursor polling, upload and safe scope
   await p.trash(f, 'remove')
   expect(trashed).toBe(true)
 })
+it('ignores aggregate OneDrive folder sizes after a move and rejects invalid file sizes', async () => {
+  const base = {
+    id: 'child',
+    name: 'Completed',
+    eTag: 'version',
+    lastModifiedDateTime: '2026-12-20',
+    parentReference: { id: 'parent', driveId: 'owner' },
+  }
+  for (const size of [undefined, null, -1, Number.MAX_SAFE_INTEGER + 1, 10]) {
+    const folder = new OneDriveAccount(
+      async () => Response.json({ value: [{ ...base, folder: { childCount: 0 }, size }] }),
+      'owner',
+    )
+    expect(await folder.children('parent')).toMatchObject([{ folder: true, id: 'child', size: 0 }])
+    if (size !== 10) {
+      const file = new OneDriveAccount(
+        async () => Response.json({ value: [{ ...base, file: {}, size }] }),
+        'owner',
+      )
+      await expect(file.children('parent')).rejects.toMatchObject({ status: 409 })
+    }
+  }
+  const other = new OneDriveAccount(
+    async () =>
+      Response.json({
+        value: [{ ...base, folder: {}, parentReference: { id: 'parent', driveId: 'other' } }],
+      }),
+    'owner',
+  )
+  await expect(other.children('parent')).rejects.toMatchObject({ status: 400 })
+})
+
 it('simulates Graph AppFolder, limited delta, revision-bound uploads and preauthenticated download', async () => {
   const folder = (id: string, parent: string) => ({
     id,
