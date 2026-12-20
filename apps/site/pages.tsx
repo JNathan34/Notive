@@ -801,9 +801,15 @@ function Storage() {
           </p>
           <h3>Microsoft OneDrive</h3>
           <p>
-            Access is limited to the application folder. We’ve tested personal OneDrive accounts.
-            Microsoft may show Notive’s publisher as unverified. Your organisation may restrict work or
-            school sign-in or require administrator approval.
+            Access is limited to the application folder. We’ve tested personal OneDrive accounts. Choose{' '}
+            <strong>Use another account</strong> on Microsoft’s screen if the right account isn’t
+            listed. Microsoft may show Notive’s publisher as unverified.
+          </p>
+          <p>
+            If Microsoft shows <strong>Need admin approval</strong>, your work or school account cannot
+            connect until your organisation approves Notive. Ask your IT team to review access to the
+            Notive app folder and offline access for sync. Leave your work files in approved storage
+            while you wait.
           </p>
           <h3>Dropbox</h3>
           <p>

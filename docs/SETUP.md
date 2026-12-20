@@ -51,7 +51,7 @@ https://notive-test.plexpoint.uk/api/v1/cloud/onedrive/callback
 3. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, select `Files.ReadWrite.AppFolder` and `offline_access`. Remove any default `User.Read` on this dedicated registration. Use the [application folder](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder). Avoid application permissions, drive-wide access and tenant-wide consent.
 4. Save **Overview → Application (client) ID** as `ONEDRIVE_CLIENT_ID`. In **Certificates & secrets → Client secrets → New client secret**, enter **Notive Test Web**, choose an expiry and store the displayed **Value** as `ONEDRIVE_CLIENT_SECRET`. The Secret ID is a reference only. Record the expiry privately and rotate before that date.
 
-Test once with personal OneDrive and once with an authorised work or school user. Check creation, listing and large files for each audience. A blocked tenant or an unsupported operation remains unavailable. [OneDrive details](CLOUD.md#microsoft-onedrive) cover the fallback when change tracking is unavailable.
+Test once with personal OneDrive and once with an authorised work or school user. Check creation, listing and large files for each audience. The [public work or school trial](CLOUD.md#work-or-school-onedrive) stopped at administrator approval. A blocked tenant or an unsupported operation remains unavailable. Keep the delegated permissions unchanged. [OneDrive details](CLOUD.md#microsoft-onedrive) cover the fallback when change tracking is unavailable.
 
 ## Dropbox
 

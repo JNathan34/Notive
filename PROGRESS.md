@@ -1,5 +1,12 @@
 # Notive project status
 
+## 20 December 2026 · Microsoft organisation consent and sign-in recovery
+
+- A separate [work or school sign-in](docs/CLOUD.md#work-or-school-onedrive) on the shared service reached Microsoft’s **Need admin approval** screen (AADSTS90094). We returned without granting consent. Account showed the signed-out choices. No administrator request, permission change or organisation file operation occurred. The personal OneDrive results stand separately.
+- The previous message asked users to check a redirect address even when their organisation blocked consent. Show provider-specific guidance, explain the OneDrive restriction before leaving and let users review permissions before another request. The redirect still contains only a provider label. Private diagnostic text stays out of the app.
+- Before the broker change, three new local refusal tests found that temporary state remained until expiry. The broker now checks the binding and session, removes only the matching attempt and clears the temporary cookie. All three tests passed, including refusal during renewal with the old connection preserved. Browser tests first reproduced the missing guidance, then preserved a saved note on dismissal, permission review and reload.
+- On Windows 11 with Node 26, local lint, types, OpenAPI, 227 unit tests, build, Worker, pairing, review, PWA and update checks passed. Playwright passed 39 with one WebKit directory-handle skip. The local TLS browser test simulated a Microsoft refusal with no token exchange and checked 16 layouts with axe. Chrome and Chromium passed local upgrade and rollback against the archived `4fd51a4` assets. No hosted CI or native package changes.
+
 ## 20 December 2026 · Public service verification
 
 - [Public release](docs/CLOUDFLARE.md#what-is-live) `4fd51a4` deployed as `14d932df-55a6-4ff8-a259-57a7b466ad3b` with the same 72 static files and all 16 expected settings. The 71 HTTPS routes matched. Chrome checked all three storage entries through Account and the welcome screen, PWA installation, two offline launches and a verified export. Local vaults still work without signup. No new billing or hosted CI.

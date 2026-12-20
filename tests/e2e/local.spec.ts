@@ -6,6 +6,59 @@ import { testPdf } from '../../packages/testing/pdf.ts'
 import { fieldAtlas } from '../../packages/testing/field-atlas.ts'
 import { button, createVault, dialog, editor, fits, note, operate } from './steps.ts'
 
+test('a refused storage sign-in explains the next step and leaves the current note alone', async ({
+  page,
+}) => {
+  await createVault(page)
+  await note(page, 'Harbour', 'Saved before signing in')
+  const grants: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/authorize')) grants.push(request.method())
+  })
+  for (const [id, name] of [
+    ['onedrive', 'OneDrive'],
+    ['google', 'Google Drive'],
+    ['dropbox', 'Dropbox'],
+  ]) {
+    await page.goto('/?connection_error=' + id + '&error_description=discard-this-detail')
+    const issue = dialog(page)
+    await expect(issue).toHaveAccessibleName(name + ' sign-in didn’t finish')
+    await expect(issue).toContainText('original account')
+    await expect(issue).not.toContainText('discard-this-detail')
+    expect(new URL(page.url()).search).toBe('')
+    if (id === 'onedrive') {
+      await expect(issue).toContainText('Need admin approval')
+      await expect(issue).toContainText('IT team')
+      for (const width of [320, 390, 740, 1366]) {
+        await page.setViewportSize({ width, height: width === 740 ? 360 : 800 })
+        await fits(page)
+        await expect(button(issue, 'Review sign-in')).toBeVisible()
+        expect(await issue.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      }
+    } else {
+      await expect(issue).not.toContainText('Microsoft')
+    }
+    await button(issue, 'Review sign-in').click()
+    await expect(issue).toHaveAccessibleName(name)
+    await expect(button(issue, 'Continue to ' + name)).toBeEnabled()
+    if (id === 'onedrive') await expect(issue).toContainText('administrator approval')
+    await button(issue, 'Cancel').click()
+    await expect(issue).toHaveCount(0)
+    await expect(page.locator('main')).toContainText('Saved before signing in')
+  }
+  await page.goto('/?connection_error=unknown')
+  await expect(page.getByRole('alert')).toContainText('Could not complete sign-in')
+  await expect(dialog(page)).toHaveCount(0)
+  await page.goto('/?connection_error=oidc')
+  await expect(page.getByRole('alert')).toContainText('Single sign-on failed')
+  await page.goto('/?connection_error=onedrive')
+  await button(dialog(page), 'Go back').click()
+  await page.reload()
+  await expect(page.locator('main')).toContainText('Saved before signing in')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(grants).toEqual([])
+})
+
 test('edit, follow a link, rename, move, restore and navigate through the graph', async ({ page }) => {
   const failures: string[] = []
   page.on('pageerror', (e) => failures.push(e.message))

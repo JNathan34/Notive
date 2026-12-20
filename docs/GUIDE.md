@@ -16,6 +16,8 @@ A Notive account gives you a profile and a way to recognise your devices. Signin
 
 **To sign in with storage**, open [Account](https://notive.plexpoint.uk/app/#account) and choose Google Drive, OneDrive or Dropbox. Your first connection creates a Notive account. If you already have one, sign in with its passkey or a linked provider before adding another one. Each connected provider can sign you back in. Check the selected account on the provider’s own page. Choose the same vault on each device. To move local notes across, create a new empty connected vault and follow the [storage guide](CLOUD.md#how-a-user-connects).
 
+**If Microsoft says you need admin approval**, return without granting consent and ask your work or school IT team to [review Notive](CLOUD.md#work-or-school-onedrive). Keep work files in approved storage. If you cancelled by mistake, choose **Review sign-in** and check the account and permissions before continuing.
+
 **To use a passkey** follow these steps.
 
 1. [Open the account screen](https://notive.plexpoint.uk/app/#account) or choose **Sign in** on the website. In a vault, open **Settings → Notive account**. Choose **Create an account** and enter a display name you recognise. Names can repeat.

@@ -99,7 +99,7 @@ Read the setup key in a private terminal. Open <http://localhost:4180> on that m
 
 - **One primary location per vault.** Local, device folder and private server modes keep separate working copies. Review conflicts before overwriting. Copy into a new destination, compare the files and activate it explicitly. Keep the original for recovery.
 - **Optional Notive account.** [Use a passkey](docs/GUIDE.md#your-notive-account) to sign in on an enabled service. The account can identify your devices without copying local notes to a server.
-- **Optional cloud storage.** [Real file tests](docs/CLOUD.md#public-service-results) passed with Google Drive, personal OneDrive and Dropbox on the shared service. Dropbox limits preview enrolment. Work or school OneDrive still needs its own test. The service processes file contents during sync. Keep an independent backup.
+- **Optional cloud storage.** [Real file tests](docs/CLOUD.md#public-service-results) passed with Google Drive, personal OneDrive and Dropbox on the shared service. Dropbox limits preview enrolment. The [work or school trial](docs/CLOUD.md#work-or-school-onedrive) stopped at Microsoft’s administrator approval screen. The service processes file contents during sync. Keep an independent backup.
 - **Optional MCP.** [Connect a client](docs/MCP.md) over STDIO or an independently secured HTTPS resource. Grant access by vault and folder. Review a proposed edit, check the audit record and undo an eligible change. The editor needs no model account.
 
 ## Build from source

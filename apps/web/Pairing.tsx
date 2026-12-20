@@ -7,7 +7,7 @@ import { Mark, Danger } from '../../packages/ui/controls.tsx'
 import { brand } from '../../packages/ui/brand.ts'
 import type { Remote } from '../../packages/types/index.ts'
 import { PasskeyForm } from './HostedAccount.tsx'
-import { providerNames } from './Connect.tsx'
+import { oneDriveNotice, providerNames, storageSignInHelp } from './Connect.tsx'
 
 const storage = 'folio:pairing'
 const origin = location.origin
@@ -37,7 +37,12 @@ export function pairingRequest() {
   const direct = location.pathname === '/pair/'
   if (!direct && !callback) return
   let ticket = direct ? location.hash.slice(1) : ''
-  const failure = p.has('connection_error')
+  const issue = storageSignInHelp(p.get('connection_error'))
+  const failure = issue
+    ? issue.title + '. ' + issue.advice
+    : p.has('connection_error')
+      ? 'Sign-in did not finish. Check the selected account and try again.'
+      : ''
   try {
     if (ticket) {
       clear()
@@ -55,12 +60,10 @@ export function pairingRequest() {
   history.replaceState({}, '', '/pair/')
   return { ticket: /^[a-zA-Z0-9_-]{43}$/.test(ticket) ? ticket : '', failure }
 }
-export function Pairing({ ticket, failure }: { ticket: string; failure: boolean }) {
+export function Pairing({ ticket, failure }: { ticket: string; failure: string }) {
   const [info, details] = useState<Details>()
   const [sso, enableSso] = useState(false)
-  const [error, warn] = useState(
-    failure ? 'Sign-in did not finish. Check the selected account and try again.' : '',
-  )
+  const [error, warn] = useState(failure)
   const [user, username] = useState(''),
     [secret, password] = useState(''),
     [code, enter] = useState('')
@@ -232,6 +235,7 @@ export function Pairing({ ticket, failure }: { ticket: string; failure: boolean 
                     <p>
                       Sign in to your storage account. You will return here to approve the device with a
                       code.
+                      {provider === 'onedrive' && ' ' + oneDriveNotice}
                     </p>
                     <button className="primary" disabled={busy} onClick={() => void run(connect)}>
                       Continue to {providerNames[provider]}

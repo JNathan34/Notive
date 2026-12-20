@@ -9,7 +9,7 @@ On 20 December 2026 [Notive](https://notive.plexpoint.uk/app/#account) opened al
 | Provider     | Actual access                                        | Public checks and limits                                                                                                                                                        |
 | ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Google Drive | Files created by or explicitly granted to Notive     | 15 storage checks. A reviewed save and a rename in Drive reached both clients. An outside app can add a file that Notive cannot see.                                            |
-| OneDrive     | The Notive application folder and background renewal | 15 checks with a personal account. Microsoft showed an unverified publisher. Work or school sign-in needs an independent tenant test.                                           |
+| OneDrive     | The Notive application folder and background renewal | 15 checks with a personal account. Microsoft showed an unverified publisher. The [work or school account](#work-or-school-onedrive) required admin approval.                    |
 | Dropbox      | Account identification and the Apps → Notive folder  | 16 checks including history. Development users are enabled. The [approval rules](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) still apply. |
 
 For each provider, the browser created a fresh folder and saved a multilingual Markdown note. Both clients verified the exact bytes and revision. After a separate rename at the provider, the browser showed one renamed file with the original text. Both clients read it again. One post-update OneDrive listing timed out. The browser and two further reads from each client succeeded. A regression test checks that a timed-out listing keeps unsent edits for retry.
@@ -17,6 +17,14 @@ For each provider, the browser created a fresh folder and saved a multilingual M
 Other new vaults tested a zero-byte note, a 12 MiB plus 17 byte attachment, Unicode, CRLF, moves, stale writes and a new listing. A verified independent copy restored a discarded note. After the first acknowledged part, the interrupted transfer resumed through a newly opened provider instance on the same PC. A stale peer write was refused and both edits were retained. The transfer check downloaded and compared five files at a fresh destination and checked the source again. It did not switch anyone’s primary vault. The two temporary sessions and the browser signed out. The trial account and provider links remain.
 
 These checks cover personal accounts on one PC. They do not establish provider recycle-bin restore, real revocation, renewal after natural expiry, organisation policies, multi-device behaviour or native system-browser handoff. Keep an independent backup. No public installer, store listing or external review was submitted.
+
+### Work or school OneDrive
+
+On 20 December 2026 a separate organisation account reached Microsoft’s **Need admin approval** screen ([AADSTS90094](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/application-sign-in-unexpected-user-consent-error)). The public Notive session started signed out. The request used Microsoft’s account chooser, the registered public callback, delegated `Files.ReadWrite.AppFolder` and `offline_access`. Microsoft showed an unverified publisher. We chose **Return to the application without granting consent**. Notive stayed signed out. No work vault was created and no work files were accessed. This verifies one organisation’s restriction. Work or school file access is still unverified.
+
+If you see the same prompt, stop and ask your organisation’s IT team to review the application. Keep work files in approved storage. Changing your personal account or repeating sign-in cannot grant your work account access. If your organisation permits a test, start signed out of Notive, choose **Sign in with OneDrive → Use another account** and use the approved test login. Use a new empty vault for the [file checks](#required-live-checks).
+
+The app receives a provider name on a failed redirect. It cannot tell whether Microsoft required approval, the user cancelled or the request expired. **Review sign-in** shows permissions before another request. **Go back** closes the message. A valid refusal clears the matching sign-in attempt without unlinking an existing account.
 
 ## Isolated service results
 

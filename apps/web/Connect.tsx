@@ -19,6 +19,24 @@ export const providerNames = {
   dropbox: 'Dropbox',
   onedrive: 'OneDrive',
 }
+// Only the provider name survives the redirect. Keep private provider diagnostics out of the URL and UI.
+const advice = {
+  onedrive:
+    'If Microsoft showed “Need admin approval”, ask your work or school IT team to review Notive. Only your organisation can approve access.',
+  google:
+    'If Google blocked access on a work or school account, ask your Google Workspace administrator to review Notive.',
+  dropbox:
+    'If Dropbox says the app has reached its user limit, the app owner must resolve this before new accounts can connect.',
+}
+
+export function storageSignInHelp(kind: string | null) {
+  if (kind !== 'onedrive' && kind !== 'google' && kind !== 'dropbox') return
+  return { kind, title: providerNames[kind] + ' sign-in didn’t finish', advice: advice[kind] } as const
+}
+
+export const oneDriveNotice =
+  'Work or school accounts may need administrator approval. Choose “Use another account” if Microsoft doesn’t list the account you need.'
+
 interface Setup {
   needsSetup: boolean
   oidc?: boolean
@@ -442,6 +460,7 @@ export function Connect({
                         This device keeps a working copy.
                         {kind === 'google' &&
                           ' Only files shared with or created by this app are visible. To bring in an existing folder, import it first.'}
+                        {kind === 'onedrive' && ' ' + oneDriveNotice}
                       </p>
                       <p>
                         {origin === hosted ? 'Notive’s hosted service' : 'Your server'} handles sign-in,

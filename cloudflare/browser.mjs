@@ -189,6 +189,15 @@ try {
       await button(dialog, 'Sign in with ' + provider).click()
       await expect(button(dialog, 'Continue to ' + provider)).toBeEnabled()
       await expect(dialog).toContainText('adds a way to sign in')
+      if (kind === 'onedrive') await expect(dialog).toContainText('administrator approval')
+      await button(dialog, 'Cancel').click()
+      // Mirror the broker's safe failure redirect. Review must not send a second OAuth request.
+      await p.goto(origin + '/app/?connection_error=' + kind)
+      await expect(dialog).toHaveAccessibleName(provider + ' sign-in didn’t finish')
+      assert.equal(p.url(), origin + '/app/')
+      if (kind === 'onedrive') await expect(dialog).toContainText('Need admin approval')
+      await button(dialog, 'Review sign-in').click()
+      await expect(button(dialog, 'Continue to ' + provider)).toBeEnabled()
       await button(dialog, 'Cancel').click()
     }
     assert(
@@ -197,7 +206,7 @@ try {
         .every((path) => ['/api/v1/setup', '/api/v1/auth/profile'].includes(path)),
     )
     console.log(
-      'PASS  Per-provider status, fresh checks and consent entry with three local Worker configurations.',
+      'PASS  Provider status, consent entry and sign-in failure guidance with three local Worker configurations.',
     )
   }
   await button(p, 'Self-hosted server').click()

@@ -245,14 +245,12 @@ export class Broker {
     const { server, client, auth, redirect } = this.params(kind)
     const params = new URL(req.url, conf.origin).searchParams,
       state = params.get('state')
-    if (
-      !state ||
-      state.length > 200 ||
-      params.getAll('state').length !== 1 ||
-      params.getAll('code').length !== 1 ||
-      params.has('error')
-    )
-      throw invalid(403)
+    if (!state || state.length > 200 || params.getAll('state').length !== 1) throw invalid(403)
+    const refused = params.has('error')
+    if (refused) {
+      if (params.has('code') || params.getAll('error').length !== 1 || !params.get('error'))
+        throw invalid(403)
+    } else if (params.getAll('code').length !== 1) throw invalid(403)
     const digest = await sha(state)
     const row = db.one<State>('SELECT * FROM auth_states WHERE digest=?', digest)
     const binding = req.cookies[bindingCookie]
@@ -277,10 +275,13 @@ export class Broker {
         )
       )
         throw invalid(403)
-      // Claim once, retaining a revocable marker until the exchange finishes.
-      db.run("UPDATE auth_states SET verifier='' WHERE digest=?", digest)
+      // A refusal finishes only the matching browser's attempt. Never forward provider details.
+      if (refused) db.run('DELETE FROM auth_states WHERE digest=?', digest)
+      // Claim a code once, retaining a revocable marker until the exchange finishes.
+      else db.run("UPDATE auth_states SET verifier='' WHERE digest=?", digest)
     })
     reply.clearCookie(bindingCookie, { ...this.sessions.options, sameSite: 'lax' })
+    if (refused) return reply.redirect('/?connection_error=' + kind)
     const returned = oauth.validateAuthResponse(server, client, params, state)
     const [verifier, clientId, expectedRedirect] = z
       .tuple([z.string().min(43), z.string(), z.string()])

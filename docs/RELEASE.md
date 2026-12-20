@@ -13,7 +13,7 @@
 | `Notive-0.1.0-unsigned.aab`                     | [Store preparation](../mobile/store/README.md)             | Unsigned release bundle. The review APK is the installable file.                                                                                                                                              |
 | `Notive-0.1.0.mjs` and `Notive-0.1.0-local.zip` | [Portable](PORTABLE.md)                                    | Optional Node 26 packages. Both launchers checked over loopback.                                                                                                                                              |
 | Private Docker images and source                | [Offline setup](HOSTING.md#start-a-supplied-private-image) | Each Linux architecture has a compressed image, local-only Compose file, ZimaOS template and backup helper. Protect all four volumes.                                                                         |
-| Cloud providers                                 | [Public checks](CLOUD.md#public-service-results)           | Google Drive, Dropbox and personal OneDrive passed sign-in, file, conflict, recovery and resume checks on both services. Work or school OneDrive remains unverified.                                          |
+| Cloud providers                                 | [Public checks](CLOUD.md#public-service-results)           | Google Drive, Dropbox and personal OneDrive passed sign-in, file, conflict, recovery and resume checks on both services. Microsoft required administrator approval before work or school file access.         |
 | MCP                                             | [Client setup](MCP.md)                                     | Real Node STDIO and HTTPS with SDK and Codex CLI. Synthetic identity issuer. Other vendor clients need independent evidence.                                                                                  |
 
 Consult [validation](VALIDATION.md) and the [progress log](../PROGRESS.md) for revisions, commands and exceptions. The [review checksum list](review-0.1.0.sha256) applies to these exact nine private packages. Rebuilds can differ, particularly for native installers. From the review folder with the four platform subdirectories, use `sha256sum --check` with a trusted copy of that list. Alternatively compare the SHA-256 of each received file with the private handoff using `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum <file>` on Linux. A checksum alone does not establish publisher identity.
@@ -118,7 +118,8 @@ Check an item only after recording the environment and observed result. A fixtur
 - [x] Run a live Dropbox App Folder test on isolated HTTPS.
 - [x] Run a live Google Drive drive.file test on isolated HTTPS.
 - [x] Run a live personal OneDrive App Folder test on isolated HTTPS.
-- [ ] Run an independent live OneDrive test with a work or school account.
+- [x] Check the [public sign-in restriction](CLOUD.md#work-or-school-onedrive) with an independent work or school account. Microsoft required administrator approval. Returning without consent kept the app signed out.
+- [ ] Complete the OneDrive file tests with an organisation-approved test account and the existing delegated app-folder scope.
 - [x] Stage the six production client settings as encrypted bindings while preserving public passkeys. Test a disposable passkey profile.
 - [x] Complete the one-time production key entry, verify the protected local copy and activate storage while retaining the same account directory and domain.
 - [x] Check the three public callbacks, independent browser sign-ins, real files, external rename, two-client transfers and app relaunch.

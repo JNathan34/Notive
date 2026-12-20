@@ -8,7 +8,7 @@ import { NativeUpdates } from './NativeUpdates.tsx'
 import { AccountLink } from './HostedAccount.tsx'
 import { Welcome } from './Welcome.tsx'
 import { useData, usePreference } from './hooks.ts'
-import { IconButton, Loading } from '../../packages/ui/controls.tsx'
+import { IconButton, Loading, Modal } from '../../packages/ui/controls.tsx'
 import { brand } from '../../packages/ui/brand.ts'
 import { db } from '../../packages/storage/db.ts'
 import type { Vault, Preferences, Remote } from '../../packages/types/index.ts'
@@ -18,7 +18,7 @@ import './desk.css'
 // A device can lose the network as soon as the first page opens, before SW installation.
 // Keep the core workspace and editor in the initial module graph.
 import { Workspace } from './Workspace.tsx'
-import { Connect } from './Connect.tsx'
+import { Connect, storageSignInHelp } from './Connect.tsx'
 interface InstallEvent extends Event {
   prompt: () => Promise<void>
 }
@@ -80,6 +80,7 @@ function App() {
   const [first, setFirst] = useState<string>(),
     [adding, add] = useState(false)
   const [remote, setRemote] = useState<{ kind: Remote; initial?: string; resume?: boolean }>()
+  const [problem, showProblem] = useState<ReturnType<typeof storageSignInHelp>>()
   // Only an explicit vault reconnect should use a previous server address.
   const connect = (kind: Remote, initial?: string) => setRemote({ kind, initial })
   const [install, prompt] = useState<InstallEvent>()
@@ -91,15 +92,19 @@ function App() {
     if (!vaults || !/^https?:$/.test(location.protocol)) return
     const params = new URLSearchParams(location.search)
     const token = params.get('connected')
-    if (token && ['server', 'google', 'dropbox', 'onedrive'].includes(token)) {
-      setRemote({ kind: token as Remote, resume: true })
+    if (params.has('connection_error')) {
+      const provider = params.get('connection_error')
       history.replaceState({}, '', location.pathname)
-    } else if (params.has('connection_error')) {
-      warn(
-        params.get('connection_error') === 'oidc'
-          ? 'Single sign-on failed. Sign in with your local password and check the linked identity, issuer and callback address.'
-          : 'Could not complete sign-in. Check the account, permissions and redirect address. Then reconnect from this device.',
-      )
+      const help = storageSignInHelp(provider)
+      if (help) showProblem(help)
+      else
+        warn(
+          provider === 'oidc'
+            ? 'Single sign-on failed. Sign in with your local password and check the linked identity, issuer and callback address.'
+            : 'Could not complete sign-in. Check the selected account and try again from this device.',
+        )
+    } else if (token && ['server', 'google', 'dropbox', 'onedrive'].includes(token)) {
+      setRemote({ kind: token as Remote, resume: true })
       history.replaceState({}, '', location.pathname)
     } else if (params.has('vault') && params.has('note')) {
       const target = vaults.find(
@@ -197,6 +202,30 @@ function App() {
           error={warn}
           connect={connect}
         />
+      )}
+      {problem && (
+        <Modal title={problem.title} close={() => showProblem(undefined)}>
+          <p>{problem.advice}</p>
+          <p>
+            If you cancelled or the request expired, start again in this browser. For an existing vault,
+            use the original account.
+          </p>
+          <div className="actions">
+            <button type="button" className="plain" onClick={() => showProblem(undefined)}>
+              Go back
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                showProblem(undefined)
+                connect(problem.kind)
+              }}
+            >
+              Review sign-in
+            </button>
+          </div>
+        </Modal>
       )}
       {remote && vaults && (
         <Connect

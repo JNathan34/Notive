@@ -139,6 +139,53 @@ async function harness(kind: Cloud, scopes?: string) {
     },
   }
 }
+for (const provider of ['google', 'onedrive', 'dropbox'] as const) {
+  it(
+    'closes a ' + provider + ' refusal only for the requesting browser and preserves linked storage',
+    async () => {
+      const h = await harness(provider)
+      try {
+        const result = '/?connection_error=' + provider
+        async function refuse() {
+          const state = (await h.begin()).searchParams.get('state')!
+          const url =
+            '/callback?' +
+            new URLSearchParams({
+              state,
+              error: 'access_denied',
+              error_description: 'Synthetic private detail',
+            })
+          const binding = { ...h.cookies }
+          const digest = await sha(state)
+          const pending = () => h.db.one('SELECT digest FROM auth_states WHERE digest=?', digest)
+          expect(await h.invoke('callback', { url, cookies: {} })).toBe(result)
+          expect(pending()).toBeDefined()
+          expect(await h.invoke('callback', { url })).toBe(result)
+          expect(h.cookies).not.toHaveProperty('folio-oauth-binding')
+          expect(pending()).toBeUndefined()
+          expect(await h.finish(state, binding)).toBe(result)
+        }
+        await refuse()
+        expect(h.stats()).toEqual({ current: undefined, used: 0, renewals: 0 })
+        expect(h.db.one('SELECT id FROM users')).toBeUndefined()
+        expect(h.db.one('SELECT account FROM cloud')).toBeUndefined()
+        expect(await h.finish((await h.begin()).searchParams.get('state')!)).toBe(
+          '/?connected=' + provider,
+        )
+        const prior = h.stats()
+        const linked = h.db.one<{ encrypted: string }>('SELECT encrypted FROM cloud')!.encrypted
+        await refuse()
+        expect(h.stats()).toEqual(prior)
+        expect(
+          h.db.one<{ encrypted: string }>('SELECT encrypted FROM cloud')?.encrypted === linked,
+        ).toBe(true)
+      } finally {
+        h.db.close()
+      }
+    },
+  )
+}
+
 it('requires matching state, callback cookie and PKCE, rejects replay and stores encrypted tokens only', async () => {
   const h = await harness('dropbox')
   try {

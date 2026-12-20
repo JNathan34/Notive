@@ -156,6 +156,7 @@ try {
     if (enabled) {
       await expect(button(dialog(p), 'Continue to ' + name)).toBeEnabled()
       await expect(dialog(p)).toContainText('stores encrypted provider tokens')
+      if (kind === 'onedrive') await expect(dialog(p)).toContainText('administrator approval')
       await button(dialog(p), 'Cancel').click()
     } else {
       await expect(dialog(p).getByRole('status')).toContainText('not available')

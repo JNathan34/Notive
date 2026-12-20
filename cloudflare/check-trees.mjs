@@ -34,12 +34,38 @@ for (const kind of ['google', 'onedrive']) {
   }
   try {
     await reboot()
-    const auth = await worker.dispatchFetch(prefix + '/authorize', {
-      method: 'POST',
-      redirect: 'manual',
-      headers: { Origin: origin, 'X-Folio-Client': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ returnOrigin: origin }),
+    const begin = () =>
+      worker.dispatchFetch(prefix + '/authorize', {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { Origin: origin, 'X-Folio-Client': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnOrigin: origin }),
+      })
+    const attempt = await begin()
+    assert.equal(attempt.status, 200)
+    const binding = cookies(attempt, 'folio-oauth-binding')
+    const rejected = new URL((await attempt.json()).url)
+    const state = rejected.searchParams.get('state')
+    const reply = (fields) =>
+      worker.dispatchFetch(prefix + '/callback?' + new URLSearchParams({ state, ...fields }), {
+        redirect: 'manual',
+        headers: { cookie: binding },
+      })
+    const denied = await reply({
+      error: 'access_denied',
+      error_description: 'Private organisation detail',
     })
+    assert.equal(denied.status, 302)
+    assert.equal(denied.headers.get('Location'), '/app/?connection_error=' + kind)
+    assert.equal(denied.headers.get('Cache-Control'), 'no-store')
+    assert.equal(cookies(denied, 'folio-oauth-binding'), 'folio-oauth-binding=')
+    assert.ok(!denied.headers.getSetCookie().some((s) => s.startsWith('__Host-folio-session=')))
+    remote.controls.challenge = rejected.searchParams.get('code_challenge')
+    assert.equal(
+      (await reply({ code: id() })).headers.get('Location'),
+      '/app/?connection_error=' + kind,
+    )
+    const auth = await begin()
     assert.equal(auth.status, 200)
     const challenge = cookies(auth, 'folio-oauth-binding')
     const login = new URL((await auth.json()).url)
