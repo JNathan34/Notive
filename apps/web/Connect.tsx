@@ -431,6 +431,12 @@ export function Connect({
                     </p>
                   ) : (
                     <>
+                      {(publicProvider || (native && origin === hosted)) && (
+                        <p>
+                          If you’re signed in to Notive, connecting {providerNames[kind]} adds a way to
+                          sign in to that account. Otherwise, you’ll sign in or create a Notive account.
+                        </p>
+                      )}
                       <p>
                         {providerNames[kind]} will store your Markdown and attachments in an app folder.
                         This device keeps a working copy.

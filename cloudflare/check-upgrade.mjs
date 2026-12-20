@@ -38,7 +38,12 @@ async function inventory(root) {
       files.set(key, { bytes: await readFile(path), type })
     }
   }
-  assert.equal(JSON.parse(files.get('/availability.json').bytes).storage, 'local')
+  const availability = JSON.parse(files.get('/availability.json').bytes)
+  if (availability.storage === 'broker') {
+    assert.deepEqual(availability, { storage: 'broker', accounts: 'passkey' })
+  } else {
+    assert.equal(availability.storage, 'local')
+  }
   const name = files
     .get('/sw.js')
     .bytes.toString()
@@ -55,17 +60,17 @@ async function inventory(root) {
       .match(/^const FILES = (\[.*\])$/m)[1],
   )
   for (const path of paths) assert.ok(files.has(path), 'Missing precached file ' + path)
-  return { files, name, entry }
+  return { files, name, entry, storage: availability.storage }
 }
 
 const [oldPath, newPath, channel] = process.argv.slice(2)
 if (channel && channel !== 'chrome') throw Error('Optional browser is chrome.')
-if (!oldPath)
-  throw Error('Provide the previous trusted site-only directory and optionally its replacement.')
+if (!oldPath) throw Error('Provide the previous trusted static export and optionally its replacement.')
 const previous = await inventory(resolve(oldPath))
 const replacement = await inventory(
   resolve(newPath || join(import.meta.dirname, '.wrangler/site-only')),
 )
+assert.equal(previous.storage, replacement.storage, 'Use the same storage mode on both sides.')
 assert.notEqual(previous.name, replacement.name, 'Use two different static versions.')
 let current = previous
 let origin

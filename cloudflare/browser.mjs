@@ -175,12 +175,27 @@ try {
       )
       await refresh()
       await expect(button(dialog, 'Continue to ' + provider)).toBeEnabled()
+      await expect(dialog).toContainText('adds a way to sign in')
       for (const other of Object.keys(providers)) {
         await expect(badge(other)).toHaveText(other === kind ? 'Connect' : 'Sign-in off')
       }
       await button(dialog, 'Cancel').click()
+      await button(p, 'Notive account').click()
+      await expect(button(dialog, 'Sign in with a passkey')).toBeVisible()
+      await expect(button(dialog, 'Sign in with ' + provider)).toBeEnabled()
+      await expect(
+        dialog.getByRole('group', { name: 'Sign in with storage' }).getByRole('button'),
+      ).toHaveCount(1)
+      await button(dialog, 'Sign in with ' + provider).click()
+      await expect(button(dialog, 'Continue to ' + provider)).toBeEnabled()
+      await expect(dialog).toContainText('adds a way to sign in')
+      await button(dialog, 'Cancel').click()
     }
-    assert(visited.filter((path) => path.startsWith('/api/')).every((path) => path === '/api/v1/setup'))
+    assert(
+      visited
+        .filter((path) => path.startsWith('/api/'))
+        .every((path) => ['/api/v1/setup', '/api/v1/auth/profile'].includes(path)),
+    )
     console.log(
       'PASS  Per-provider status, fresh checks and consent entry with three local Worker configurations.',
     )

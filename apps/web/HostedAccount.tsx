@@ -16,6 +16,7 @@ import { Modal, Danger } from '../../packages/ui/controls.tsx'
 import type { Cloud } from '../../packages/types/index.ts'
 import { DeviceSignIn, startDevice } from './DeviceSignIn.tsx'
 import { providerNames } from './Connect.tsx'
+import { storageOptions } from './storage-options.tsx'
 import { canUsePasskeys, verifyPasskey } from './passkey.ts'
 import { checkPending } from './AccountPanel.tsx'
 import './hosted.css'
@@ -75,22 +76,59 @@ function useTask() {
   return { busy, error, warn, run }
 }
 
+function StorageSignIn({ connect, disabled }: { connect: Connect; disabled: boolean }) {
+  const { storage } = useHostedServices()
+  if (!storage?.length) return null
+  return (
+    <div className="accountStorage" role="group" aria-label="Sign in with storage">
+      <div className="separator">Sign in with storage</div>
+      <p>
+        Choose a linked provider to sign in. A new provider creates a separate account. To add storage
+        to an existing account, sign in to that account first.
+      </p>
+      <div className="pickList">
+        {storageOptions.map(({ id, label, icon }) =>
+          id === 'server' || !storage.includes(id) ? null : (
+            <button
+              key={id}
+              aria-label={'Sign in with ' + label}
+              type="button"
+              disabled={disabled}
+              onClick={() => connect(id)}
+            >
+              <span className="providerIcon">{icon}</span>
+              {label}
+              <ChevronRight aria-hidden="true" />
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function PasskeyForm({
   complete,
+  connect,
   existingOnly = false,
 }: {
   complete: () => Promise<void>
+  connect?: Connect
   existingOnly?: boolean
 }) {
   const [mode, setMode] = useState<'login' | 'create' | 'recover'>('login')
   const [name, rename] = useState('')
   const [code, enter] = useState('')
   const { busy, error, warn, run } = useTask()
+  const alternatives = connect && !existingOnly && <StorageSignIn connect={connect} disabled={busy} />
   if (!canUsePasskeys())
     return (
-      <p className="warning">
-        Open this page in a browser that supports passkeys. Local vaults work without an account.
-      </p>
+      <>
+        <p className="warning">
+          Open this page in a browser that supports passkeys. Local vaults work without an account.
+        </p>
+        {alternatives}
+      </>
     )
   const change = (page: typeof mode) => {
     setMode(page)
@@ -138,6 +176,7 @@ export function PasskeyForm({
           <button className="plain" type="button" disabled={busy} onClick={() => change('recover')}>
             Use a recovery code
           </button>
+          {alternatives}
         </>
       ) : (
         <>
@@ -333,7 +372,7 @@ function AccountDialog({
               </button>
             </>
           ) : (
-            <PasskeyForm complete={refresh} />
+            <PasskeyForm complete={refresh} connect={connect} />
           )}
           <p className="accountHint">
             <ShieldCheck /> Your local vaults stay on this device. Sign-in alone doesn’t upload or sync

@@ -71,6 +71,12 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
 }
+.accountStorage .separator {
+  margin: 0 0 8px;
+}
+.accountStorage .pickList {
+  margin-top: 8px;
+}
 .notiveAccess button {
   width: 100%;
 }

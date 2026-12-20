@@ -223,7 +223,12 @@ export class SyncEngine {
           ...(!partial ? { last: Date.now() } : {}),
         },
         plan.jobs.length
-          ? [partial ? 'conflict' : 'sync', plan.jobs.length + ' operations reviewed']
+          ? [
+              partial ? 'conflict' : 'sync',
+              plan.jobs.length === 1
+                ? '1 operation reviewed'
+                : plan.jobs.length + ' operations reviewed',
+            ]
           : undefined,
       )
       return plan

@@ -132,6 +132,20 @@ try {
     await button(p, 'Notive account').click()
     await expect(button(dialog(p), 'Sign in with a passkey')).toBeVisible()
     await expect(button(dialog(p), 'Create an account')).toBeVisible()
+    // Stop at the first-party disclosure. Live consent uses separate approved test accounts.
+    for (const [kind, name] of Object.entries(providers)) {
+      const option = button(dialog(p), 'Sign in with ' + name)
+      if (!required.includes(kind)) {
+        await expect(option).toHaveCount(0)
+        continue
+      }
+      await option.click()
+      await expect(button(dialog(p), 'Continue to ' + name)).toBeEnabled()
+      await expect(dialog(p)).toContainText('adds a way to sign in')
+      await button(dialog(p), 'Cancel').click()
+      await button(p, 'Notive account').click()
+      await expect(button(dialog(p), 'Sign in with a passkey')).toBeVisible()
+    }
     await p.keyboard.press('Escape')
     await expect(p.getByRole('dialog')).toHaveCount(0)
   }

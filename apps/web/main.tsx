@@ -78,9 +78,10 @@ function App() {
     [prefs, setPrefs] = usePreference('folio:preferences', defaults)
   const [active, setActive] = usePreference('folio:last', '')
   const [first, setFirst] = useState<string>(),
-    [adding, add] = useState(false),
-    [remote, connect] = useState<Remote>()
-  const [resume, setResume] = useState(false)
+    [adding, add] = useState(false)
+  const [remote, setRemote] = useState<{ kind: Remote; initial?: string; resume?: boolean }>()
+  // Only an explicit vault reconnect should use a previous server address.
+  const connect = (kind: Remote, initial?: string) => setRemote({ kind, initial })
   const [install, prompt] = useState<InstallEvent>()
   const [osDark, setOsDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches)
   const vaults = useData(() => db.vaults.orderBy('created').toArray(), [], warn)
@@ -91,8 +92,7 @@ function App() {
     const params = new URLSearchParams(location.search)
     const token = params.get('connected')
     if (token && ['server', 'google', 'dropbox', 'onedrive'].includes(token)) {
-      setResume(true)
-      connect(token as Remote)
+      setRemote({ kind: token as Remote, resume: true })
       history.replaceState({}, '', location.pathname)
     } else if (params.has('connection_error')) {
       warn(
@@ -156,8 +156,7 @@ function App() {
     setActive(entry.id)
     setFirst(path)
     add(false)
-    connect(undefined)
-    setResume(false)
+    setRemote(undefined)
     warn('')
   }
   const loading = <Loading />
@@ -201,15 +200,12 @@ function App() {
       )}
       {remote && vaults && (
         <Connect
-          key={remote}
-          resume={resume}
-          initial={!adding && v?.connection?.provider === remote ? v.connection.origin : undefined}
-          kind={remote}
+          key={remote.kind}
+          resume={remote.resume}
+          initial={remote.initial}
+          kind={remote.kind}
           choose={choose}
-          close={() => {
-            connect(undefined)
-            setResume(false)
-          }}
+          close={() => setRemote(undefined)}
           vaults={vaults}
         />
       )}

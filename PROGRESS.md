@@ -1,5 +1,12 @@
 # Notive project status
 
+## 20 December 2026 · Public storage activation and account flow
+
+- The owner entered the production key. The read-only preparation check confirmed seven encrypted bindings, and the protected local copy passed its recovery check. The service does not expose the stored value. Production version `fddf71d0-688b-4c60-91b7-49d556f14871` from `4347f35` kept the original domain, passkey directory, storage classes, limits, provider credentials and update records. The public site now uses the broker configuration. Never repeat first-key preparation against this database.
+- All 71 public routes matched the staged build. Chrome checked provider availability and passkey entry, installed the app, reopened it offline twice and checked a note and export. A new hosted profile granted Drive file access and personal OneDrive and Dropbox app-folder access on the actual public callbacks. All three trial notes synced and matched the expected Unicode Markdown and revisions from both separately paired sessions. These checks used disposable data on one PC.
+- Give the web Account dialog a direct route to each enabled storage provider. Explain the sign-in and linking effect before consent. A new hosted login targets the configured service. Only an explicit reconnect inherits a vault's previous server address. Keep the signed-out pairing form and self-hosted flow separate. Use the singular for a single reviewed change.
+- The local test run passed 223 tests, 37 browser scenarios with one WebKit directory-handle skip, build, type checks, lint, API, pairing, review, updates, PWA and Workers checks. The account and consent screens fit 320–1366 px with light and dark accessibility checks. Browser sign-in still offered all three providers without a passkey API. Chrome and Chromium passed both upgrade and rollback between the two broker asset sets with offline note and ZIP verification. No native package changed.
+
 ## 20 December 2026 · Light graph in the website gallery
 
 - Captured the 48-note Field atlas graph in light mode at 2124 × 1335. The screenshot script now returns to light mode immediately after the dedicated dark example. Only `welcome/media/graph.jpg` changed in the 72-file public build. The app’s theme preferences, the other examples, update records and account settings are unchanged.

@@ -69,7 +69,7 @@ export interface WorkspaceProps {
   setPrefs: (p: Preferences) => void
   install?: () => void
   error: (s: string) => void
-  connect: (p: Remote) => void
+  connect: (p: Remote, initial?: string) => void
 }
 type Dialog = 'palette' | 'switcher' | 'more' | 'quick' | 'split' | 'ambiguity' | 'details' | null
 export function Workspace(props: WorkspaceProps) {

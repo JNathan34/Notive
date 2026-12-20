@@ -774,35 +774,42 @@ function Storage() {
         <Module icon={Cloud} title="Connect your own storage" id="providers">
           <Label>Optional cloud sync</Label>
           <p>
-            Creating a Notive account keeps your existing vaults on this device. To sync one, choose
-            storage marked <strong>Connect</strong> and review the access request. If you see{' '}
+            On the web, open <strong>Account</strong> and choose a provider under{' '}
+            <strong>Sign in with storage</strong>. You can also choose a provider marked{' '}
+            <strong>Connect</strong> on the welcome screen. Review the permissions before continuing.
+          </p>
+          <p>
+            Your first connection creates a Notive account. To add storage to an existing account, sign
+            in to that account first. Each linked provider can sign you back in. If you see{' '}
             <strong>Sign-in off</strong>, choose the provider and select <strong>Check again</strong> to
             refresh its status.
           </p>
           <p>
-            Sign in on the provider’s own page. A linked provider can also sign you in to the same
-            Notive account. Choose an existing app vault or create a new one. To bring local notes
-            across, open the original vault and choose <strong>Copy to another storage location</strong>{' '}
-            in Sync activity. Let sync finish before opening the same vault on your next device. Hosted
-            connections accept files up to 16 MiB each.
+            Sign in on the provider’s own page. Choose an existing app vault or create a new one. To
+            bring local notes across, open the original vault and choose{' '}
+            <strong>Copy to another storage location</strong> in Sync activity. Let sync finish before
+            opening the same vault on your next device. Hosted connections accept files up to 16 MiB
+            each.
           </p>
           <h3>Google Drive</h3>
           <p>
             Notive can work with files it creates or has been granted access to individually. Files
             another app adds to a Drive folder can be invisible. To bring an existing folder, download
-            it as a ZIP, import it locally and copy it into a fresh vault.
+            it as a ZIP, import it locally and copy it into a fresh vault. If the status says{' '}
+            <strong>Review required</strong>, open Sync activity and check each proposed change before
+            approving it.
           </p>
           <h3>Microsoft OneDrive</h3>
           <p>
-            Access is limited to the application folder. Personal and work or school accounts need
-            separate verification. An organisation may restrict access or require administrator
-            approval.
+            Access is limited to the application folder. We’ve tested personal OneDrive accounts.
+            Microsoft may show Notive’s publisher as unverified. Your organisation may restrict work or
+            school sign-in or require administrator approval.
           </p>
           <h3>Dropbox</h3>
           <p>
-            Notive only has access to its folder in Dropbox. During this preview, Dropbox limits the
-            number of people who can connect. If access is restricted, keep working locally and export a
-            ZIP backup.
+            Dropbox limits file access to Apps → Notive. It may show a small-user warning during this
+            preview and limits how many people can connect. If access is restricted, keep working
+            locally and export a ZIP backup.
           </p>
           <p>
             Provider connections need a server configured by the operator. Users never need developer
@@ -974,9 +981,10 @@ function Privacy() {
         </Module>
         <Module icon={Cloud} title="When you connect a service">
           <p>
-            The server processes account identifiers, sessions, access records and the contents of files
-            it transfers. A server vault stores files, history and backups there. External storage
-            providers keep the files in their own systems. Notive does not offer end-to-end encryption.
+            A linked provider can sign you in to your Notive account. The server processes account
+            identifiers, sessions, access records and the contents of files it transfers. A server vault
+            stores files, history and backups there. External storage providers keep the files in their
+            own systems. Notive does not offer end-to-end encryption.
           </p>
           <p>
             The server encrypts saved provider credentials using a server-held key. Large uploads can

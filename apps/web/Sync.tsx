@@ -223,7 +223,7 @@ interface ViewProps {
   v: Vault
   state: State
   backup: () => void
-  connect: (k: Remote) => void
+  connect: (k: Remote, initial?: string) => void
   error: (msg: string) => void
   pending: number
 }
@@ -469,7 +469,7 @@ export function SyncView({
                   <button
                     className="secondary"
                     onClick={() => {
-                      if (c.provider !== 'directory') connect(c.provider)
+                      if (c.provider !== 'directory') connect(c.provider, c.origin)
                     }}
                   >
                     Reconnect
