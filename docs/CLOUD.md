@@ -6,11 +6,11 @@ Open the [web app](https://notive.plexpoint.uk/app/) and check the status beside
 
 On 20 December 2026, the [private HTTPS service](CLOUDFLARE.md#isolated-sign-in-review) used separate OAuth registrations. Two local clients with independent sessions checked the same account on this PC. All writes used new disposable vaults. Sign-in on a different deployment requires its own consent.
 
-| Storage            | What the app can see                                         | Live results                                                                                                                                         |
-| ------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dropbox            | Vaults inside one registered App Folder                      | Browser edit, external rename, 16 storage checks including history, recovery, resume, conflict and fresh copy passed. Development user limits apply. |
-| Google Drive       | Files this app created or was individually granted access to | Browser edit and provider-side rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Workspace policies vary.                 |
-| Microsoft OneDrive | The signed-in user's application folder                      | Personal sign-in, edit, external rename, 15 storage checks, recovery, resume and conflict passed. Work or school access remains unverified.          |
+| Storage            | What the app can see                                         | Live results                                                                                                                                            |
+| ------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dropbox            | Vaults inside one registered App Folder                      | Browser edit, external rename, 16 storage checks including history, recovery, resume, conflict and fresh copy passed. Development user limits apply.    |
+| Google Drive       | Files this app created or was individually granted access to | Browser edit and provider-side rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Workspace policies vary.                    |
+| Microsoft OneDrive | The signed-in user's application folder                      | Personal sign-in, edit, external rename, 15 storage checks, recovery, resume, conflict and fresh copy passed. Work or school access remains unverified. |
 
 The storage checks included a 12 MiB attachment plus 17 bytes, Unicode and CRLF Markdown, a rejected stale update, move, zero-byte file and a final scan. Recovery recreated a trashed test note from a verified copy. Resume interrupted a device-to-service transfer after an accepted part and reopened it. For the conflict check, a second client attempted a stale write and both independent edits survived in the reconciled note. All accounts and grants were separate from the public registrations.
 

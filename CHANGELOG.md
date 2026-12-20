@@ -1,5 +1,12 @@
 # Change log
 
+## 0.1.0 · Private build 3 · 20 December 2026
+
+- Check individual storage choices against the configured service. Allow a new status check without leaving the app and keep cloud connection details separate from private-server diagnostics.
+- Follow content revisions in Google Drive, handle the Dropbox root marker, and support conditional content uploads with OneDrive’s app-folder permission. Keep stale updates blocked. Report incomplete metadata without revealing filenames.
+- Add a passkey-preserving deployment for provider setup and a read-only [pre-activation check](docs/CLOUDFLARE.md#preparing-registrations-before-the-first-key). The public service still needs its first storage key and a separate broker deployment.
+- Record real file checks on all three personal accounts using the private service. Check [remaining limitations](docs/CLOUD.md#isolated-service-results) before relying on a connection.
+
 ## 0.1.0 · Private build 2 · 19 December 2026
 
 - Added optional passkey accounts with recovery, device pairing and session controls on the public website. Notes stay local until the user chooses a connection.

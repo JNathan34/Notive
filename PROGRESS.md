@@ -1,5 +1,11 @@
 # Notive project status
 
+## 20 December 2026 · production registrations staged and private build 3 started
+
+- All three personal accounts completed the fresh-copy test using the private service. The last OneDrive audit verified five files from each client, including 12,582,929 and 4,194,315 byte attachments. Both sessions re-read all three externally renamed test notes. Both temporary clients signed out with verification at 01:14 UTC. The test browser had no pending writes and showed the reconnect prompt after local sign-out.
+- Deployed the account-only preparation from `201b930` to the public origin. All 71 assets and routes matched the local build. Chrome 159 installed, restarted twice offline and verified note and ZIP bytes. Each public registration has its own web callback. The three client pairs are encrypted in production only. No provider is active, no public consent or file test is claimed and the separate production encryption key remains local.
+- The read-only staging check passed on the live Worker. The strict check exited 2 for a missing key as intended. The local review checks covered partial settings, wrong origin, duplicate and unencrypted bindings, provider availability and offline restart. Build 3 refreshes the private clients and self-hosted adapters. Keep previous verified update records until the new packages have been checked and signed.
+
 ## 20 December 2026 · personal OneDrive and staged registration checks
 
 - The private deployment of `8c4ebe8` passed 15 personal OneDrive storage checks with a change cursor, including move, zero-byte Markdown and a 12 MiB plus 17 byte attachment. It also passed note recovery, interrupted transfer resume and conflict handling across two independent sessions on this Windows PC. This is separate from a work or school account or testing two physical devices.

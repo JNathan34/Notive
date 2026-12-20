@@ -10,6 +10,7 @@ import { runtime, origin } from './runtime.mjs'
 import { DropboxFixture } from '../tests/dropbox-fixture.ts'
 import { callbackAddresses } from '../scripts/live-cloud.ts'
 import { checkFeed } from '../scripts/update-feed.mjs'
+import { staged } from './verify-staging.mjs'
 const load = async (name) =>
   JSON.parse(await readFile(new URL('.wrangler/' + name + '.json', import.meta.url), 'utf8'))
 const isolated = await load('isolated')
@@ -22,6 +23,29 @@ assert.deepEqual(await load('prepare-connections'), {
   ...accounts,
   vars: { ...accounts.vars, ACCOUNT_ONLY: 'prepare-connections' },
 })
+const pending = await load('prepare-connections')
+const entries = [
+  ...Object.entries(pending.vars).map(([name, text]) => ({ name, type: 'plain_text', text })),
+  { name: 'ASSETS', type: 'assets' },
+  ...pending.durable_objects.bindings.map(({ name }) => ({ name, type: 'durable_object_namespace' })),
+  ...pending.ratelimits.map(({ name }) => ({ name, type: 'ratelimit' })),
+  ...['GOOGLE', 'DROPBOX', 'ONEDRIVE'].flatMap((key) =>
+    ['ID', 'SECRET'].map((suffix) => ({ name: key + '_CLIENT_' + suffix, type: 'secret_text' })),
+  ),
+]
+const encryption = { name: 'TOKEN_KEY', type: 'secret_text' }
+assert.equal(staged(entries), false)
+assert.equal(staged([...entries, encryption]), true)
+for (const invalid of [
+  entries.slice(0, -1),
+  [...entries, entries[0]],
+  [...entries, { ...encryption, type: 'plain_text' }],
+  entries.map((e) => (e.name === 'GOOGLE_CLIENT_SECRET' ? { ...e, type: 'plain_text' } : e)),
+  entries.map((e) => (e.name === 'PUBLIC_ORIGIN' ? { ...e, text: 'https://other.invalid' } : e)),
+  entries.map((e) => (e.name === 'ACCOUNT_ONLY' ? { ...e, text: 'false' } : e)),
+  [...entries, { name: 'REVIEW_KEY', type: 'secret_text' }],
+])
+  assert.throws(() => staged(invalid))
 const paused = await load('paused')
 assert.deepEqual(paused.durable_objects, accounts.durable_objects)
 assert.deepEqual(paused.migrations, accounts.migrations)

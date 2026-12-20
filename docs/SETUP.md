@@ -4,6 +4,10 @@
 
 **20 December 2026.** The isolated [Notive Test service](https://notive-test.plexpoint.uk/app/) has separate registrations for Drive, OneDrive and Dropbox. Their sign-in requests passed endpoint, callback, scope, PKCE and browser-binding checks. All three personal accounts passed consent, external rename, interrupted transfer, recovery and two-client conflict checks. See the [test status](CLOUD.md) before using a provider. Public storage sign-in remains off.
 
+The three public web registrations use the production callbacks below. Cloudflare holds three encrypted client pairs in the separate production environment. They are inactive during first-key preparation. Test and public registrations use separate grants. Google uses an external audience. Dropbox remains in development with a limited number of users. No external review has been submitted.
+
+**Rotate the public Microsoft credential before 18 June 2027.** Use the public Notive app and the encrypted production binding only. Confirm a new sign-in and renewal before retiring the old credential. Schedule the work with time for a rollback.
+
 **Rotate the Microsoft test credential before 17 June 2027.** Create a replacement on the Notive Test app. Replace only the encrypted `ONEDRIVE_CLIENT_SECRET` binding on the private service. Verify a new sign-in and an existing link refresh before retiring the old value. Do not transfer the test credential to the public service.
 
 Use an established owner account for each registration. Prefer separate empty accounts for testing. Use only new disposable vaults. Keep identifiers and secrets in approved private storage and enter them directly in the intended Cloudflare service. Keep all credentials and consent links out of messages and screenshots.
