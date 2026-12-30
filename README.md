@@ -122,4 +122,6 @@ npm run preview
 | [Support](https://notive.plexpoint.uk/welcome/support/)                                                       | [Dedicated HTTPS](docs/HOSTED.md) | [Validation](docs/VALIDATION.md) · [Brand assets](docs/BRANDING.md) |
 | [Privacy](https://notive.plexpoint.uk/welcome/privacy/) · [Terms](https://notive.plexpoint.uk/welcome/terms/) | [Security reporting](SECURITY.md) | [Changes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md)                |
 
-Privacy and terms await owner review. No permanent [software licence](docs/LICENSE-OPTIONS.md) has been selected.
+## Licence
+
+The source is public for inspection. There is no project-wide [software licence](docs/LICENSE-OPTIONS.md) granting general reuse. Dependencies and assets with separate notices retain their own terms.
