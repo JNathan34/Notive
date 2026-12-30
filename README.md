@@ -69,7 +69,7 @@ _Android 16 emulator captures from [69757d5](https://github.com/JNathan34/Notive
 
 ## Availability
 
-**0.1.0 · build 3 · 20 December 2026.** The [test builds](https://notive.plexpoint.uk/welcome/download/) are available without an account. Check the signing information and SHA-256 values before installing. The Windows installers are unsigned and the Android test app uses a test key with debugging enabled. Start with sample notes. Source and server images stay private.
+**0.1.0 · build 3 · 20 December 2026.** The [test builds](https://notive.plexpoint.uk/welcome/download/) are available without an account. Check the signing information and SHA-256 values before installing. The Windows installers are unsigned and the Android test app uses a test key with debugging enabled. Start with sample notes. The source is public for inspection. Server images and separate review packages remain private.
 
 | Edition               | Get started                                                                                         | Evidence                                                                                                                                               |
 | --------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
